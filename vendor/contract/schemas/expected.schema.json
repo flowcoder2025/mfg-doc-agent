@@ -1,0 +1,439 @@
+{
+  "$defs": {
+    "ActionOutcome": {
+      "description": "Results of ``approve`` (approved, already_approved, conflict, not_approvable)\nand ``hold`` (held, conflict).",
+      "enum": [
+        "approved",
+        "already_approved",
+        "conflict",
+        "not_approvable",
+        "held"
+      ],
+      "title": "ActionOutcome",
+      "type": "string"
+    },
+    "Basis": {
+      "description": "Whether a rule result came from the code alone or from a human choice.",
+      "enum": [
+        "auto",
+        "human"
+      ],
+      "title": "Basis",
+      "type": "string"
+    },
+    "CheckEntry": {
+      "additionalProperties": false,
+      "description": "Result of one check. C1 has ``scope: line`` and a ``line_id``; C2-C4 ``scope: doc``.",
+      "properties": {
+        "check": {
+          "$ref": "#/$defs/CheckId"
+        },
+        "line_id": {
+          "anyOf": [
+            {
+              "pattern": "^p[1-9][0-9]*-[1-9][0-9]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Line Id"
+        },
+        "result": {
+          "$ref": "#/$defs/CheckResult"
+        },
+        "scope": {
+          "$ref": "#/$defs/Scope"
+        }
+      },
+      "required": [
+        "check",
+        "scope",
+        "line_id",
+        "result"
+      ],
+      "title": "CheckEntry",
+      "type": "object"
+    },
+    "CheckId": {
+      "description": "Arithmetic checks (검산).",
+      "enum": [
+        "C1",
+        "C2",
+        "C3",
+        "C4"
+      ],
+      "title": "CheckId",
+      "type": "string"
+    },
+    "CheckResult": {
+      "description": "통과, 실패, 계산할 수 없음.",
+      "enum": [
+        "pass",
+        "fail",
+        "na"
+      ],
+      "title": "CheckResult",
+      "type": "string"
+    },
+    "ExpectedHeaderRule": {
+      "additionalProperties": false,
+      "properties": {
+        "basis": {
+          "$ref": "#/$defs/Basis"
+        },
+        "detail": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExpectedRuleDetail"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "result": {
+          "$ref": "#/$defs/RuleResult"
+        },
+        "rule": {
+          "$ref": "#/$defs/RuleId"
+        }
+      },
+      "required": [
+        "rule",
+        "result",
+        "basis"
+      ],
+      "title": "ExpectedHeaderRule",
+      "type": "object"
+    },
+    "ExpectedLineRule": {
+      "additionalProperties": false,
+      "properties": {
+        "basis": {
+          "$ref": "#/$defs/Basis"
+        },
+        "detail": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExpectedRuleDetail"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "line_id": {
+          "pattern": "^p[1-9][0-9]*-[1-9][0-9]*$",
+          "title": "Line Id",
+          "type": "string"
+        },
+        "result": {
+          "$ref": "#/$defs/RuleResult"
+        },
+        "rule": {
+          "$ref": "#/$defs/RuleId"
+        }
+      },
+      "required": [
+        "line_id",
+        "rule",
+        "result",
+        "basis"
+      ],
+      "title": "ExpectedLineRule",
+      "type": "object"
+    },
+    "ExpectedReconcile": {
+      "additionalProperties": false,
+      "description": "The scored parts of ``ReconcileResult`` for the acted-on document.",
+      "properties": {
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/CheckEntry"
+          },
+          "title": "Checks",
+          "type": "array"
+        },
+        "header_rules": {
+          "items": {
+            "$ref": "#/$defs/ExpectedHeaderRule"
+          },
+          "title": "Header Rules",
+          "type": "array"
+        },
+        "line_rules": {
+          "items": {
+            "$ref": "#/$defs/ExpectedLineRule"
+          },
+          "title": "Line Rules",
+          "type": "array"
+        },
+        "route": {
+          "$ref": "#/$defs/Route"
+        },
+        "summary": {
+          "$ref": "#/$defs/ExpectedSummary"
+        }
+      },
+      "required": [
+        "route",
+        "header_rules",
+        "line_rules",
+        "checks",
+        "summary"
+      ],
+      "title": "ExpectedReconcile",
+      "type": "object"
+    },
+    "ExpectedRuleDetail": {
+      "additionalProperties": false,
+      "description": "The scored parts of a rule's detail.\n\n* R8: ``remaining_before``, ``remaining_after``, ``excess`` (base unit).\n* R3 HUMAN: ``candidates_must_include``, purchase orders the candidate list must contain.\n* R6: ``po_line``, the purchase order line the line is linked to.",
+      "properties": {
+        "candidates_must_include": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Candidates Must Include"
+        },
+        "excess": {
+          "anyOf": [
+            {
+              "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Excess"
+        },
+        "po_line": {
+          "anyOf": [
+            {
+              "pattern": "^[^#\\s]+#[1-9][0-9]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Po Line"
+        },
+        "remaining_after": {
+          "anyOf": [
+            {
+              "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Remaining After"
+        },
+        "remaining_before": {
+          "anyOf": [
+            {
+              "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Remaining Before"
+        }
+      },
+      "title": "ExpectedRuleDetail",
+      "type": "object"
+    },
+    "ExpectedStep": {
+      "additionalProperties": false,
+      "description": "Layer 3 for one step: the acted-on document after the step.\n\n``reconcile`` is always present: layer 2 is an extraction result, and a document with\nan extraction result always has a reconciliation result (K26; for route not_target it\nis the minimal blocked result). Read failures exist only in run output.\n``outcome`` is set exactly for approve and hold steps.\n``po_lines`` lists the purchase order lines the case asserts (a subset is allowed),\nfrom the ledger after the step (K15).",
+      "properties": {
+        "doc": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+          "title": "Doc",
+          "type": "string"
+        },
+        "outcome": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ActionOutcome"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "po_lines": {
+          "items": {
+            "$ref": "#/$defs/PoLineState"
+          },
+          "title": "Po Lines",
+          "type": "array"
+        },
+        "reconcile": {
+          "$ref": "#/$defs/ExpectedReconcile"
+        },
+        "step": {
+          "title": "Step",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "step",
+        "doc",
+        "reconcile",
+        "outcome",
+        "po_lines"
+      ],
+      "title": "ExpectedStep",
+      "type": "object"
+    },
+    "ExpectedSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "state": {
+          "$ref": "#/$defs/SummaryState"
+        }
+      },
+      "required": [
+        "state"
+      ],
+      "title": "ExpectedSummary",
+      "type": "object"
+    },
+    "PoLineState": {
+      "additionalProperties": false,
+      "description": "A purchase order line after a step, in base units.\n\n``remaining`` = max(qty - initial_received_qty - allocated, 0).\n``over_qty`` = max(initial_received_qty + allocated - qty, 0).",
+      "properties": {
+        "over_qty": {
+          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+          "title": "Over Qty",
+          "type": "string"
+        },
+        "po_line": {
+          "pattern": "^[^#\\s]+#[1-9][0-9]*$",
+          "title": "Po Line",
+          "type": "string"
+        },
+        "remaining": {
+          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+          "title": "Remaining",
+          "type": "string"
+        }
+      },
+      "required": [
+        "po_line",
+        "remaining",
+        "over_qty"
+      ],
+      "title": "PoLineState",
+      "type": "object"
+    },
+    "Route": {
+      "description": "Branch a document takes in reconciliation (RULES.md 5.6, 갈래).",
+      "enum": [
+        "inbound",
+        "outbound",
+        "not_target"
+      ],
+      "title": "Route",
+      "type": "string"
+    },
+    "RuleId": {
+      "description": "Reconciliation rules. R* for inbound, S* for outbound.",
+      "enum": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "R7",
+        "R8",
+        "R9",
+        "R10",
+        "S1",
+        "S2",
+        "S5",
+        "S7",
+        "S9",
+        "S10"
+      ],
+      "title": "RuleId",
+      "type": "string"
+    },
+    "RuleResult": {
+      "description": "The five rule results.",
+      "enum": [
+        "MATCH",
+        "WITHIN",
+        "MISMATCH",
+        "NA",
+        "HUMAN"
+      ],
+      "title": "RuleResult",
+      "type": "string"
+    },
+    "Scope": {
+      "description": "범위 of a rule or check.",
+      "enum": [
+        "doc",
+        "line"
+      ],
+      "title": "Scope",
+      "type": "string"
+    },
+    "SummaryState": {
+      "description": "The three document summary states (RULES.md 5.7).",
+      "enum": [
+        "clean",
+        "needs_review",
+        "blocked"
+      ],
+      "title": "SummaryState",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "``expected.yaml`` (layer 3).",
+  "properties": {
+    "case_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+      "title": "Case Id",
+      "type": "string"
+    },
+    "steps": {
+      "items": {
+        "$ref": "#/$defs/ExpectedStep"
+      },
+      "title": "Steps",
+      "type": "array"
+    }
+  },
+  "required": [
+    "case_id",
+    "steps"
+  ],
+  "title": "Expected",
+  "type": "object"
+}

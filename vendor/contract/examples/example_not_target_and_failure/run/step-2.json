@@ -1,0 +1,143 @@
+{
+  "step": 2,
+  "action": {
+    "op": "hold",
+    "doc": "o5j8x",
+    "reason": "견적서라 처리 대상이 아니다"
+  },
+  "doc": "o5j8x",
+  "status": "held",
+  "extraction": {
+    "schema_version": "1",
+    "doc_type": "other",
+    "header": {
+      "doc_number": {
+        "status": "absent",
+        "value": null,
+        "evidence_text": null,
+        "page": null,
+        "bbox": null
+      },
+      "issue_date": {
+        "status": "absent",
+        "value": null,
+        "evidence_text": null,
+        "page": null,
+        "bbox": null
+      },
+      "supplier_name": {
+        "status": "absent",
+        "value": null,
+        "evidence_text": null,
+        "page": null,
+        "bbox": null
+      },
+      "supplier_biz_no": {
+        "status": "absent",
+        "value": null,
+        "evidence_text": null,
+        "page": null,
+        "bbox": null
+      },
+      "buyer_name": {
+        "status": "absent",
+        "value": null,
+        "evidence_text": null,
+        "page": null,
+        "bbox": null
+      },
+      "buyer_biz_no": {
+        "status": "absent",
+        "value": null,
+        "evidence_text": null,
+        "page": null,
+        "bbox": null
+      },
+      "po_number": {
+        "status": "absent",
+        "value": null,
+        "evidence_text": null,
+        "page": null,
+        "bbox": null
+      },
+      "due_date": {
+        "status": "absent",
+        "value": null,
+        "evidence_text": null,
+        "page": null,
+        "bbox": null
+      },
+      "delivery_place": {
+        "status": "absent",
+        "value": null,
+        "evidence_text": null,
+        "page": null,
+        "bbox": null
+      },
+      "supply_amount": {
+        "status": "absent",
+        "value": null,
+        "evidence_text": null,
+        "page": null,
+        "bbox": null
+      },
+      "tax_amount": {
+        "status": "absent",
+        "value": null,
+        "evidence_text": null,
+        "page": null,
+        "bbox": null
+      },
+      "total_amount": {
+        "status": "absent",
+        "value": null,
+        "evidence_text": null,
+        "page": null,
+        "bbox": null
+      }
+    },
+    "lines": []
+  },
+  "failure": null,
+  "reconcile": {
+    "route": "not_target",
+    "header_rules": [],
+    "line_rules": [],
+    "checks": [],
+    "links": [],
+    "invalid_choices": [],
+    "summary": {
+      "state": "blocked",
+      "blocking": [
+        {
+          "code": "not_target"
+        }
+      ],
+      "review_reasons": []
+    },
+    "input_hashes": {
+      "ctx": "b2c0f4cde9f95a7d23afa4e26d257eff87a3538524f4b83b9ebe76f947af2efb",
+      "doc": "89a5655ae163504759556c2d2dff0f13e62d57d08b49f2ad7510e32010f9c2f3",
+      "choices": "aed96488881af253d85c4eb8b4057d47c66871e8675aaa1e83eb46494c041323",
+      "confirmed": "7cb53c9781ae1c254f8996f034c754f7aed94182cbe03782784b899e6c79b20b",
+      "master": "838840d6cf4e9073aebe548c9b14bbd757ab157775e593220e742bd6c33b1cc0",
+      "rules": "db144a321cb246f0dd138fb0a7b7e7018dae3f0b645936e18dbdbcf92d80a58e",
+      "ledger": "b241428236157c59b0daee7f0c4ebb96a97f96e58aba160afbba24f3538a9023",
+      "prior": "8fd65b00bdb5f42fca629653661c4dad16979c7b7fd44d6308ec43a63a853d13"
+    },
+    "digest": "ca289a10f5cfaa675a3266b28fd9fe6c6910813aca697778e746c00e967fba4e"
+  },
+  "outcome": "held",
+  "po_lines": [
+    {
+      "po_line": "PO-0900#1",
+      "remaining": "0",
+      "over_qty": "0"
+    },
+    {
+      "po_line": "PO-2001#1",
+      "remaining": "50",
+      "over_qty": "0"
+    }
+  ]
+}

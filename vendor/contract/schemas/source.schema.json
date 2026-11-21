@@ -1,0 +1,16 @@
+{
+  "additionalProperties": true,
+  "description": "``source.yaml`` (layer 1): the generation record. Not used for scoring.\n\nOnly ``doc`` (the doc_id) is fixed; the generator may add any other keys.",
+  "properties": {
+    "doc": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+      "title": "Doc",
+      "type": "string"
+    }
+  },
+  "required": [
+    "doc"
+  ],
+  "title": "SourceRecord",
+  "type": "object"
+}

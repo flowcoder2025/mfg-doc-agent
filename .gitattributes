@@ -1,0 +1,15 @@
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.pdf binary
+
+# The vendored contract is a byte copy checked against vendor/contract.lock.json.
+# Git must never rewrite its bytes.
+vendor/contract/** -text
+vendor/contract.lock.json -text
+
+# Synchronized from the bench repository byte for byte and matched by hash:
+# git must not change line endings here either.
+data/** -text
+tests/replay/** -text

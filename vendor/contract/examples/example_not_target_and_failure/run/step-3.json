@@ -1,0 +1,33 @@
+{
+  "step": 3,
+  "action": {
+    "op": "process",
+    "doc": "f2h6v"
+  },
+  "doc": "f2h6v",
+  "status": "read_failed",
+  "extraction": null,
+  "failure": {
+    "kind": "timeout",
+    "detail": "no response within the time limit"
+  },
+  "reconcile": null,
+  "outcome": null,
+  "po_lines": [
+    {
+      "po_line": "PO-0900#1",
+      "remaining": "0",
+      "over_qty": "0"
+    },
+    {
+      "po_line": "PO-2001#1",
+      "remaining": "50",
+      "over_qty": "0"
+    }
+  ],
+  "extract_stats": {
+    "first_response_ok": false,
+    "calls": 1,
+    "elapsed_ms": 180000
+  }
+}

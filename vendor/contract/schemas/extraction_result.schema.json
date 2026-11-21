@@ -1,0 +1,256 @@
+{
+  "$defs": {
+    "BBox": {
+      "additionalProperties": false,
+      "description": "Evidence box in page pixels. Not requested from the model in v1.",
+      "properties": {
+        "x0": {
+          "title": "X0",
+          "type": "integer"
+        },
+        "x1": {
+          "title": "X1",
+          "type": "integer"
+        },
+        "y0": {
+          "title": "Y0",
+          "type": "integer"
+        },
+        "y1": {
+          "title": "Y1",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "x0",
+        "y0",
+        "x1",
+        "y1"
+      ],
+      "title": "BBox",
+      "type": "object"
+    },
+    "DocType": {
+      "description": "Document kind as read from the page images.",
+      "enum": [
+        "delivery_note",
+        "purchase_order",
+        "other"
+      ],
+      "title": "DocType",
+      "type": "string"
+    },
+    "Field": {
+      "additionalProperties": false,
+      "description": "One extracted value (stored shape).",
+      "properties": {
+        "bbox": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BBox"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "evidence_text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Evidence Text"
+        },
+        "page": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Page"
+        },
+        "status": {
+          "$ref": "#/$defs/FieldStatus"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Value"
+        }
+      },
+      "required": [
+        "status",
+        "value",
+        "evidence_text",
+        "page",
+        "bbox"
+      ],
+      "title": "Field",
+      "type": "object"
+    },
+    "FieldStatus": {
+      "description": "State of one extracted value (FIELDS.md).",
+      "enum": [
+        "read",
+        "absent",
+        "unreadable"
+      ],
+      "title": "FieldStatus",
+      "type": "string"
+    },
+    "Header": {
+      "additionalProperties": false,
+      "description": "Header fields of a document (stored shape).",
+      "properties": {
+        "buyer_biz_no": {
+          "$ref": "#/$defs/Field"
+        },
+        "buyer_name": {
+          "$ref": "#/$defs/Field"
+        },
+        "delivery_place": {
+          "$ref": "#/$defs/Field"
+        },
+        "doc_number": {
+          "$ref": "#/$defs/Field"
+        },
+        "due_date": {
+          "$ref": "#/$defs/Field"
+        },
+        "issue_date": {
+          "$ref": "#/$defs/Field"
+        },
+        "po_number": {
+          "$ref": "#/$defs/Field"
+        },
+        "supplier_biz_no": {
+          "$ref": "#/$defs/Field"
+        },
+        "supplier_name": {
+          "$ref": "#/$defs/Field"
+        },
+        "supply_amount": {
+          "$ref": "#/$defs/Field"
+        },
+        "tax_amount": {
+          "$ref": "#/$defs/Field"
+        },
+        "total_amount": {
+          "$ref": "#/$defs/Field"
+        }
+      },
+      "required": [
+        "doc_number",
+        "issue_date",
+        "supplier_name",
+        "supplier_biz_no",
+        "buyer_name",
+        "buyer_biz_no",
+        "po_number",
+        "due_date",
+        "delivery_place",
+        "supply_amount",
+        "tax_amount",
+        "total_amount"
+      ],
+      "title": "Header",
+      "type": "object"
+    },
+    "Line": {
+      "additionalProperties": false,
+      "description": "One item line (stored shape). One item is one Line even if it spans two table rows.",
+      "properties": {
+        "amount": {
+          "$ref": "#/$defs/Field"
+        },
+        "item_code": {
+          "$ref": "#/$defs/Field"
+        },
+        "item_name": {
+          "$ref": "#/$defs/Field"
+        },
+        "line_id": {
+          "pattern": "^p[1-9][0-9]*-[1-9][0-9]*$",
+          "title": "Line Id",
+          "type": "string"
+        },
+        "note": {
+          "$ref": "#/$defs/Field"
+        },
+        "page": {
+          "title": "Page",
+          "type": "integer"
+        },
+        "qty": {
+          "$ref": "#/$defs/Field"
+        },
+        "spec": {
+          "$ref": "#/$defs/Field"
+        },
+        "unit": {
+          "$ref": "#/$defs/Field"
+        },
+        "unit_price": {
+          "$ref": "#/$defs/Field"
+        }
+      },
+      "required": [
+        "line_id",
+        "page",
+        "item_code",
+        "item_name",
+        "spec",
+        "unit",
+        "qty",
+        "unit_price",
+        "amount",
+        "note"
+      ],
+      "title": "Line",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Stored extraction result. ``visible.yaml`` (layer 2) has this shape.",
+  "properties": {
+    "doc_type": {
+      "$ref": "#/$defs/DocType"
+    },
+    "header": {
+      "$ref": "#/$defs/Header"
+    },
+    "lines": {
+      "items": {
+        "$ref": "#/$defs/Line"
+      },
+      "title": "Lines",
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "1",
+      "title": "Schema Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "doc_type",
+    "header",
+    "lines"
+  ],
+  "title": "ExtractionResult",
+  "type": "object"
+}

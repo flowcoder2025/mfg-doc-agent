@@ -1,0 +1,96 @@
+{
+  "$defs": {
+    "Level": {
+      "description": "Degradation level of the page images.",
+      "enum": [
+        "clean",
+        "scan"
+      ],
+      "title": "Level",
+      "type": "string"
+    },
+    "ManifestPage": {
+      "additionalProperties": false,
+      "description": "One page image of a pack: ``path`` is relative to the split folder.",
+      "properties": {
+        "doc": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+          "title": "Doc",
+          "type": "string"
+        },
+        "level": {
+          "$ref": "#/$defs/Level"
+        },
+        "page": {
+          "title": "Page",
+          "type": "integer"
+        },
+        "path": {
+          "minLength": 1,
+          "title": "Path",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "doc",
+        "level",
+        "page",
+        "path",
+        "sha256"
+      ],
+      "title": "ManifestPage",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "``packs/<split>/manifest.json``.",
+  "properties": {
+    "cases": {
+      "items": {
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+        "type": "string"
+      },
+      "title": "Cases",
+      "type": "array"
+    },
+    "contract_version": {
+      "minLength": 1,
+      "title": "Contract Version",
+      "type": "string"
+    },
+    "pages": {
+      "items": {
+        "$ref": "#/$defs/ManifestPage"
+      },
+      "title": "Pages",
+      "type": "array"
+    },
+    "split": {
+      "minLength": 1,
+      "title": "Split",
+      "type": "string"
+    },
+    "tuning_sample": {
+      "items": {
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+        "type": "string"
+      },
+      "title": "Tuning Sample",
+      "type": "array"
+    }
+  },
+  "required": [
+    "split",
+    "contract_version",
+    "cases",
+    "tuning_sample",
+    "pages"
+  ],
+  "title": "Manifest",
+  "type": "object"
+}

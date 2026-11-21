@@ -1,0 +1,133 @@
+{
+  "$defs": {
+    "JsonValue": {},
+    "Level": {
+      "description": "Degradation level of the page images.",
+      "enum": [
+        "clean",
+        "scan"
+      ],
+      "title": "Level",
+      "type": "string"
+    },
+    "OracleMode": {
+      "description": "How ``run-case`` obtained extraction results.\n\n``none``: every process step read by the extractor. ``all``: ``--oracle``.\n``before_last``: ``--oracle-before-last``.",
+      "enum": [
+        "none",
+        "all",
+        "before_last"
+      ],
+      "title": "OracleMode",
+      "type": "string"
+    },
+    "PageHash": {
+      "additionalProperties": false,
+      "properties": {
+        "doc": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+          "title": "Doc",
+          "type": "string"
+        },
+        "page": {
+          "title": "Page",
+          "type": "integer"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "doc",
+        "page",
+        "sha256"
+      ],
+      "title": "PageHash",
+      "type": "object"
+    },
+    "RunCommand": {
+      "description": "Application command that produced a run folder.",
+      "enum": [
+        "run_case",
+        "extract_batch"
+      ],
+      "title": "RunCommand",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "``run.json``.\n\n``config`` is the content of the ``--config`` file; the app computes ``config_id``\nfrom it. ``level`` is the ``--level`` label of ``run-case`` (the case input folder holds\npages of that level only). ``run_case`` has ``level`` and ``case_id``; ``extract_batch``\nhas neither and its ``oracle`` is ``none``.",
+  "properties": {
+    "app_commit": {
+      "minLength": 1,
+      "title": "App Commit",
+      "type": "string"
+    },
+    "case_id": {
+      "anyOf": [
+        {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Case Id"
+    },
+    "command": {
+      "$ref": "#/$defs/RunCommand"
+    },
+    "config": {
+      "additionalProperties": {
+        "$ref": "#/$defs/JsonValue"
+      },
+      "title": "Config",
+      "type": "object"
+    },
+    "config_id": {
+      "minLength": 1,
+      "title": "Config Id",
+      "type": "string"
+    },
+    "contract_version": {
+      "minLength": 1,
+      "title": "Contract Version",
+      "type": "string"
+    },
+    "level": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Level"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "oracle": {
+      "$ref": "#/$defs/OracleMode"
+    },
+    "pages": {
+      "items": {
+        "$ref": "#/$defs/PageHash"
+      },
+      "title": "Pages",
+      "type": "array"
+    }
+  },
+  "required": [
+    "command",
+    "config_id",
+    "config",
+    "app_commit",
+    "contract_version",
+    "level",
+    "case_id",
+    "oracle",
+    "pages"
+  ],
+  "title": "RunInfo",
+  "type": "object"
+}

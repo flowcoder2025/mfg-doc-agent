@@ -1,0 +1,17 @@
+[project]
+name = "mdcontract"
+version = "0.1.0"
+description = "Contract shapes and semantic checks for the manufacturing-document agent benchmark"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "pydantic>=2.7,<3",
+]
+
+[build-system]
+requires = ["uv_build>=0.10.8,<0.11"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "mdcontract"
+module-root = ""

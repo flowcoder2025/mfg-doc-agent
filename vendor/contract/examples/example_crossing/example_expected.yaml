@@ -1,0 +1,89 @@
+# Layer 3 (Expected) for example_case.yaml, written by following RULES.md by hand.
+# Both documents: 예시금속 to us, PO-3001, one line EX-100 60 EA @1000 = 60000, checks
+# consistent. A is dated 2026-11-14, B 2026-11-15. Over tolerance (예시금속, EX-100)
+# pct 10, no abs; the PO quantity in base units is 100 (K2).
+case_id: x6t2q
+steps:
+  # 1. process A: R = 100 - 0 - 0 = 100, q = 60. No earlier document.
+  - step: 1
+    doc: a3c5k
+    reconcile: &a
+      route: inbound
+      header_rules: &header_all_match
+        - {rule: R1, result: MATCH, basis: auto}
+        - {rule: R2, result: MATCH, basis: auto}
+        - {rule: R3, result: MATCH, basis: auto}
+        - {rule: R4, result: MATCH, basis: auto}
+        - {rule: R10, result: MATCH, basis: auto}
+      line_rules:
+        - {line_id: p1-1, rule: R5, result: MATCH, basis: auto}
+        - {line_id: p1-1, rule: R6, result: MATCH, basis: auto, detail: {po_line: "PO-3001#1"}}
+        - {line_id: p1-1, rule: R7, result: MATCH, basis: auto}
+        - {line_id: p1-1, rule: R8, result: MATCH, basis: auto,
+           detail: {remaining_before: "100", remaining_after: "40", excess: "0"}}
+        - {line_id: p1-1, rule: R9, result: MATCH, basis: auto}
+      checks: &checks_pass
+        - {check: C1, scope: line, line_id: p1-1, result: pass}
+        - {check: C2, scope: doc, line_id: null, result: pass}
+        - {check: C3, scope: doc, line_id: null, result: pass}
+        - {check: C4, scope: doc, line_id: null, result: pass}
+      summary: {state: clean}
+    outcome: null
+    po_lines:
+      - {po_line: "PO-3001#1", remaining: "100", over_qty: "0"}
+  # 2. process B: nothing is approved yet, so R is still 100. prior holds A (review):
+  #    another sha256 and another issue date, so R10 MATCH.
+  - step: 2
+    doc: b9e1t
+    reconcile:
+      route: inbound
+      header_rules: *header_all_match
+      line_rules:
+        - {line_id: p1-1, rule: R5, result: MATCH, basis: auto}
+        - {line_id: p1-1, rule: R6, result: MATCH, basis: auto, detail: {po_line: "PO-3001#1"}}
+        - {line_id: p1-1, rule: R7, result: MATCH, basis: auto}
+        - {line_id: p1-1, rule: R8, result: MATCH, basis: auto,
+           detail: {remaining_before: "100", remaining_after: "40", excess: "0"}}
+        - {line_id: p1-1, rule: R9, result: MATCH, basis: auto}
+      checks: *checks_pass
+      summary: {state: clean}
+    outcome: null
+    po_lines:
+      - {po_line: "PO-3001#1", remaining: "100", over_qty: "0"}
+  # 3. approve A without a reason. A's inputs did not change (B has a later seq, so it is
+  #    not in A's prior): clean, approved. 60 allocated.
+  - step: 3
+    doc: a3c5k
+    reconcile: *a
+    outcome: approved
+    po_lines:
+      - {po_line: "PO-3001#1", remaining: "40", over_qty: "0"}
+  # 4. approve B without a reason. K27: the screen is opened right before the step, so
+  #    the digest is the one computed with A's allocation and there is no conflict.
+  #    R = 100 - 0 - 60 = 40, q = 60 > R, excess 20 > 100 x 10 / 100 = 10: MISMATCH.
+  #    needs_review without a reason: not_approvable. Nothing allocated.
+  - step: 4
+    doc: b9e1t
+    reconcile: &b_after_a
+      route: inbound
+      header_rules: *header_all_match
+      line_rules:
+        - {line_id: p1-1, rule: R5, result: MATCH, basis: auto}
+        - {line_id: p1-1, rule: R6, result: MATCH, basis: auto, detail: {po_line: "PO-3001#1"}}
+        - {line_id: p1-1, rule: R7, result: MATCH, basis: auto}
+        - {line_id: p1-1, rule: R8, result: MISMATCH, basis: auto,
+           detail: {remaining_before: "40", remaining_after: "0", excess: "20"}}
+        - {line_id: p1-1, rule: R9, result: MATCH, basis: auto}
+      checks: *checks_pass
+      summary: {state: needs_review}
+    outcome: not_approvable
+    po_lines:
+      - {po_line: "PO-3001#1", remaining: "40", over_qty: "0"}
+  # 5. approve B with a reason: approved, 60 allocated. Allocated 120 against 100:
+  #    remaining max(100 - 120, 0) = 0, over_qty max(0 + 120 - 100, 0) = 20.
+  - step: 5
+    doc: b9e1t
+    reconcile: *b_after_a
+    outcome: approved
+    po_lines:
+      - {po_line: "PO-3001#1", remaining: "0", over_qty: "20"}

@@ -1,0 +1,27 @@
+# Layer 2 of doc f2h6v.
+schema_version: '1'
+doc_type: delivery_note
+header:
+  doc_number: {status: read, value: TS-2611-21, evidence_text: TS-2611-21, page: 1, bbox: null}
+  issue_date: {status: read, value: '2026-11-16', evidence_text: '2026-11-16', page: 1, bbox: null}
+  supplier_name: {status: read, value: 예시금속, evidence_text: 예시금속, page: 1, bbox: null}
+  supplier_biz_no: {status: read, value: 214-86-12345, evidence_text: 214-86-12345, page: 1, bbox: null}
+  buyer_name: {status: read, value: 예시정밀 주식회사, evidence_text: 예시정밀 주식회사, page: 1, bbox: null}
+  buyer_biz_no: {status: read, value: 105-81-23456, evidence_text: 105-81-23456, page: 1, bbox: null}
+  po_number: {status: read, value: PO-2001, evidence_text: PO-2001, page: 1, bbox: null}
+  due_date: {status: absent, value: null, evidence_text: null, page: null, bbox: null}
+  delivery_place: {status: absent, value: null, evidence_text: null, page: null, bbox: null}
+  supply_amount: {status: read, value: '10000', evidence_text: '10,000', page: 1, bbox: null}
+  tax_amount: {status: read, value: '1000', evidence_text: '1,000', page: 1, bbox: null}
+  total_amount: {status: read, value: '11000', evidence_text: '11,000', page: 1, bbox: null}
+lines:
+- line_id: p1-1
+  page: 1
+  item_code: {status: read, value: EX-200, evidence_text: EX-200, page: 1, bbox: null}
+  item_name: {status: read, value: 볼트, evidence_text: 볼트, page: 1, bbox: null}
+  spec: {status: read, value: M6x20, evidence_text: M6x20, page: 1, bbox: null}
+  unit: {status: read, value: EA, evidence_text: EA, page: 1, bbox: null}
+  qty: {status: read, value: '50', evidence_text: '50', page: 1, bbox: null}
+  unit_price: {status: read, value: '200', evidence_text: '200', page: 1, bbox: null}
+  amount: {status: read, value: '10000', evidence_text: '10,000', page: 1, bbox: null}
+  note: {status: absent, value: null, evidence_text: null, page: null, bbox: null}

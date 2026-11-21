@@ -1,0 +1,461 @@
+{
+  "$defs": {
+    "Company": {
+      "additionalProperties": false,
+      "description": "Our company.",
+      "properties": {
+        "biz_no": {
+          "pattern": "^[0-9]{10}$",
+          "title": "Biz No",
+          "type": "string"
+        },
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "biz_no",
+        "name"
+      ],
+      "title": "Company",
+      "type": "object"
+    },
+    "Item": {
+      "additionalProperties": false,
+      "properties": {
+        "base_unit": {
+          "minLength": 1,
+          "title": "Base Unit",
+          "type": "string"
+        },
+        "code": {
+          "minLength": 1,
+          "title": "Code",
+          "type": "string"
+        },
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "spec": {
+          "title": "Spec",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "name",
+        "spec",
+        "base_unit"
+      ],
+      "title": "Item",
+      "type": "object"
+    },
+    "ItemAlias": {
+      "additionalProperties": false,
+      "description": "A partner's item code and our item code.",
+      "properties": {
+        "item": {
+          "minLength": 1,
+          "title": "Item",
+          "type": "string"
+        },
+        "partner": {
+          "pattern": "^[0-9]{10}$",
+          "title": "Partner",
+          "type": "string"
+        },
+        "partner_code": {
+          "minLength": 1,
+          "title": "Partner Code",
+          "type": "string"
+        }
+      },
+      "required": [
+        "partner",
+        "partner_code",
+        "item"
+      ],
+      "title": "ItemAlias",
+      "type": "object"
+    },
+    "PackConversion": {
+      "additionalProperties": false,
+      "description": "``per_base``: how many base units one ``unit`` holds. The base unit has factor 1.",
+      "properties": {
+        "item": {
+          "minLength": 1,
+          "title": "Item",
+          "type": "string"
+        },
+        "per_base": {
+          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+          "title": "Per Base",
+          "type": "string"
+        },
+        "unit": {
+          "minLength": 1,
+          "title": "Unit",
+          "type": "string"
+        }
+      },
+      "required": [
+        "item",
+        "unit",
+        "per_base"
+      ],
+      "title": "PackConversion",
+      "type": "object"
+    },
+    "Partner": {
+      "additionalProperties": false,
+      "properties": {
+        "biz_no": {
+          "pattern": "^[0-9]{10}$",
+          "title": "Biz No",
+          "type": "string"
+        },
+        "is_customer": {
+          "title": "Is Customer",
+          "type": "boolean"
+        },
+        "is_supplier": {
+          "title": "Is Supplier",
+          "type": "boolean"
+        },
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "biz_no",
+        "name",
+        "is_customer",
+        "is_supplier"
+      ],
+      "title": "Partner",
+      "type": "object"
+    },
+    "PriceList": {
+      "additionalProperties": false,
+      "description": "A customer price list row. Both ends of the period are included.",
+      "properties": {
+        "item": {
+          "minLength": 1,
+          "title": "Item",
+          "type": "string"
+        },
+        "partner": {
+          "pattern": "^[0-9]{10}$",
+          "title": "Partner",
+          "type": "string"
+        },
+        "unit": {
+          "minLength": 1,
+          "title": "Unit",
+          "type": "string"
+        },
+        "unit_price": {
+          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+          "title": "Unit Price",
+          "type": "string"
+        },
+        "valid_from": {
+          "format": "date",
+          "title": "Valid From",
+          "type": "string"
+        },
+        "valid_to": {
+          "format": "date",
+          "title": "Valid To",
+          "type": "string"
+        }
+      },
+      "required": [
+        "partner",
+        "item",
+        "unit",
+        "unit_price",
+        "valid_from",
+        "valid_to"
+      ],
+      "title": "PriceList",
+      "type": "object"
+    },
+    "PurchaseOrder": {
+      "additionalProperties": false,
+      "description": "A purchase order we issued to a supplier, with its lines.",
+      "properties": {
+        "closed": {
+          "title": "Closed",
+          "type": "boolean"
+        },
+        "lines": {
+          "items": {
+            "$ref": "#/$defs/PurchaseOrderLine"
+          },
+          "title": "Lines",
+          "type": "array"
+        },
+        "number": {
+          "pattern": "^[^#\\s]+$",
+          "title": "Number",
+          "type": "string"
+        },
+        "order_date": {
+          "format": "date",
+          "title": "Order Date",
+          "type": "string"
+        },
+        "partner": {
+          "pattern": "^[0-9]{10}$",
+          "title": "Partner",
+          "type": "string"
+        }
+      },
+      "required": [
+        "number",
+        "partner",
+        "order_date",
+        "closed",
+        "lines"
+      ],
+      "title": "PurchaseOrder",
+      "type": "object"
+    },
+    "PurchaseOrderLine": {
+      "additionalProperties": false,
+      "properties": {
+        "due_date": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Due Date"
+        },
+        "initial_received_qty": {
+          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+          "title": "Initial Received Qty",
+          "type": "string"
+        },
+        "item": {
+          "minLength": 1,
+          "title": "Item",
+          "type": "string"
+        },
+        "line_no": {
+          "title": "Line No",
+          "type": "integer"
+        },
+        "qty": {
+          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+          "title": "Qty",
+          "type": "string"
+        },
+        "unit": {
+          "minLength": 1,
+          "title": "Unit",
+          "type": "string"
+        },
+        "unit_price": {
+          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+          "title": "Unit Price",
+          "type": "string"
+        }
+      },
+      "required": [
+        "line_no",
+        "item",
+        "unit",
+        "qty",
+        "unit_price",
+        "due_date",
+        "initial_received_qty"
+      ],
+      "title": "PurchaseOrderLine",
+      "type": "object"
+    },
+    "Tolerance": {
+      "additionalProperties": false,
+      "description": "One tolerance row. ``partner`` and ``item`` may be null; one of ``pct``/``abs`` may be.\n\n``over``: ``abs`` is a quantity in the item's base unit.\n``price``: ``abs`` is an amount in KRW.",
+      "properties": {
+        "abs": {
+          "anyOf": [
+            {
+              "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Abs"
+        },
+        "item": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Item"
+        },
+        "kind": {
+          "$ref": "#/$defs/ToleranceKind"
+        },
+        "partner": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9]{10}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Partner"
+        },
+        "pct": {
+          "anyOf": [
+            {
+              "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Pct"
+        }
+      },
+      "required": [
+        "kind",
+        "partner",
+        "item",
+        "pct",
+        "abs"
+      ],
+      "title": "Tolerance",
+      "type": "object"
+    },
+    "ToleranceKind": {
+      "description": "초과 납품(over), 단가 차이(price).",
+      "enum": [
+        "over",
+        "price"
+      ],
+      "title": "ToleranceKind",
+      "type": "string"
+    },
+    "UnitAlias": {
+      "additionalProperties": false,
+      "description": "Written unit (``raw``) to unit, e.g. ``개`` to ``EA``.",
+      "properties": {
+        "raw": {
+          "minLength": 1,
+          "title": "Raw",
+          "type": "string"
+        },
+        "unit": {
+          "minLength": 1,
+          "title": "Unit",
+          "type": "string"
+        }
+      },
+      "required": [
+        "raw",
+        "unit"
+      ],
+      "title": "UnitAlias",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "``world/world.yaml``: the master data tables.\n\nUniqueness (RULES.md K29) is checked on load; a violation makes loading fail.",
+  "properties": {
+    "company": {
+      "$ref": "#/$defs/Company"
+    },
+    "item_aliases": {
+      "items": {
+        "$ref": "#/$defs/ItemAlias"
+      },
+      "title": "Item Aliases",
+      "type": "array"
+    },
+    "items": {
+      "items": {
+        "$ref": "#/$defs/Item"
+      },
+      "title": "Items",
+      "type": "array"
+    },
+    "pack_conversions": {
+      "items": {
+        "$ref": "#/$defs/PackConversion"
+      },
+      "title": "Pack Conversions",
+      "type": "array"
+    },
+    "partners": {
+      "items": {
+        "$ref": "#/$defs/Partner"
+      },
+      "title": "Partners",
+      "type": "array"
+    },
+    "price_lists": {
+      "items": {
+        "$ref": "#/$defs/PriceList"
+      },
+      "title": "Price Lists",
+      "type": "array"
+    },
+    "purchase_orders": {
+      "items": {
+        "$ref": "#/$defs/PurchaseOrder"
+      },
+      "title": "Purchase Orders",
+      "type": "array"
+    },
+    "tolerances": {
+      "items": {
+        "$ref": "#/$defs/Tolerance"
+      },
+      "title": "Tolerances",
+      "type": "array"
+    },
+    "unit_aliases": {
+      "items": {
+        "$ref": "#/$defs/UnitAlias"
+      },
+      "title": "Unit Aliases",
+      "type": "array"
+    }
+  },
+  "required": [
+    "company",
+    "partners",
+    "items",
+    "pack_conversions",
+    "unit_aliases",
+    "item_aliases",
+    "price_lists",
+    "purchase_orders",
+    "tolerances"
+  ],
+  "title": "WorldFile",
+  "type": "object"
+}

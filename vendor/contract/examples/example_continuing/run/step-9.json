@@ -1,0 +1,332 @@
+{
+  "step": 9,
+  "action": {
+    "op": "approve",
+    "doc": "t8w3n",
+    "reason": "수량 칸이 도장에 가려져 인수증으로 40을 확인했다"
+  },
+  "doc": "t8w3n",
+  "status": "approved",
+  "extraction": {
+    "schema_version": "1",
+    "doc_type": "delivery_note",
+    "header": {
+      "doc_number": {
+        "status": "read",
+        "value": "TS-2611-02",
+        "evidence_text": "TS-2611-02",
+        "page": 1,
+        "bbox": null
+      },
+      "issue_date": {
+        "status": "read",
+        "value": "2026-11-10",
+        "evidence_text": "2026-11-10",
+        "page": 1,
+        "bbox": null
+      },
+      "supplier_name": {
+        "status": "read",
+        "value": "예시금속",
+        "evidence_text": "예시금속",
+        "page": 1,
+        "bbox": null
+      },
+      "supplier_biz_no": {
+        "status": "read",
+        "value": "214-86-12345",
+        "evidence_text": "214-86-12345",
+        "page": 1,
+        "bbox": null
+      },
+      "buyer_name": {
+        "status": "read",
+        "value": "예시정밀 주식회사",
+        "evidence_text": "예시정밀 주식회사",
+        "page": 1,
+        "bbox": null
+      },
+      "buyer_biz_no": {
+        "status": "read",
+        "value": "105-81-23456",
+        "evidence_text": "105-81-23456",
+        "page": 1,
+        "bbox": null
+      },
+      "po_number": {
+        "status": "absent",
+        "value": null,
+        "evidence_text": null,
+        "page": null,
+        "bbox": null
+      },
+      "due_date": {
+        "status": "absent",
+        "value": null,
+        "evidence_text": null,
+        "page": null,
+        "bbox": null
+      },
+      "delivery_place": {
+        "status": "absent",
+        "value": null,
+        "evidence_text": null,
+        "page": null,
+        "bbox": null
+      },
+      "supply_amount": {
+        "status": "read",
+        "value": "40000",
+        "evidence_text": "40,000",
+        "page": 1,
+        "bbox": null
+      },
+      "tax_amount": {
+        "status": "read",
+        "value": "4000",
+        "evidence_text": "4,000",
+        "page": 1,
+        "bbox": null
+      },
+      "total_amount": {
+        "status": "read",
+        "value": "44000",
+        "evidence_text": "44,000",
+        "page": 1,
+        "bbox": null
+      }
+    },
+    "lines": [
+      {
+        "line_id": "p1-1",
+        "page": 1,
+        "item_code": {
+          "status": "read",
+          "value": "EX-100",
+          "evidence_text": "EX-100",
+          "page": 1,
+          "bbox": null
+        },
+        "item_name": {
+          "status": "read",
+          "value": "브래킷",
+          "evidence_text": "브래킷",
+          "page": 1,
+          "bbox": null
+        },
+        "spec": {
+          "status": "read",
+          "value": "SUS304 2T",
+          "evidence_text": "SUS304 2T",
+          "page": 1,
+          "bbox": null
+        },
+        "unit": {
+          "status": "read",
+          "value": "EA",
+          "evidence_text": "EA",
+          "page": 1,
+          "bbox": null
+        },
+        "qty": {
+          "status": "unreadable",
+          "value": null,
+          "evidence_text": null,
+          "page": 1,
+          "bbox": null
+        },
+        "unit_price": {
+          "status": "read",
+          "value": "1000",
+          "evidence_text": "1,000",
+          "page": 1,
+          "bbox": null
+        },
+        "amount": {
+          "status": "read",
+          "value": "40000",
+          "evidence_text": "40,000",
+          "page": 1,
+          "bbox": null
+        },
+        "note": {
+          "status": "absent",
+          "value": null,
+          "evidence_text": null,
+          "page": null,
+          "bbox": null
+        }
+      }
+    ]
+  },
+  "failure": null,
+  "reconcile": {
+    "route": "inbound",
+    "header_rules": [
+      {
+        "rule": "R1",
+        "result": "MATCH",
+        "basis": "auto",
+        "detail": {}
+      },
+      {
+        "rule": "R2",
+        "result": "MATCH",
+        "basis": "auto",
+        "detail": {}
+      },
+      {
+        "rule": "R3",
+        "result": "MATCH",
+        "basis": "human",
+        "detail": {
+          "po": "PO-1001"
+        }
+      },
+      {
+        "rule": "R4",
+        "result": "MATCH",
+        "basis": "auto",
+        "detail": {}
+      },
+      {
+        "rule": "R10",
+        "result": "MATCH",
+        "basis": "auto",
+        "detail": {}
+      }
+    ],
+    "line_rules": [
+      {
+        "line_id": "p1-1",
+        "rule": "R5",
+        "result": "MATCH",
+        "basis": "auto",
+        "detail": {
+          "item": "EX-100"
+        }
+      },
+      {
+        "line_id": "p1-1",
+        "rule": "R6",
+        "result": "MATCH",
+        "basis": "auto",
+        "detail": {
+          "po_line": "PO-1001#1"
+        }
+      },
+      {
+        "line_id": "p1-1",
+        "rule": "R7",
+        "result": "MATCH",
+        "basis": "auto",
+        "detail": {
+          "unit": "EA",
+          "converted": false
+        }
+      },
+      {
+        "line_id": "p1-1",
+        "rule": "R8",
+        "result": "NA",
+        "basis": "auto",
+        "detail": {}
+      },
+      {
+        "line_id": "p1-1",
+        "rule": "R9",
+        "result": "MATCH",
+        "basis": "auto",
+        "detail": {
+          "unit_price_base": {
+            "num": "1000",
+            "den": "1"
+          },
+          "ref_unit_price_base": {
+            "num": "1000",
+            "den": "1"
+          }
+        }
+      }
+    ],
+    "checks": [
+      {
+        "check": "C1",
+        "scope": "line",
+        "line_id": "p1-1",
+        "result": "na"
+      },
+      {
+        "check": "C2",
+        "scope": "doc",
+        "line_id": null,
+        "result": "pass"
+      },
+      {
+        "check": "C3",
+        "scope": "doc",
+        "line_id": null,
+        "result": "pass"
+      },
+      {
+        "check": "C4",
+        "scope": "doc",
+        "line_id": null,
+        "result": "pass"
+      }
+    ],
+    "links": [
+      {
+        "line_id": "p1-1",
+        "po_line": "PO-1001#1",
+        "confirmed_qty": "40",
+        "qty_base": "40",
+        "remaining_before": "40"
+      }
+    ],
+    "invalid_choices": [],
+    "summary": {
+      "state": "needs_review",
+      "blocking": [],
+      "review_reasons": [
+        {
+          "code": "needs_check",
+          "line_id": "p1-1"
+        },
+        {
+          "code": "confirmed_qty_differs",
+          "line_id": "p1-1"
+        }
+      ]
+    },
+    "input_hashes": {
+      "ctx": "c6a63c4d8b60ed5221afe6cba9ddc41cf49f21c764adf5c1f68d2a43281489fc",
+      "doc": "85d6ec6be52cb20dd945bf1dfbdb00c99e4760383656b004197ea45e39f0a06a",
+      "choices": "fabbfd3af35a986da35ec872c3019cc4fabf58d1b94340825658d29c48752e36",
+      "confirmed": "f5060bf6f9d39c5aa20008a1b657dce36c1952acb49d994901d8c7d23d44827a",
+      "master": "838840d6cf4e9073aebe548c9b14bbd757ab157775e593220e742bd6c33b1cc0",
+      "rules": "db144a321cb246f0dd138fb0a7b7e7018dae3f0b645936e18dbdbcf92d80a58e",
+      "ledger": "fdd3eb4df4ea3d286444a9bf372cf9936308239f4cf66519f2932e3826b5b5fd",
+      "prior": "ab313f929abfc0598b9f6108589997e9d4b80e76d935a5c934c497aeed913ad2"
+    },
+    "digest": "d79bb146e5ac0ee5d13ce6ed293202c70ec4036ee8656348457358b123e4ca9b"
+  },
+  "outcome": "approved",
+  "po_lines": [
+    {
+      "po_line": "PO-0900#1",
+      "remaining": "0",
+      "over_qty": "0"
+    },
+    {
+      "po_line": "PO-1001#1",
+      "remaining": "0",
+      "over_qty": "0"
+    },
+    {
+      "po_line": "PO-1001#2",
+      "remaining": "50",
+      "over_qty": "0"
+    }
+  ]
+}

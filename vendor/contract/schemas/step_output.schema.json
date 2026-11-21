@@ -1,0 +1,1394 @@
+{
+  "$defs": {
+    "ActionOutcome": {
+      "description": "Results of ``approve`` (approved, already_approved, conflict, not_approvable)\nand ``hold`` (held, conflict).",
+      "enum": [
+        "approved",
+        "already_approved",
+        "conflict",
+        "not_approvable",
+        "held"
+      ],
+      "title": "ActionOutcome",
+      "type": "string"
+    },
+    "ApproveStep": {
+      "additionalProperties": false,
+      "description": "RULES.md 5.8 ``approve``. ``reason`` null means no reason was given.\n\nK27: ``run-case`` calls ``approve`` with the ``row_version`` and digest of a screen\nof this document opened right before the step. A step therefore never meets a\nstale-screen conflict; stale digests (G4) are the app's own tests.",
+      "properties": {
+        "doc": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+          "title": "Doc",
+          "type": "string"
+        },
+        "op": {
+          "const": "approve",
+          "title": "Op",
+          "type": "string"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Reason"
+        }
+      },
+      "required": [
+        "op",
+        "doc",
+        "reason"
+      ],
+      "title": "ApproveStep",
+      "type": "object"
+    },
+    "BBox": {
+      "additionalProperties": false,
+      "description": "Evidence box in page pixels. Not requested from the model in v1.",
+      "properties": {
+        "x0": {
+          "title": "X0",
+          "type": "integer"
+        },
+        "x1": {
+          "title": "X1",
+          "type": "integer"
+        },
+        "y0": {
+          "title": "Y0",
+          "type": "integer"
+        },
+        "y1": {
+          "title": "Y1",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "x0",
+        "y0",
+        "x1",
+        "y1"
+      ],
+      "title": "BBox",
+      "type": "object"
+    },
+    "Basis": {
+      "description": "Whether a rule result came from the code alone or from a human choice.",
+      "enum": [
+        "auto",
+        "human"
+      ],
+      "title": "Basis",
+      "type": "string"
+    },
+    "BlockingCode": {
+      "description": "One code per condition of the ``blocked`` row in RULES.md 5.7, in table order.",
+      "enum": [
+        "not_target",
+        "no_lines",
+        "human_unresolved",
+        "po_not_matched",
+        "line_not_linked",
+        "confirmed_qty_empty",
+        "customer_not_matched",
+        "qty_unreadable_or_zero"
+      ],
+      "title": "BlockingCode",
+      "type": "string"
+    },
+    "BlockingReason": {
+      "additionalProperties": false,
+      "description": "Why a document is ``blocked``: one item per (condition, rule, line) (K33).\n\n``rule`` is set for conditions about a rule, ``line_id`` for conditions about a line;\nboth are null for a document-level condition without a rule.",
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/BlockingCode"
+        },
+        "line_id": {
+          "anyOf": [
+            {
+              "pattern": "^p[1-9][0-9]*-[1-9][0-9]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Line Id"
+        },
+        "rule": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "code"
+      ],
+      "title": "BlockingReason",
+      "type": "object"
+    },
+    "CheckEntry": {
+      "additionalProperties": false,
+      "description": "Result of one check. C1 has ``scope: line`` and a ``line_id``; C2-C4 ``scope: doc``.",
+      "properties": {
+        "check": {
+          "$ref": "#/$defs/CheckId"
+        },
+        "line_id": {
+          "anyOf": [
+            {
+              "pattern": "^p[1-9][0-9]*-[1-9][0-9]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Line Id"
+        },
+        "result": {
+          "$ref": "#/$defs/CheckResult"
+        },
+        "scope": {
+          "$ref": "#/$defs/Scope"
+        }
+      },
+      "required": [
+        "check",
+        "scope",
+        "line_id",
+        "result"
+      ],
+      "title": "CheckEntry",
+      "type": "object"
+    },
+    "CheckId": {
+      "description": "Arithmetic checks (검산).",
+      "enum": [
+        "C1",
+        "C2",
+        "C3",
+        "C4"
+      ],
+      "title": "CheckId",
+      "type": "string"
+    },
+    "CheckResult": {
+      "description": "통과, 실패, 계산할 수 없음.",
+      "enum": [
+        "pass",
+        "fail",
+        "na"
+      ],
+      "title": "CheckResult",
+      "type": "string"
+    },
+    "ChoiceKind": {
+      "description": "Kinds of a human choice (Choice.kind).",
+      "enum": [
+        "po",
+        "item",
+        "po_line",
+        "unit",
+        "doc_type"
+      ],
+      "title": "ChoiceKind",
+      "type": "string"
+    },
+    "ChooseStep": {
+      "additionalProperties": false,
+      "description": "Write a ``Choice``. ``target`` is ``doc`` for po and doc_type, else a line_id.\n\nThe value is not checked against the world here: an invalid choice is a valid step\nwhose effect RULES.md 5.6 defines.",
+      "properties": {
+        "doc": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+          "title": "Doc",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/ChoiceKind"
+        },
+        "op": {
+          "const": "choose",
+          "title": "Op",
+          "type": "string"
+        },
+        "target": {
+          "minLength": 1,
+          "title": "Target",
+          "type": "string"
+        },
+        "value": {
+          "minLength": 1,
+          "title": "Value",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "doc",
+        "kind",
+        "target",
+        "value"
+      ],
+      "title": "ChooseStep",
+      "type": "object"
+    },
+    "ConfirmQtyStep": {
+      "additionalProperties": false,
+      "description": "Write a ``ConfirmedQty`` (integer, 0 or more, in the line's unit).",
+      "properties": {
+        "doc": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+          "title": "Doc",
+          "type": "string"
+        },
+        "line_id": {
+          "pattern": "^p[1-9][0-9]*-[1-9][0-9]*$",
+          "title": "Line Id",
+          "type": "string"
+        },
+        "op": {
+          "const": "confirm_qty",
+          "title": "Op",
+          "type": "string"
+        },
+        "qty": {
+          "pattern": "^(0|[1-9][0-9]*)$",
+          "title": "Qty",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "doc",
+        "line_id",
+        "qty"
+      ],
+      "title": "ConfirmQtyStep",
+      "type": "object"
+    },
+    "DocStatus": {
+      "description": "The seven document statuses (RULES.md 4).",
+      "enum": [
+        "queued",
+        "reading",
+        "read_failed",
+        "review",
+        "not_target",
+        "approved",
+        "held"
+      ],
+      "title": "DocStatus",
+      "type": "string"
+    },
+    "DocType": {
+      "description": "Document kind as read from the page images.",
+      "enum": [
+        "delivery_note",
+        "purchase_order",
+        "other"
+      ],
+      "title": "DocType",
+      "type": "string"
+    },
+    "EditStep": {
+      "additionalProperties": false,
+      "description": "Write a ``FieldEdit``. ``path`` is ``header.<field>`` or ``line:<line_id>.<field>``.",
+      "properties": {
+        "doc": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+          "title": "Doc",
+          "type": "string"
+        },
+        "op": {
+          "const": "edit",
+          "title": "Op",
+          "type": "string"
+        },
+        "path": {
+          "minLength": 1,
+          "title": "Path",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "doc",
+        "path",
+        "value"
+      ],
+      "title": "EditStep",
+      "type": "object"
+    },
+    "ExtractStats": {
+      "additionalProperties": false,
+      "description": "How one document's read went. Optional; the local extractor fills it (5.3, 5.11).\n\n``first_response_ok``: the first model response passed the shape and semantic checks.\n``calls``: model calls made for the document, re-asks included.\n``elapsed_ms``: wall time for the document, model loading and re-asks included.",
+      "properties": {
+        "calls": {
+          "title": "Calls",
+          "type": "integer"
+        },
+        "elapsed_ms": {
+          "title": "Elapsed Ms",
+          "type": "integer"
+        },
+        "first_response_ok": {
+          "title": "First Response Ok",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "first_response_ok",
+        "calls",
+        "elapsed_ms"
+      ],
+      "title": "ExtractStats",
+      "type": "object"
+    },
+    "ExtractionResult": {
+      "additionalProperties": false,
+      "description": "Stored extraction result. ``visible.yaml`` (layer 2) has this shape.",
+      "properties": {
+        "doc_type": {
+          "$ref": "#/$defs/DocType"
+        },
+        "header": {
+          "$ref": "#/$defs/Header"
+        },
+        "lines": {
+          "items": {
+            "$ref": "#/$defs/Line"
+          },
+          "title": "Lines",
+          "type": "array"
+        },
+        "schema_version": {
+          "const": "1",
+          "title": "Schema Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "doc_type",
+        "header",
+        "lines"
+      ],
+      "title": "ExtractionResult",
+      "type": "object"
+    },
+    "Failure": {
+      "additionalProperties": false,
+      "description": "A failed extraction. ``detail`` is free text from the application.",
+      "properties": {
+        "detail": {
+          "title": "Detail",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/FailureKind"
+        }
+      },
+      "required": [
+        "kind",
+        "detail"
+      ],
+      "title": "Failure",
+      "type": "object"
+    },
+    "FailureKind": {
+      "description": "Kinds of a failed extraction (Failure.kind).",
+      "enum": [
+        "timeout",
+        "malformed",
+        "refusal",
+        "truncated",
+        "provider_error",
+        "interrupted"
+      ],
+      "title": "FailureKind",
+      "type": "string"
+    },
+    "Field": {
+      "additionalProperties": false,
+      "description": "One extracted value (stored shape).",
+      "properties": {
+        "bbox": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BBox"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "evidence_text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Evidence Text"
+        },
+        "page": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Page"
+        },
+        "status": {
+          "$ref": "#/$defs/FieldStatus"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Value"
+        }
+      },
+      "required": [
+        "status",
+        "value",
+        "evidence_text",
+        "page",
+        "bbox"
+      ],
+      "title": "Field",
+      "type": "object"
+    },
+    "FieldStatus": {
+      "description": "State of one extracted value (FIELDS.md).",
+      "enum": [
+        "read",
+        "absent",
+        "unreadable"
+      ],
+      "title": "FieldStatus",
+      "type": "string"
+    },
+    "Header": {
+      "additionalProperties": false,
+      "description": "Header fields of a document (stored shape).",
+      "properties": {
+        "buyer_biz_no": {
+          "$ref": "#/$defs/Field"
+        },
+        "buyer_name": {
+          "$ref": "#/$defs/Field"
+        },
+        "delivery_place": {
+          "$ref": "#/$defs/Field"
+        },
+        "doc_number": {
+          "$ref": "#/$defs/Field"
+        },
+        "due_date": {
+          "$ref": "#/$defs/Field"
+        },
+        "issue_date": {
+          "$ref": "#/$defs/Field"
+        },
+        "po_number": {
+          "$ref": "#/$defs/Field"
+        },
+        "supplier_biz_no": {
+          "$ref": "#/$defs/Field"
+        },
+        "supplier_name": {
+          "$ref": "#/$defs/Field"
+        },
+        "supply_amount": {
+          "$ref": "#/$defs/Field"
+        },
+        "tax_amount": {
+          "$ref": "#/$defs/Field"
+        },
+        "total_amount": {
+          "$ref": "#/$defs/Field"
+        }
+      },
+      "required": [
+        "doc_number",
+        "issue_date",
+        "supplier_name",
+        "supplier_biz_no",
+        "buyer_name",
+        "buyer_biz_no",
+        "po_number",
+        "due_date",
+        "delivery_place",
+        "supply_amount",
+        "tax_amount",
+        "total_amount"
+      ],
+      "title": "Header",
+      "type": "object"
+    },
+    "HeaderRule": {
+      "additionalProperties": false,
+      "description": "Result of a document-scope rule.",
+      "properties": {
+        "basis": {
+          "$ref": "#/$defs/Basis"
+        },
+        "detail": {
+          "$ref": "#/$defs/RuleDetail"
+        },
+        "result": {
+          "$ref": "#/$defs/RuleResult"
+        },
+        "rule": {
+          "$ref": "#/$defs/RuleId"
+        }
+      },
+      "required": [
+        "rule",
+        "result",
+        "basis",
+        "detail"
+      ],
+      "title": "HeaderRule",
+      "type": "object"
+    },
+    "HoldStep": {
+      "additionalProperties": false,
+      "description": "RULES.md 5.8 ``hold``. A reason is required (K25).\n\nK27: called with the ``row_version`` of a screen opened right before the step.",
+      "properties": {
+        "doc": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+          "title": "Doc",
+          "type": "string"
+        },
+        "op": {
+          "const": "hold",
+          "title": "Op",
+          "type": "string"
+        },
+        "reason": {
+          "pattern": "\\S",
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "doc",
+        "reason"
+      ],
+      "title": "HoldStep",
+      "type": "object"
+    },
+    "InputHashes": {
+      "additionalProperties": false,
+      "description": "SHA-256 of the content of each ``reconcile`` input (RULES.md 5.6 signature).",
+      "properties": {
+        "choices": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Choices",
+          "type": "string"
+        },
+        "confirmed": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Confirmed",
+          "type": "string"
+        },
+        "ctx": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Ctx",
+          "type": "string"
+        },
+        "doc": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Doc",
+          "type": "string"
+        },
+        "ledger": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Ledger",
+          "type": "string"
+        },
+        "master": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Master",
+          "type": "string"
+        },
+        "prior": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Prior",
+          "type": "string"
+        },
+        "rules": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Rules",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ctx",
+        "doc",
+        "choices",
+        "confirmed",
+        "master",
+        "rules",
+        "ledger",
+        "prior"
+      ],
+      "title": "InputHashes",
+      "type": "object"
+    },
+    "InvalidChoice": {
+      "additionalProperties": false,
+      "description": "A last choice for its (kind, target) that is not valid now (무효가 된 선택).",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/ChoiceKind"
+        },
+        "target": {
+          "title": "Target",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "target",
+        "value"
+      ],
+      "title": "InvalidChoice",
+      "type": "object"
+    },
+    "Line": {
+      "additionalProperties": false,
+      "description": "One item line (stored shape). One item is one Line even if it spans two table rows.",
+      "properties": {
+        "amount": {
+          "$ref": "#/$defs/Field"
+        },
+        "item_code": {
+          "$ref": "#/$defs/Field"
+        },
+        "item_name": {
+          "$ref": "#/$defs/Field"
+        },
+        "line_id": {
+          "pattern": "^p[1-9][0-9]*-[1-9][0-9]*$",
+          "title": "Line Id",
+          "type": "string"
+        },
+        "note": {
+          "$ref": "#/$defs/Field"
+        },
+        "page": {
+          "title": "Page",
+          "type": "integer"
+        },
+        "qty": {
+          "$ref": "#/$defs/Field"
+        },
+        "spec": {
+          "$ref": "#/$defs/Field"
+        },
+        "unit": {
+          "$ref": "#/$defs/Field"
+        },
+        "unit_price": {
+          "$ref": "#/$defs/Field"
+        }
+      },
+      "required": [
+        "line_id",
+        "page",
+        "item_code",
+        "item_name",
+        "spec",
+        "unit",
+        "qty",
+        "unit_price",
+        "amount",
+        "note"
+      ],
+      "title": "Line",
+      "type": "object"
+    },
+    "LineRule": {
+      "additionalProperties": false,
+      "description": "Result of a line-scope rule for one line.",
+      "properties": {
+        "basis": {
+          "$ref": "#/$defs/Basis"
+        },
+        "detail": {
+          "$ref": "#/$defs/RuleDetail"
+        },
+        "line_id": {
+          "pattern": "^p[1-9][0-9]*-[1-9][0-9]*$",
+          "title": "Line Id",
+          "type": "string"
+        },
+        "result": {
+          "$ref": "#/$defs/RuleResult"
+        },
+        "rule": {
+          "$ref": "#/$defs/RuleId"
+        }
+      },
+      "required": [
+        "line_id",
+        "rule",
+        "result",
+        "basis",
+        "detail"
+      ],
+      "title": "LineRule",
+      "type": "object"
+    },
+    "Link": {
+      "additionalProperties": false,
+      "description": "An inbound line whose R6 and R7 are MATCH, and what approval would allocate.\n\n``confirmed_qty`` is in the document line's unit (null when empty).\n``qty_base`` is the confirmed quantity in base units (null when empty).\n``remaining_before`` is max(R, 0).",
+      "properties": {
+        "confirmed_qty": {
+          "anyOf": [
+            {
+              "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Confirmed Qty"
+        },
+        "line_id": {
+          "pattern": "^p[1-9][0-9]*-[1-9][0-9]*$",
+          "title": "Line Id",
+          "type": "string"
+        },
+        "po_line": {
+          "pattern": "^[^#\\s]+#[1-9][0-9]*$",
+          "title": "Po Line",
+          "type": "string"
+        },
+        "qty_base": {
+          "anyOf": [
+            {
+              "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Qty Base"
+        },
+        "remaining_before": {
+          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+          "title": "Remaining Before",
+          "type": "string"
+        }
+      },
+      "required": [
+        "line_id",
+        "po_line",
+        "confirmed_qty",
+        "qty_base",
+        "remaining_before"
+      ],
+      "title": "Link",
+      "type": "object"
+    },
+    "PoLineState": {
+      "additionalProperties": false,
+      "description": "A purchase order line after a step, in base units.\n\n``remaining`` = max(qty - initial_received_qty - allocated, 0).\n``over_qty`` = max(initial_received_qty + allocated - qty, 0).",
+      "properties": {
+        "over_qty": {
+          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+          "title": "Over Qty",
+          "type": "string"
+        },
+        "po_line": {
+          "pattern": "^[^#\\s]+#[1-9][0-9]*$",
+          "title": "Po Line",
+          "type": "string"
+        },
+        "remaining": {
+          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+          "title": "Remaining",
+          "type": "string"
+        }
+      },
+      "required": [
+        "po_line",
+        "remaining",
+        "over_qty"
+      ],
+      "title": "PoLineState",
+      "type": "object"
+    },
+    "ProcessStep": {
+      "additionalProperties": false,
+      "description": "Upload, read (or take the given extraction), normalize, check and reconcile.",
+      "properties": {
+        "doc": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+          "title": "Doc",
+          "type": "string"
+        },
+        "op": {
+          "const": "process",
+          "title": "Op",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "doc"
+      ],
+      "title": "ProcessStep",
+      "type": "object"
+    },
+    "Rational": {
+      "additionalProperties": false,
+      "description": "A rational number as numerator and denominator (both integer text, den > 0).",
+      "properties": {
+        "den": {
+          "pattern": "^(0|[1-9][0-9]*)$",
+          "title": "Den",
+          "type": "string"
+        },
+        "num": {
+          "pattern": "^(0|[1-9][0-9]*)$",
+          "title": "Num",
+          "type": "string"
+        }
+      },
+      "required": [
+        "num",
+        "den"
+      ],
+      "title": "Rational",
+      "type": "object"
+    },
+    "ReconcileResult": {
+      "additionalProperties": false,
+      "description": "Output of ``reconcile`` for one document.",
+      "properties": {
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/CheckEntry"
+          },
+          "title": "Checks",
+          "type": "array"
+        },
+        "digest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Digest",
+          "type": "string"
+        },
+        "header_rules": {
+          "items": {
+            "$ref": "#/$defs/HeaderRule"
+          },
+          "title": "Header Rules",
+          "type": "array"
+        },
+        "input_hashes": {
+          "$ref": "#/$defs/InputHashes"
+        },
+        "invalid_choices": {
+          "items": {
+            "$ref": "#/$defs/InvalidChoice"
+          },
+          "title": "Invalid Choices",
+          "type": "array"
+        },
+        "line_rules": {
+          "items": {
+            "$ref": "#/$defs/LineRule"
+          },
+          "title": "Line Rules",
+          "type": "array"
+        },
+        "links": {
+          "items": {
+            "$ref": "#/$defs/Link"
+          },
+          "title": "Links",
+          "type": "array"
+        },
+        "route": {
+          "$ref": "#/$defs/Route"
+        },
+        "summary": {
+          "$ref": "#/$defs/Summary"
+        }
+      },
+      "required": [
+        "route",
+        "header_rules",
+        "line_rules",
+        "checks",
+        "links",
+        "invalid_choices",
+        "summary",
+        "input_hashes",
+        "digest"
+      ],
+      "title": "ReconcileResult",
+      "type": "object"
+    },
+    "ReviewCode": {
+      "description": "One code per condition of the ``needs_review`` row in RULES.md 5.7, in table order.",
+      "enum": [
+        "mismatch",
+        "human",
+        "check_failed",
+        "needs_check",
+        "confirmed_qty_differs"
+      ],
+      "title": "ReviewCode",
+      "type": "string"
+    },
+    "ReviewReason": {
+      "additionalProperties": false,
+      "description": "Why a document ``needs_review``: one item per (condition, rule, line) (K33).\n\nSeveral \"확인 필요\" fields on one line, or several failed document checks, are one item.",
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/ReviewCode"
+        },
+        "line_id": {
+          "anyOf": [
+            {
+              "pattern": "^p[1-9][0-9]*-[1-9][0-9]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Line Id"
+        },
+        "rule": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "code"
+      ],
+      "title": "ReviewReason",
+      "type": "object"
+    },
+    "Route": {
+      "description": "Branch a document takes in reconciliation (RULES.md 5.6, 갈래).",
+      "enum": [
+        "inbound",
+        "outbound",
+        "not_target"
+      ],
+      "title": "Route",
+      "type": "string"
+    },
+    "RuleDetail": {
+      "additionalProperties": false,
+      "description": "What a rule found. Every key is optional; a rule fills the keys that apply to it.\n\n* ``candidates``: R3 HUMAN (PO numbers, in the order of the candidate rule),\n  R5/S5 HUMAN (our item codes, in candidate order).\n* ``po``: R3 MATCH, the purchase order found or chosen.\n* ``item``: R5/S5 MATCH, our item code.\n* ``po_line``: R6, the purchase order line the line is linked to.\n* ``unit``: R7/S7 MATCH, the unit used.\n* ``converted``: R7 MATCH, true when the unit differs from the PO line's unit (환산함).\n* ``partial``: R8 MATCH with q < R (부분 납품).\n* ``remaining_before``: R8, max(R, 0). ``remaining_after``: R8, max(R - q, 0).\n  ``excess``: R8, max(q - R, 0). All based on q, not on the confirmed quantity.\n* ``unit_price_base``, ``ref_unit_price_base``: R9/S9, unit price per base unit of the\n  document and of the reference (PO line or price list).",
+      "properties": {
+        "candidates": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Candidates"
+        },
+        "converted": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Converted"
+        },
+        "excess": {
+          "anyOf": [
+            {
+              "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Excess"
+        },
+        "item": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Item"
+        },
+        "partial": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Partial"
+        },
+        "po": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Po"
+        },
+        "po_line": {
+          "anyOf": [
+            {
+              "pattern": "^[^#\\s]+#[1-9][0-9]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Po Line"
+        },
+        "ref_unit_price_base": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Rational"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "remaining_after": {
+          "anyOf": [
+            {
+              "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Remaining After"
+        },
+        "remaining_before": {
+          "anyOf": [
+            {
+              "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Remaining Before"
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Unit"
+        },
+        "unit_price_base": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Rational"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "title": "RuleDetail",
+      "type": "object"
+    },
+    "RuleId": {
+      "description": "Reconciliation rules. R* for inbound, S* for outbound.",
+      "enum": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "R7",
+        "R8",
+        "R9",
+        "R10",
+        "S1",
+        "S2",
+        "S5",
+        "S7",
+        "S9",
+        "S10"
+      ],
+      "title": "RuleId",
+      "type": "string"
+    },
+    "RuleResult": {
+      "description": "The five rule results.",
+      "enum": [
+        "MATCH",
+        "WITHIN",
+        "MISMATCH",
+        "NA",
+        "HUMAN"
+      ],
+      "title": "RuleResult",
+      "type": "string"
+    },
+    "Scope": {
+      "description": "범위 of a rule or check.",
+      "enum": [
+        "doc",
+        "line"
+      ],
+      "title": "Scope",
+      "type": "string"
+    },
+    "Summary": {
+      "additionalProperties": false,
+      "properties": {
+        "blocking": {
+          "items": {
+            "$ref": "#/$defs/BlockingReason"
+          },
+          "title": "Blocking",
+          "type": "array"
+        },
+        "review_reasons": {
+          "items": {
+            "$ref": "#/$defs/ReviewReason"
+          },
+          "title": "Review Reasons",
+          "type": "array"
+        },
+        "state": {
+          "$ref": "#/$defs/SummaryState"
+        }
+      },
+      "required": [
+        "state",
+        "blocking",
+        "review_reasons"
+      ],
+      "title": "Summary",
+      "type": "object"
+    },
+    "SummaryState": {
+      "description": "The three document summary states (RULES.md 5.7).",
+      "enum": [
+        "clean",
+        "needs_review",
+        "blocked"
+      ],
+      "title": "SummaryState",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "``step-<n>.json``: the acted-on document after step ``step``.\n\nExactly one of ``extraction`` and ``failure`` is set (K26):\n\n* with ``extraction``: ``reconcile`` is always present (for an approved or held\n  document, its decision snapshot; for route not_target, the minimal blocked result);\n  ``status`` is review, not_target, approved or held.\n* with ``failure`` (read failed): ``reconcile`` is null; ``status`` is read_failed, or\n  held after a hold.\n\n``outcome`` is set exactly for approve and hold. ``po_lines`` lists every purchase\norder line of the world and the initial state, sorted by number and line_no, from the\nledger after the step (K15). ``extract_stats`` is optional.",
+  "properties": {
+    "action": {
+      "discriminator": {
+        "mapping": {
+          "approve": "#/$defs/ApproveStep",
+          "choose": "#/$defs/ChooseStep",
+          "confirm_qty": "#/$defs/ConfirmQtyStep",
+          "edit": "#/$defs/EditStep",
+          "hold": "#/$defs/HoldStep",
+          "process": "#/$defs/ProcessStep"
+        },
+        "propertyName": "op"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/ProcessStep"
+        },
+        {
+          "$ref": "#/$defs/ChooseStep"
+        },
+        {
+          "$ref": "#/$defs/EditStep"
+        },
+        {
+          "$ref": "#/$defs/ConfirmQtyStep"
+        },
+        {
+          "$ref": "#/$defs/ApproveStep"
+        },
+        {
+          "$ref": "#/$defs/HoldStep"
+        }
+      ],
+      "title": "Action"
+    },
+    "doc": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+      "title": "Doc",
+      "type": "string"
+    },
+    "extract_stats": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ExtractStats"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "extraction": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ExtractionResult"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "failure": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Failure"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "outcome": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ActionOutcome"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "po_lines": {
+      "items": {
+        "$ref": "#/$defs/PoLineState"
+      },
+      "title": "Po Lines",
+      "type": "array"
+    },
+    "reconcile": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ReconcileResult"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "status": {
+      "$ref": "#/$defs/DocStatus"
+    },
+    "step": {
+      "title": "Step",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "step",
+    "action",
+    "doc",
+    "status",
+    "extraction",
+    "failure",
+    "reconcile",
+    "outcome",
+    "po_lines"
+  ],
+  "title": "StepOutput",
+  "type": "object"
+}

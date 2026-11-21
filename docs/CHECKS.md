@@ -1,0 +1,473 @@
+# Structure checks
+
+Each check is a function under `tools/repo_rules/` (or a script) that returns a
+list of violations. Each has a test that runs it on this repository (expects
+none) and tests that run it on planted violations in a temporary folder
+(expect them caught), plus examples of normal code that must pass. All run in
+`pytest`, so they run in CI.
+
+"Not yet exercised on real code" below means the repository test passes only
+because the code it guards does not exist yet. The planted tests show the check
+works; the first real run comes with the work item that adds the code.
+
+## Which files are "the repository"
+
+`tools/repo_rules/common.py`: when the folder is the top of a git work tree,
+git's tracked plus untracked-but-not-ignored files. Otherwise (the CI
+container has no `.git`) a walk of the folder. The walk prunes `.git` and
+`.venv` only at the top of the tree, and the tool caches `__pycache__`,
+`.mypy_cache`, `.ruff_cache`, `.pytest_cache` anywhere. A folder named
+`node_modules`, `.venv` or `*.egg-info` deeper down is walked. The
+forbidden-files check uses the union of both views, so ignored files such as a
+local `var/` data folder are seen too.
+
+## Banned imports (T-CON 3 and 4)
+
+`tools/repo_rules/banned_imports.py` and ruff TID251 (`pyproject.toml`).
+
+* Violation: a module whose top-level name is `fitz`, `fitz_old` or `mupdf`, or
+  starts with `pymupdf`, `poppler` or `pdf2image`; `mark_safe`, `SafeString`,
+  `SafeText`, `SafeData`, `html_safe` (from `django.utils.safestring` or
+  `django.utils.html`); the `safe` and `safeseq` filters imported as functions
+  from `django.template.defaultfilters`.
+* Also a violation: the Poppler and MuPDF command-line tool names (the
+  `pdftoppm` family and `mutool`, see `POPPLER_COMMANDS`) in Python string
+  constants and in shell scripts, so they cannot be run through `subprocess`.
+* Counted forms: `import`, `from ... import`, attribute chains through an import
+  alias (`safestring.mark_safe`), and `importlib.import_module` or `__import__`
+  with a constant string. Strings and comments do not count as imports.
+* Scope: every Python file and shell script in the repository, `vendor/`
+  included.
+* Ruff bans the exact names (submodules included). The prefix forms (for
+  example `popplerqt5`, `pymupdf4llm`) are caught by the AST check only. A test
+  keeps the ruff list a superset of the AST check's exact names, and another
+  runs ruff on planted files.
+* Status: runs on real code.
+
+## Escaping (plan 5.12)
+
+`tools/repo_rules/templates.py`, `tools/repo_rules/escaping.py`, pytest
+configuration.
+
+* Template files (under a folder named `templates`, or with suffix `.html`,
+  `.htm`, `.jinja`, `.jinja2`, `.j2`, `.djhtml`): no `|safe`, `|safeseq` (a
+  single pipe; JavaScript `||` is not a filter), `{% autoescape off %}` or the
+  Jinja `{% autoescape false %}`, `{% filter ... safe %}`.
+* Python files:
+  * `format_html` and `format_html_join`: the format string, by position or as
+    `format_string=`, must be a string constant;
+  * `autoescape` stays the constant `True` wherever it is set: keyword
+    argument, dictionary key, attribute assignment (plain, annotated or
+    augmented), subscript key, or the name given to `setattr`;
+  * no `__html__` method or attribute (`SafeData`, `SafeString`, `mark_safe`
+    and the rest are banned names, see above);
+  * string constants that contain `{{` or `{%` are checked with the template
+    patterns; other strings (regular expressions, help text) are not
+    templates.
+  Excluded: the check modules and the tests that plant these patterns.
+* pytest turns `RemovedInDjango60Warning` into an error, so the deprecated
+  `format_html()` without arguments fails the tests.
+* `test_template_engines_keep_autoescape` looks at the engines Django built
+  (`django.template.engines.all()`): each must be a Django-template engine
+  whose `engine.autoescape` is `True`. It type-checks with a `TEMPLATES`
+  setting present, and fails when an engine has autoescape off however the
+  setting was written.
+* Status: the Python rules run on real code; template files and engines are
+  not yet exercised (none exist until the web work item).
+
+## reconcile purity (T-CON 3)
+
+`tools/repo_rules/reconcile_purity.py`, walking imports with
+`tools/repo_rules/closure.py`.
+
+* The walk starts at `mda/reconcile.py` and follows imports through repository
+  modules: `mda.*` from the repository root and `mdcontract.*` from
+  `vendor/contract/` (the package sits at `vendor/contract/mdcontract/`). The
+  `__init__.py` of every parent package is included. Every import counts,
+  including inside functions and `if TYPE_CHECKING:` blocks. An `mda.*` or
+  `mdcontract.*` import that does not resolve to a file is a violation.
+* Allowlist: walked modules may import only repository modules, the standard
+  library modules `__future__`, `abc`, `collections`, `dataclasses`,
+  `datetime`, `decimal`, `enum`, `fractions`, `functools`, `hashlib`,
+  `itertools`, `json`, `math`, `operator`, `re`, `typing`,
+  `typing_extensions`, `unicodedata` (`hashlib` and `json` for the decision
+  digest), and from `pydantic` only the names in `PYDANTIC_NAMES` (model,
+  validation and serialization building blocks such as `BaseModel`,
+  `field_validator` and `ValidationInfo`). `pydantic.v1`, `pydantic.deprecated`, file and
+  import types (`FilePath`, `ImportString`) and clock types (`PastDate`) are
+  outside it. Everything else is a violation, all of Django included.
+* Also violations in walked modules: any attribute named `now`, `utcnow` or
+  `today` whatever the receiver, and `getattr(x, "today")` (pass the reference
+  date in, as `as_of`); any attribute named `parse_file_as`, `parse_file` or
+  `load_file`; calls to the builtins `open`, `input`, `exec`, `eval`,
+  `compile`, `__import__`, `hash`, `id`, `breakpoint`; dynamic imports.
+* The message carries the import chain from `mda/reconcile.py`.
+* Status: `mda/reconcile.py` is still a docstring. The walk into the real
+  contract is exercised by tests: a reconcile that imports the contract's
+  enums, extraction result and reconcile result passes.
+
+## Extractor surface (T-CON 3, the part that can be decided)
+
+`tools/repo_rules/extract_surface.py`. "An extractor receives page images and
+options, nothing else" is a property of how information flows; names and types
+cannot decide it. Following the coordinating session's adjudication, this check
+guarantees only these five things for `mda/extract/`, with the placement rule R
+that lets the import walk reach every file. E1 and E2 are judged on the imported
+objects; the source is read as well, for what the import cannot show: the
+parameter names of every `def extract` (also where the import does not reach
+it) and the count, place and body of `class ExtractOptions`.
+
+* R (placement), judged on the repository's file list: under `mda/` every
+  folder that holds Python files (at any depth) has `__init__.py`; nowhere in
+  the repository is there a file `x.py` next to a folder `x/` that holds Python
+  files; under `mda/extract/` every folder and module file name is an
+  identifier. The messages say what to add, rename or remove. A folder without
+  `__init__.py` (a namespace package) is a violation, and the import closure
+  (E4) does not follow one; its "cannot find repository module" message says to
+  check for such a folder.
+* E1: whatever is reachable under the name `extract` from the modules of
+  `mda.extract`, if callable, takes exactly `(pages, opts)` (after `self` for
+  methods), positional, without defaults. The modules are the package and every
+  module `pkgutil.walk_packages` finds in it; with R that is every `.py` file
+  under its folder. A `.py` file under the folder in the repository root given
+  to the check (not a folder read from the imported package) that the walk does
+  not load is a violation, and a module that fails to import ends the check
+  with its exception. Checked in each module: a callable attribute named
+  `extract` (including a function re-exported from another module); the
+  `extract` member of every class attribute, wherever the class is defined (the
+  package, the application or a library): inherited, nested, static and class
+  methods, `functools.partial`, `functools.partialmethod` and objects with
+  `__call__`; and the `extract` member of the class of every other attribute
+  that is not a module (an instance). A class under the name `extract` (a
+  module attribute or a class attribute) is a violation: `extract` is a
+  function or method. Parameters come from `inspect.signature`; a parameter
+  with the right name and the wrong kind is reported as keyword-only or as
+  having a default, and a `(*args, **kwargs)` wrapper is reported with a hint
+  to use `functools.wraps`. Only the `pages` and `opts` annotations are
+  resolved (`typing.get_type_hints` with the function's globals, so string
+  annotations and import aliases resolve; the return type is not evaluated):
+  `pages` is `list[bytes]` and `opts` is a class named `ExtractOptions`. An
+  `opts` annotation that does not resolve is a violation (import
+  `ExtractOptions` outside `TYPE_CHECKING`). A non-callable attribute named
+  `extract` is not checked. A library class that happens to have an `extract`
+  (`zipfile.ZipFile`, `tarfile.TarFile`), or a library function named
+  `extract`, is caught when it is imported by name; import its module and use
+  `module.Name`.
+  In the source, every `def extract` and `async def extract` in the package, at
+  any depth and under any branch (`if`, `try`, `TYPE_CHECKING`, inside a
+  function or a class), has the parameter names `(pages, opts)`: for a method
+  (its nearest enclosing scope is a class body) not decorated with the bare
+  name `staticmethod`, the first parameter is dropped as the receiver and must
+  be named `self` or `cls` (for a static method write `@staticmethod`); no
+  defaults, no keyword-only and no starred parameters. No `class extract`
+  statement. Types are not read there.
+* E2: the class every `extract` takes as `opts` (and any class named
+  `ExtractOptions` in the package) is one class, defined in the package, with
+  no base classes, a `dataclass(frozen=True, slots=True)`, whose data
+  attributes (dataclass fields plus non-callable values in the class
+  `__dict__`) are exactly `doc_type_hint` and `max_long_edge`, whose
+  `__slots__` names exactly those two fields and whose instances have no
+  `__dict__`. A test shows an instance refuses a new attribute. In the source,
+  no class anywhere in the repository inherits from `ExtractOptions`
+  (directly, through an import alias, a re-export, a module-level assignment
+  alias, or another subclass), no class named `ExtractOptions` is defined
+  outside the package, and in the package `class ExtractOptions` appears at
+  most once, at the top level of a module (not under a condition, `try`,
+  `with`, loop, function or class), and its body holds only a docstring and
+  annotated fields (`name: T` or `name: T = value`), each field optionally
+  followed by a string (an attribute docstring): a branch, a method, an
+  assignment without an annotation or another expression is a violation.
+* E3: the names of the parameters of public module-level functions and public
+  methods, class-body fields and `self.<name>` targets in methods (an
+  assignment, a tuple unpacking, a `for` target, `with ... as`) in the
+  package's classes contain none of the identity words in
+  `IDENTITY_WORDS` (`doc`, `docs`, `document`, `documents`, `docid`, `job`,
+  `jobs`, `case`, `cases`, `upload`, `uploads`, `uploaded`, `seq`, `pk`,
+  `filename`, `filenames`, `fname`, `basename`, `db`, `database`, `cursor`,
+  `sqlite`, `queryset`, and `file` followed by `name`), whatever the type.
+  At runtime a class-body field is a dataclass field or a value in the class
+  `__dict__` that is not callable (so also a `def` under a decorator that
+  leaves such a value, `functools.cached_property`). In the source it is
+  every name the class body binds: an assignment (annotated or not,
+  augmented), a `for` target, tuple unpacking, `with ... as`, `:=`,
+  `type X = ...`, `import x as y`, `from m import x`, `except E as y` and a
+  `match` capture, also where it runs in the class scope inside a nested
+  `def`, `class` or `lambda` (decorators, default values, annotations,
+  bases); and the name of a `def`, `async def` or `class` statement decorated
+  with one of `FIELD_DECORATORS` (`cached_property`, `singledispatchmethod`,
+  `classproperty`, `DynamicClassAttribute`), wherever the name appears in the
+  decorator expression, as a name or an attribute's last identifier
+  (`cached_property`, `functools.cached_property`, `@cached_property[str]`, a
+  call, a conditional expression), but not of other `def` and `class`
+  statements. These four are method decorators documented by the standard
+  library and Django whose result the runtime layer reads as a field
+  (measured), and whose last identifier is no other common name. Definitions
+  and fields under `if`, `try`, `with`, `for`, `while` and `match` in a module
+  or class body are read like those directly in it (grammar only: no
+  condition is evaluated, so the source reading does not depend on the
+  platform; a name counts whatever value it is bound to, even one deleted
+  afterwards, and a name the class body declares `global` is read too, though
+  it binds a module global).
+  Allowed despite the words: `doc_type`, `document_type`, and the contract's
+  header and line field names read from `mdcontract.extraction` (for example
+  `doc_number`). Enum members are not checked. A word ban only.
+* E4: the package's import closure reaches none of `django.db`, `django.apps`,
+  `django.contrib`, `django.core.cache`, `django.core.files`, `django.conf`,
+  `sqlite3`, `mda.jobs`, `mda.ledger`, `mda.web`, `mda.cli`, `mda.models`,
+  `mda.settings`. An `importlib.import_module` or `__import__` call with a
+  constant target is followed like an import; one whose target cannot be
+  determined statically is refused.
+* E5: code outside the package uses no private name of it (sibling-relative
+  imports included). Ruff SLF001 flags `obj._private`, B010 a `setattr` with
+  a constant name, and `noqa` comments are counted (expected 0).
+
+What this check does not see. The runtime layer sees what is a module
+attribute after the package is imported in the environment that runs the check
+(functions, classes and their members, the class of other objects). The source
+layer sees the parameter names and count of `def extract` statements, the
+count, place and body of `class ExtractOptions` statements, R, and E3 to E5.
+Neither sees, for example: a decorator that uses `functools.wraps` but accepts
+more than the function it wraps (the wrapped signature is what is read); a
+class made with `type()` or `exec`, or an `extract` made by assignment
+(`extract = lambda ...`), where the runtime layer does not reach it (inside a
+function, under a branch that is false in this environment); an `extract` set
+on an instance; the types of a `def extract` the runtime layer does not reach
+(only its parameter names are read), and what an aliased decorator does there
+(a static method under `sm = staticmethod` whose first parameter is named
+`self` passes as a method); a property named `extract` (it is not callable); an
+`extract` defined on a metaclass; an extractor from outside the application
+kept as a value in a module-level container (a dict, a list) or as a class
+attribute of a package class (the class or an instance of it); the limits of
+the name resolution of the repository-wide subclass rule (an alias assigned
+inside a function, `Base = ExtractOptions` in a function body, and a class of
+the same name in another scope, which hides an earlier subclass); an
+identifier under a name without an identity word, or carried in the value of
+`doc_type_hint`; values that reach an extractor through a helper object or an
+injected `Protocol` (a constructor argument, a method other than `extract`);
+and dynamic access (`getattr`, `setattr`, `sys.modules`). Those are covered by
+T-JOB 6 (a fake extractor records what it actually received, in a running job)
+and by the adversarial review of WI-007 (plan 8: "ways for anything but the
+images to reach an extractor").
+The source layer reads the class body. Attributes put on the class object
+after its body ran (`Cls.name = ...` at module level, `setattr`,
+`locals()[...]` in the body, `cls.name = ...` in a class method, a class
+decorator, `__init_subclass__`, a metaclass), and the value returned by a
+decorator not in `FIELD_DECORATORS` (`enum.member`, a descriptor decorator
+written in the repository) or put under another name, are seen by the runtime
+layer only, in the environment where that code runs.
+
+The test file holds the corpus side by side. Must pass: plan-shaped code the
+reviews wrote (injected runner, JSON and bytes transports, status codes,
+`Fraction` costs, a replay lookup by page hash, a fake extractor that records
+the pages it received, a local extractor that counts re-asks, `__all__`,
+constant tables, `threading.Lock()`), a string annotation for `opts`, import
+aliases for `dataclass` and the options class, and a wire shape with
+`doc_number`. Must fail: the signature, options, identity-word and import
+violations the reviews found, including `extract` re-exported from another
+module, `partial`, `partialmethod` and `__call__` objects, options defined
+outside the package, and options with a base class. The next round adds, each
+failing case with a passing twin: a sub-folder with `__init__.py` (an `extract`
+function, an `extract` method, options, correct code) against the same without
+it (a placement violation since the last round) and files the walk cannot load; a class from outside the application with an `extract`,
+re-exported by name and kept as an instance (and `zipfile.ZipFile` imported by
+name against `import zipfile`), and a lazy proxy that the walk does not
+evaluate; `extract` under a branch that is false on macOS and Linux, in a
+function, as `async def`, with `staticmethod` and `classmethod`;
+`ExtractOptions` under a branch and defined twice; a return type imported only
+under `TYPE_CHECKING` (passes) against a wrong `pages` type and against
+`ExtractOptions` imported only under `TYPE_CHECKING`; and a decorator with and
+without `functools.wraps`. The last round (R and the restriction rules) adds,
+likewise in pairs: a module file that shadows the package folder (and its two
+halves: a file next to the package, a package folder without `__init__.py`), a
+file and a package of the same name, a from-import of a folder without
+`__init__.py` (also in the import closure's message), a module file name and
+a folder name that are not identifiers; identity words under a branch false on macOS and Linux (a
+function, a field, a method parameter, a `self.<name>` in a method under a
+branch), under `try`/`else`, and as `for self.<name> in` and `with ... as
+self.<name>`; a branch and a method in the body of `ExtractOptions` against a
+body with only fields (and with a docstring); an aliased `staticmethod` in a
+false branch against the bare decorator; a class under the name `extract` as a
+module attribute, as a class attribute and as a `class extract` statement in a
+false branch against a function (and a class of another name); hand-written
+`__slots__` with `__dict__` against exact slots; `opts` keyword-only or with a
+default; and a function `extract` from outside the application imported by
+name against importing its module. The round after that adds, likewise in
+pairs, an identity word bound in a class body under a branch false on macOS
+and Linux as a `for` target (also in a tuple), `with ... as`, `import ... as`,
+`from ... import`, `except ... as`, an augmented assignment, `:=` (also in a
+method's default value), `type X = ...` and `match` captures (a mapping value,
+`as`, a star, a mapping rest), the `for` target with the branch false and
+true (the same source diagnostic), names that are not the class body's own (a
+method's local, a comprehension target, a lambda parameter) passing, and
+attribute docstrings in `ExtractOptions` against a call or an f-string after a
+field. It also adds a `def` (and an `async def` and a `class`) under a false
+branch decorated with `functools.cached_property`, a bare `cached_property`,
+`functools.singledispatchmethod` and `types.DynamicClassAttribute` against
+neutral names, the `cached_property` case with the branch false and true, and,
+both at the top of the class body and under a false branch, passing `def`s
+whose names hold identity words under `property`, `abc.abstractmethod`,
+`functools.lru_cache` (bare and called), `staticmethod`, `classmethod`, a local
+decorator named `member` and no decorator (the runtime layer finds nothing
+there either), and under `contextlib.suppress`, outside the set, which the
+source layer does not read. The round after that adds, likewise in pairs,
+`@cached_property[str]` and `@functools.cached_property[str]` (with the
+branch false and true) and `types.DynamicClassAttribute` in a conditional
+expression; `:=` in a nested `def`'s decorator, parameter annotation and
+return annotation and in a nested `class`'s base, and a capture in a `match`
+class pattern; `:=` in a lambda's body (not the class's) passing; and
+`functools.lru_cache(maxsize=None)` on a `def load_document` passing.
+
+Status: not yet exercised on real code (`mda/extract/__init__.py` is a
+docstring).
+
+## Answer, case and form files (T-CON 5)
+
+`tools/repo_rules/forbidden_files.py`. Data suffixes are `.yaml`, `.yml` and
+`.json`; names are compared case-insensitively.
+
+* Violation: a data file named `visible`, `expected`, `source` or `case`; a data
+  file with `visible` or `expected` as a word of its name (`expected_v2.yaml`,
+  `d1.expected.json`); a data file inside a folder named `visible`, `expected`
+  or `forms`; a file ending `.form.yaml`, `.form.yml` or `.form.json`; any
+  symbolic link.
+* A `forms` folder holding templates, static files, tests or a Python package
+  passes.
+* Exception: a file directly inside a scene folder of `data/demo/`
+  (`data/demo/<scene>/<file>`), at most six scene folders. `vendor/` is not an
+  exception, but there only the exact names and the `.form.*` suffixes count
+  (the vendored contract may name `example_expected.yaml` or
+  `expected.schema.json`, and this repository cannot rename them).
+* Test fixtures must not use `expected` or `visible` in data file names; use
+  another word (for example `golden_`).
+* Status: runs on the real tree (nothing to find yet).
+
+## Vendored contract lock (T-CON 5)
+
+`tools/sync_contract.py --check`, and `tests/structure/test_contract_vendor.py`
+on this repository. A missing `vendor/contract/` or lock file fails; there is
+no skip. The copy may not be a symbolic link, may not hide Python source inside
+the cache names it skips, and the lock must parse. `sync` refuses a source that
+is not exactly the committed tree at `--source-commit` (see `docs/CI.md` for
+the check against the source before merging a sync, and
+`docs/CONTRACT_SYNC.md`). Status: runs on the real copy (93 files).
+
+The copy's own tests (`vendor/contract/tests/`) belong to the bench repository
+and run in its CI. Here they are not collected: pytest's `testpaths` is
+`tests`, `--ignore=vendor` keeps a whole-tree run out of `vendor/`, and
+`tests/structure/test_contract_vendor.py` checks both. mypy, ruff and the
+type-escape count exclude `vendor/` as for the rest of the copy; the content
+checks (banned imports, escaping, holdout pack, publishable contents,
+forbidden names) scan it like every other vendored file.
+
+## Holdout pack (T-GEN 9, this repository's part)
+
+`tools/repo_rules/holdout_paths.py`. The word is `holdout`, `hold_out` or
+`hold-out`, case-insensitive.
+
+* Names: no file or folder path in the repository contains the word, whatever
+  the file type.
+* Contents: every file that reads as UTF-8 text, except `.md` and `.rst`. Files
+  this repository owns: any occurrence. Files under `vendor/`: only
+  path-shaped occurrences (the word in a run with a `/` or `\`).
+* A file that does not read as UTF-8 and is not a known binary type (images,
+  PDF, fonts) is a violation.
+* Excluded: the check's own module and its test.
+* Status: runs on real code.
+
+## Publishable contents
+
+`tools/repo_rules/public_safety.py`. Every file that reads as UTF-8 text, and
+every path name:
+
+* no absolute local paths: macOS home folders and mounted volumes, Linux home
+  folders, Windows user folders, with or without anything after the user name,
+  names in any script (a path inside a URL is not one);
+* no private network addresses (10/8, 172.16/12, 192.168/16, 100.64/10);
+* no key-like values (Anthropic, OpenAI, GitHub, AWS, Slack, Hugging Face,
+  Google API, PEM private keys);
+* no em dash.
+
+The module's patterns are written so they do not match themselves and the tests
+build their planted values at run time, so no file is excluded. Status: runs on
+real code.
+
+## Type checker escapes and tool configuration
+
+`tools/repo_rules/type_escapes.py`, `tests/structure/test_type_escapes.py`.
+
+* Counts, with names resolved through imports (`from typing import Any as
+  Loose` counts every `Loose`, string annotations included): comments with
+  `type: ignore`; every comment starting `mypy:`; every `noqa` comment;
+  references to `typing.cast`; references to `typing.Any`; references to
+  `typing.no_type_check` and `no_type_check_decorator`. The import line that
+  brings `Any`, `cast` or `no_type_check` in counts too, so a module that only
+  re-exports them is seen. Python files outside `vendor/` (the vendored
+  contract has none of them either, but it is reviewed in the bench
+  repository). Expected today: all zero.
+* The whole `[tool.mypy]` table, `[tool.django-stubs]`, and the whole
+  `[tool.ruff]` table (except the banned-api messages) must equal the
+  dictionaries in the test. Overrides, extra exclusions, disabled error codes,
+  `per-file-ignores` and `extend-ignore` are therefore visible changes to the
+  test.
+* The `[tool.pytest.ini_options]` table is pinned the same way.
+* No `mypy.ini`, `.mypy.ini`, `setup.cfg`, `ruff.toml`, `.ruff.toml`,
+  `pytest.ini`, `.pytest.ini`, `pytest.toml`, `.pytest.toml`, `tox.ini` or
+  `.ignore`, and no `pyproject.toml` other than the root one, anywhere outside
+  `vendor/` (the tools exclude `vendor/`).
+* Every line of `scripts/ci.sh` that is not a comment is pinned, so no exported
+  variable or extra command slips in beside the six steps.
+
+## Dependency licenses (T-CON 4)
+
+`scripts/check_licenses.py` (its own CI step) and
+`tests/structure/test_licenses.py`.
+
+* Every installed distribution gets a verdict: `forbidden` (AGPL, GPL or SSPL
+  with no other choice; LGPL is not GPL), `ok`, or `unknown`.
+* `License-Expression` (PEP 639) wins when present and is parsed as SPDX: `OR`
+  is forbidden only if every choice is, `AND` if any part is; a forbidden
+  license `WITH` an exception is `unknown`.
+* Otherwise the `License` field and `License ::` classifiers give signals and
+  all of them count. Free text gives every signal it contains: a forbidden word
+  outside an LGPL mention, an LGPL mention, restrictive wording, and (one-line
+  text only) a permissive word. Forbidden without permissive is `forbidden`;
+  permissive alone is `ok`; anything else is `unknown`. The full GPL 2, GPL 3
+  and LGPL 3 texts (`tests/fixtures/licenses/`) never come out `ok`.
+* Every package version in `uv.lock` must be judged (the key is the normalized
+  name and the version, so a name locked at two versions needs both): installed
+  here at that version and judged from its metadata, or listed under
+  `[[not_installed]]` in
+  `scripts/license_allowlist.toml` with its exact version, the SPDX license read
+  from its metadata (judged, must be `ok`) and a reason. Today that list holds
+  the two Windows-only packages. Where such a package is installed, its own
+  metadata decides and the entry is not used.
+* `forbidden` always fails. `unknown` fails unless `[[allow]]` names the
+  distribution, its exact version and a reason. An entry of either list whose
+  name and version are not in `uv.lock` fails, so the result is the same on
+  every platform.
+* First-party code is skipped and listed on the first output line: the project
+  and every package `uv.lock` installs from a local path (editable, directory or
+  virtual source), today `mda` and `mdcontract`. The contract's own license is
+  decided with the bench repository; its dependency (pydantic and what it pulls
+  in) is judged like any other.
+* The `license` of a `[[not_installed]]` entry is transcribed by a person and
+  is not compared with real metadata on the platform where it is missing. When
+  the `[local]` extra arrives (WI-017A), run the check once on macOS with it
+  installed and keep the output in `docs/local.md`.
+* Status: runs on the real environment and lock.
+
+## Bundled license texts (T-CON 4)
+
+`tools/repo_rules/bundled_licenses.py`. While `uv.lock` contains `pypdfium2` or
+`pypdfium2-raw`, `THIRD_PARTY_LICENSES/pdfium/LICENSE` must be a regular file at
+exactly that path (letter case included), at least 200 bytes, mentioning
+PDFium. Status: not yet exercised on real code.
+
+## Settings
+
+`tests/test_settings.py`, `tests/test_sqlite_settings.py`: `MDA_DATA_DIR` must
+be absolute; the system check `mda.E001` refuses the published development
+secret key unless `MDA_DEBUG=1` (it runs with every management command that
+runs checks, `migrate` included; the tests set their own key in
+`tests/conftest.py`); the SQLite options (WAL, `BEGIN IMMEDIATE`, a positive
+busy timeout, no request-wide transactions).

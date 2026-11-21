@@ -1,0 +1,26 @@
+# Case (Case shape) with a document that is not a target and a document whose read
+# fails in the recorded run (run/). On top of ../example_world.yaml.
+#   o5j8x  a quotation (doc_type other): processed, then held
+#   f2h6v  a delivery note for PO-2001: processed, then held. Layer 2 is a normal note;
+#          in the recorded run (run/) its read fails, so the run has no reconcile result
+#          for it (RULES.md K26) and scoring counts it as "결과 없음".
+case_id: w7n3r
+flow: inbound
+lineage: L1
+variant: example-not-target-and-failure
+txn_group: example-po-2001
+tags: [not_target, read_failure]
+initial_state:
+  purchase_orders:
+    - number: PO-2001
+      partner: "2148612345"
+      order_date: 2026-10-25
+      closed: false
+      lines:
+        - {line_no: 1, item: EX-200, unit: EA, qty: "50", unit_price: "200", due_date: 2026-11-30, initial_received_qty: "0"}
+  price_lists: []
+steps:
+  - {op: process, doc: o5j8x}
+  - {op: hold, doc: o5j8x, reason: 견적서라 처리 대상이 아니다}
+  - {op: process, doc: f2h6v}
+  - {op: hold, doc: f2h6v, reason: 읽기에 실패해 명세서를 다시 받기로 했다}

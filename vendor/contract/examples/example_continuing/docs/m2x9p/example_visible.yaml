@@ -1,0 +1,27 @@
+# Layer 2 of doc m2x9p: the same file as d4k7q (byte-identical page).
+schema_version: '1'
+doc_type: delivery_note
+header:
+  doc_number: {status: read, value: TS-2611-01, evidence_text: TS-2611-01, page: 1, bbox: null}
+  issue_date: {status: read, value: '2026-11-03', evidence_text: '2026-11-03', page: 1, bbox: null}
+  supplier_name: {status: read, value: 예시금속, evidence_text: 예시금속, page: 1, bbox: null}
+  supplier_biz_no: {status: read, value: 214-86-12345, evidence_text: 214-86-12345, page: 1, bbox: null}
+  buyer_name: {status: read, value: 예시정밀 주식회사, evidence_text: 예시정밀 주식회사, page: 1, bbox: null}
+  buyer_biz_no: {status: read, value: 105-81-23456, evidence_text: 105-81-23456, page: 1, bbox: null}
+  po_number: {status: read, value: PO-1001, evidence_text: PO-1001, page: 1, bbox: null}
+  due_date: {status: absent, value: null, evidence_text: null, page: null, bbox: null}
+  delivery_place: {status: absent, value: null, evidence_text: null, page: null, bbox: null}
+  supply_amount: {status: read, value: '60000', evidence_text: '60,000', page: 1, bbox: null}
+  tax_amount: {status: read, value: '6000', evidence_text: '6,000', page: 1, bbox: null}
+  total_amount: {status: read, value: '66000', evidence_text: '66,000', page: 1, bbox: null}
+lines:
+- line_id: p1-1
+  page: 1
+  item_code: {status: read, value: EX-100, evidence_text: EX-100, page: 1, bbox: null}
+  item_name: {status: read, value: 브래킷, evidence_text: 브래킷, page: 1, bbox: null}
+  spec: {status: read, value: SUS304 2T, evidence_text: SUS304 2T, page: 1, bbox: null}
+  unit: {status: read, value: EA, evidence_text: EA, page: 1, bbox: null}
+  qty: {status: read, value: '60', evidence_text: '60', page: 1, bbox: null}
+  unit_price: {status: read, value: '1000', evidence_text: '1,000', page: 1, bbox: null}
+  amount: {status: read, value: '60000', evidence_text: '60,000', page: 1, bbox: null}
+  note: {status: absent, value: null, evidence_text: null, page: null, bbox: null}

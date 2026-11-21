@@ -1,0 +1,5 @@
+{
+  "extractor": "replay",
+  "prompt": "v1",
+  "max_long_edge": 2296
+}

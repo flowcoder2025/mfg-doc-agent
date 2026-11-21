@@ -1,0 +1,33 @@
+# Continuing case (Case, the case.yaml shape) on top of ../example_world.yaml.
+# Three documents against one purchase order line (PO-1001#1, 100 EA):
+#   d4k7q  60 EA, read cleanly, a note is filled in, approved without a reason
+#   m2x9p  the same file as d4k7q uploaded again, held
+#   t8w3n  40 EA, purchase order cell empty and quantity masked; the order is
+#          chosen, the quantity confirmed, approved with a reason
+# The six step operations each appear at least once.
+case_id: k2p9w
+flow: inbound
+lineage: L1
+variant: example-continuing
+txn_group: example-po-1001
+tags: [partial_delivery, same_file, po_number_missing, masked_qty]
+initial_state:
+  purchase_orders:
+    - number: PO-1001
+      partner: "2148612345"
+      order_date: 2026-10-20
+      closed: false
+      lines:
+        - {line_no: 1, item: EX-100, unit: EA, qty: "100", unit_price: "1000", due_date: 2026-11-30, initial_received_qty: "0"}
+        - {line_no: 2, item: EX-200, unit: EA, qty: "50", unit_price: "200", due_date: 2026-11-30, initial_received_qty: "0"}
+  price_lists: []
+steps:
+  - {op: process, doc: d4k7q}
+  - {op: edit, doc: d4k7q, path: "line:p1-1.note", value: 1차 납품}
+  - {op: approve, doc: d4k7q, reason: null}
+  - {op: process, doc: m2x9p}
+  - {op: hold, doc: m2x9p, reason: 같은 명세서를 다시 올렸다}
+  - {op: process, doc: t8w3n}
+  - {op: choose, doc: t8w3n, kind: po, target: doc, value: PO-1001}
+  - {op: confirm_qty, doc: t8w3n, line_id: p1-1, qty: "40"}
+  - {op: approve, doc: t8w3n, reason: 수량 칸이 도장에 가려져 인수증으로 40을 확인했다}

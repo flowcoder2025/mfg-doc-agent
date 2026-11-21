@@ -1,0 +1,31 @@
+{
+  "command": "extract_batch",
+  "config_id": "example-config-1",
+  "config": {
+    "extractor": "replay",
+    "prompt": "v1",
+    "max_long_edge": 2296
+  },
+  "app_commit": "0000000000000000000000000000000000000000",
+  "contract_version": "0.1.0",
+  "level": null,
+  "case_id": null,
+  "oracle": "none",
+  "pages": [
+    {
+      "doc": "q3v8m",
+      "page": 1,
+      "sha256": "c8d15a5f779458414ba17f6d325ba2e2f680f7e5b3334aa6fc1dd331368210f8"
+    },
+    {
+      "doc": "q3v8m",
+      "page": 2,
+      "sha256": "354c309791350fff732f83f622488e3d245af76b1d028f0cce7597a2c2b78361"
+    },
+    {
+      "doc": "h6r2c",
+      "page": 1,
+      "sha256": "0741c7560d0092caf4965091c964564a727d5971d18214cf24e02883f5c08d48"
+    }
+  ]
+}

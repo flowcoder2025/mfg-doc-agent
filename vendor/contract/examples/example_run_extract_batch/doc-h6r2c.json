@@ -1,0 +1,8 @@
+{
+  "doc": "h6r2c",
+  "extraction": null,
+  "failure": {
+    "kind": "malformed",
+    "detail": "semantic check: read_without_value at header.doc_number"
+  }
+}

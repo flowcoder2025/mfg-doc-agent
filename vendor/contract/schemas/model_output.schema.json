@@ -1,0 +1,209 @@
+{
+  "$defs": {
+    "DocType": {
+      "description": "Document kind as read from the page images.",
+      "enum": [
+        "delivery_note",
+        "purchase_order",
+        "other"
+      ],
+      "title": "DocType",
+      "type": "string"
+    },
+    "FieldStatus": {
+      "description": "State of one extracted value (FIELDS.md).",
+      "enum": [
+        "read",
+        "absent",
+        "unreadable"
+      ],
+      "title": "FieldStatus",
+      "type": "string"
+    },
+    "ModelField": {
+      "additionalProperties": false,
+      "description": "One extracted value as the model returns it (no ``bbox``).",
+      "properties": {
+        "evidence_text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Evidence Text"
+        },
+        "page": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Page"
+        },
+        "status": {
+          "$ref": "#/$defs/FieldStatus"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Value"
+        }
+      },
+      "required": [
+        "status",
+        "value",
+        "evidence_text",
+        "page"
+      ],
+      "title": "ModelField",
+      "type": "object"
+    },
+    "ModelHeader": {
+      "additionalProperties": false,
+      "description": "Header fields as the model returns them.",
+      "properties": {
+        "buyer_biz_no": {
+          "$ref": "#/$defs/ModelField"
+        },
+        "buyer_name": {
+          "$ref": "#/$defs/ModelField"
+        },
+        "delivery_place": {
+          "$ref": "#/$defs/ModelField"
+        },
+        "doc_number": {
+          "$ref": "#/$defs/ModelField"
+        },
+        "due_date": {
+          "$ref": "#/$defs/ModelField"
+        },
+        "issue_date": {
+          "$ref": "#/$defs/ModelField"
+        },
+        "po_number": {
+          "$ref": "#/$defs/ModelField"
+        },
+        "supplier_biz_no": {
+          "$ref": "#/$defs/ModelField"
+        },
+        "supplier_name": {
+          "$ref": "#/$defs/ModelField"
+        },
+        "supply_amount": {
+          "$ref": "#/$defs/ModelField"
+        },
+        "tax_amount": {
+          "$ref": "#/$defs/ModelField"
+        },
+        "total_amount": {
+          "$ref": "#/$defs/ModelField"
+        }
+      },
+      "required": [
+        "doc_number",
+        "issue_date",
+        "supplier_name",
+        "supplier_biz_no",
+        "buyer_name",
+        "buyer_biz_no",
+        "po_number",
+        "due_date",
+        "delivery_place",
+        "supply_amount",
+        "tax_amount",
+        "total_amount"
+      ],
+      "title": "ModelHeader",
+      "type": "object"
+    },
+    "ModelLine": {
+      "additionalProperties": false,
+      "description": "One item line as the model returns it (no ``line_id``).",
+      "properties": {
+        "amount": {
+          "$ref": "#/$defs/ModelField"
+        },
+        "item_code": {
+          "$ref": "#/$defs/ModelField"
+        },
+        "item_name": {
+          "$ref": "#/$defs/ModelField"
+        },
+        "note": {
+          "$ref": "#/$defs/ModelField"
+        },
+        "page": {
+          "title": "Page",
+          "type": "integer"
+        },
+        "qty": {
+          "$ref": "#/$defs/ModelField"
+        },
+        "spec": {
+          "$ref": "#/$defs/ModelField"
+        },
+        "unit": {
+          "$ref": "#/$defs/ModelField"
+        },
+        "unit_price": {
+          "$ref": "#/$defs/ModelField"
+        }
+      },
+      "required": [
+        "page",
+        "item_code",
+        "item_name",
+        "spec",
+        "unit",
+        "qty",
+        "unit_price",
+        "amount",
+        "note"
+      ],
+      "title": "ModelLine",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Extraction result as the model returns it. Lines come in document order.",
+  "properties": {
+    "doc_type": {
+      "$ref": "#/$defs/DocType"
+    },
+    "header": {
+      "$ref": "#/$defs/ModelHeader"
+    },
+    "lines": {
+      "items": {
+        "$ref": "#/$defs/ModelLine"
+      },
+      "title": "Lines",
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "1",
+      "title": "Schema Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "doc_type",
+    "header",
+    "lines"
+  ],
+  "title": "ModelExtraction",
+  "type": "object"
+}

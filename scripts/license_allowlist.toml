@@ -1,0 +1,28 @@
+# Lists for scripts/check_licenses.py. Every entry names an exact version and
+# says why, after reading the distribution's own license metadata or file.
+#
+# [[allow]]: installed distributions the checker cannot classify ("unknown").
+# A forbidden (AGPL, GPL, SSPL) verdict cannot be cleared here.
+#
+#   [[allow]]
+#   name = "example-dist"
+#   version = "1.2.3"
+#   reason = "LICENSE file in the wheel is MIT; the metadata has no license field."
+#
+# [[not_installed]]: packages in uv.lock that are not installed where CI runs
+# (platform markers, extras). "license" is the SPDX expression read from the
+# package's metadata; the checker requires it to judge ok.
+
+allow = []
+
+[[not_installed]]
+name = "colorama"
+version = "0.4.6"
+license = "BSD-3-Clause"
+reason = "Windows-only dependency of pytest (sys_platform == 'win32'). PyPI classifier 'License :: OSI Approved :: BSD License'; LICENSE.txt in the wheel is the BSD 3-clause text."
+
+[[not_installed]]
+name = "tzdata"
+version = "2026.6"
+license = "Apache-2.0"
+reason = "Windows-only dependency of Django (sys_platform == 'win32'). PyPI metadata License: Apache-2.0."

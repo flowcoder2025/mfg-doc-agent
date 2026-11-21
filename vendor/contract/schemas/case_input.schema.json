@@ -1,0 +1,432 @@
+{
+  "$defs": {
+    "ApproveStep": {
+      "additionalProperties": false,
+      "description": "RULES.md 5.8 ``approve``. ``reason`` null means no reason was given.\n\nK27: ``run-case`` calls ``approve`` with the ``row_version`` and digest of a screen\nof this document opened right before the step. A step therefore never meets a\nstale-screen conflict; stale digests (G4) are the app's own tests.",
+      "properties": {
+        "doc": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+          "title": "Doc",
+          "type": "string"
+        },
+        "op": {
+          "const": "approve",
+          "title": "Op",
+          "type": "string"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Reason"
+        }
+      },
+      "required": [
+        "op",
+        "doc",
+        "reason"
+      ],
+      "title": "ApproveStep",
+      "type": "object"
+    },
+    "ChoiceKind": {
+      "description": "Kinds of a human choice (Choice.kind).",
+      "enum": [
+        "po",
+        "item",
+        "po_line",
+        "unit",
+        "doc_type"
+      ],
+      "title": "ChoiceKind",
+      "type": "string"
+    },
+    "ChooseStep": {
+      "additionalProperties": false,
+      "description": "Write a ``Choice``. ``target`` is ``doc`` for po and doc_type, else a line_id.\n\nThe value is not checked against the world here: an invalid choice is a valid step\nwhose effect RULES.md 5.6 defines.",
+      "properties": {
+        "doc": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+          "title": "Doc",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/ChoiceKind"
+        },
+        "op": {
+          "const": "choose",
+          "title": "Op",
+          "type": "string"
+        },
+        "target": {
+          "minLength": 1,
+          "title": "Target",
+          "type": "string"
+        },
+        "value": {
+          "minLength": 1,
+          "title": "Value",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "doc",
+        "kind",
+        "target",
+        "value"
+      ],
+      "title": "ChooseStep",
+      "type": "object"
+    },
+    "ConfirmQtyStep": {
+      "additionalProperties": false,
+      "description": "Write a ``ConfirmedQty`` (integer, 0 or more, in the line's unit).",
+      "properties": {
+        "doc": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+          "title": "Doc",
+          "type": "string"
+        },
+        "line_id": {
+          "pattern": "^p[1-9][0-9]*-[1-9][0-9]*$",
+          "title": "Line Id",
+          "type": "string"
+        },
+        "op": {
+          "const": "confirm_qty",
+          "title": "Op",
+          "type": "string"
+        },
+        "qty": {
+          "pattern": "^(0|[1-9][0-9]*)$",
+          "title": "Qty",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "doc",
+        "line_id",
+        "qty"
+      ],
+      "title": "ConfirmQtyStep",
+      "type": "object"
+    },
+    "EditStep": {
+      "additionalProperties": false,
+      "description": "Write a ``FieldEdit``. ``path`` is ``header.<field>`` or ``line:<line_id>.<field>``.",
+      "properties": {
+        "doc": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+          "title": "Doc",
+          "type": "string"
+        },
+        "op": {
+          "const": "edit",
+          "title": "Op",
+          "type": "string"
+        },
+        "path": {
+          "minLength": 1,
+          "title": "Path",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "doc",
+        "path",
+        "value"
+      ],
+      "title": "EditStep",
+      "type": "object"
+    },
+    "HoldStep": {
+      "additionalProperties": false,
+      "description": "RULES.md 5.8 ``hold``. A reason is required (K25).\n\nK27: called with the ``row_version`` of a screen opened right before the step.",
+      "properties": {
+        "doc": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+          "title": "Doc",
+          "type": "string"
+        },
+        "op": {
+          "const": "hold",
+          "title": "Op",
+          "type": "string"
+        },
+        "reason": {
+          "pattern": "\\S",
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "doc",
+        "reason"
+      ],
+      "title": "HoldStep",
+      "type": "object"
+    },
+    "InitialState": {
+      "additionalProperties": false,
+      "description": "What a case adds on top of the world.\n\n``purchase_orders`` are added purchase orders with their lines, initial received\nquantities and closed flags. ``price_lists`` are added price list rows. A purchase\norder number already used in the world is an error, not an override (RULES.md K30):\n``initial_state_errors`` checks it against the world.",
+      "properties": {
+        "price_lists": {
+          "items": {
+            "$ref": "#/$defs/PriceList"
+          },
+          "title": "Price Lists",
+          "type": "array"
+        },
+        "purchase_orders": {
+          "items": {
+            "$ref": "#/$defs/PurchaseOrder"
+          },
+          "title": "Purchase Orders",
+          "type": "array"
+        }
+      },
+      "required": [
+        "purchase_orders",
+        "price_lists"
+      ],
+      "title": "InitialState",
+      "type": "object"
+    },
+    "PriceList": {
+      "additionalProperties": false,
+      "description": "A customer price list row. Both ends of the period are included.",
+      "properties": {
+        "item": {
+          "minLength": 1,
+          "title": "Item",
+          "type": "string"
+        },
+        "partner": {
+          "pattern": "^[0-9]{10}$",
+          "title": "Partner",
+          "type": "string"
+        },
+        "unit": {
+          "minLength": 1,
+          "title": "Unit",
+          "type": "string"
+        },
+        "unit_price": {
+          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+          "title": "Unit Price",
+          "type": "string"
+        },
+        "valid_from": {
+          "format": "date",
+          "title": "Valid From",
+          "type": "string"
+        },
+        "valid_to": {
+          "format": "date",
+          "title": "Valid To",
+          "type": "string"
+        }
+      },
+      "required": [
+        "partner",
+        "item",
+        "unit",
+        "unit_price",
+        "valid_from",
+        "valid_to"
+      ],
+      "title": "PriceList",
+      "type": "object"
+    },
+    "ProcessStep": {
+      "additionalProperties": false,
+      "description": "Upload, read (or take the given extraction), normalize, check and reconcile.",
+      "properties": {
+        "doc": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+          "title": "Doc",
+          "type": "string"
+        },
+        "op": {
+          "const": "process",
+          "title": "Op",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "doc"
+      ],
+      "title": "ProcessStep",
+      "type": "object"
+    },
+    "PurchaseOrder": {
+      "additionalProperties": false,
+      "description": "A purchase order we issued to a supplier, with its lines.",
+      "properties": {
+        "closed": {
+          "title": "Closed",
+          "type": "boolean"
+        },
+        "lines": {
+          "items": {
+            "$ref": "#/$defs/PurchaseOrderLine"
+          },
+          "title": "Lines",
+          "type": "array"
+        },
+        "number": {
+          "pattern": "^[^#\\s]+$",
+          "title": "Number",
+          "type": "string"
+        },
+        "order_date": {
+          "format": "date",
+          "title": "Order Date",
+          "type": "string"
+        },
+        "partner": {
+          "pattern": "^[0-9]{10}$",
+          "title": "Partner",
+          "type": "string"
+        }
+      },
+      "required": [
+        "number",
+        "partner",
+        "order_date",
+        "closed",
+        "lines"
+      ],
+      "title": "PurchaseOrder",
+      "type": "object"
+    },
+    "PurchaseOrderLine": {
+      "additionalProperties": false,
+      "properties": {
+        "due_date": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Due Date"
+        },
+        "initial_received_qty": {
+          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+          "title": "Initial Received Qty",
+          "type": "string"
+        },
+        "item": {
+          "minLength": 1,
+          "title": "Item",
+          "type": "string"
+        },
+        "line_no": {
+          "title": "Line No",
+          "type": "integer"
+        },
+        "qty": {
+          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+          "title": "Qty",
+          "type": "string"
+        },
+        "unit": {
+          "minLength": 1,
+          "title": "Unit",
+          "type": "string"
+        },
+        "unit_price": {
+          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+          "title": "Unit Price",
+          "type": "string"
+        }
+      },
+      "required": [
+        "line_no",
+        "item",
+        "unit",
+        "qty",
+        "unit_price",
+        "due_date",
+        "initial_received_qty"
+      ],
+      "title": "PurchaseOrderLine",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "``case_input.yaml`` handed to the application: no flow, lineage, variant,\ntxn_group or tags.",
+  "properties": {
+    "case_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+      "title": "Case Id",
+      "type": "string"
+    },
+    "initial_state": {
+      "$ref": "#/$defs/InitialState"
+    },
+    "steps": {
+      "items": {
+        "discriminator": {
+          "mapping": {
+            "approve": "#/$defs/ApproveStep",
+            "choose": "#/$defs/ChooseStep",
+            "confirm_qty": "#/$defs/ConfirmQtyStep",
+            "edit": "#/$defs/EditStep",
+            "hold": "#/$defs/HoldStep",
+            "process": "#/$defs/ProcessStep"
+          },
+          "propertyName": "op"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/ProcessStep"
+          },
+          {
+            "$ref": "#/$defs/ChooseStep"
+          },
+          {
+            "$ref": "#/$defs/EditStep"
+          },
+          {
+            "$ref": "#/$defs/ConfirmQtyStep"
+          },
+          {
+            "$ref": "#/$defs/ApproveStep"
+          },
+          {
+            "$ref": "#/$defs/HoldStep"
+          }
+        ]
+      },
+      "title": "Steps",
+      "type": "array"
+    }
+  },
+  "required": [
+    "case_id",
+    "initial_state",
+    "steps"
+  ],
+  "title": "CaseInput",
+  "type": "object"
+}

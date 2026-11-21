@@ -1,0 +1,47 @@
+# Contract example world (WorldFile). Made up for the examples only.
+# Names are invented. Business registration numbers fail the check digit on purpose.
+company:
+  biz_no: "1058123456"
+  name: 예시정밀 주식회사
+partners:
+  - {biz_no: "2148612345", name: 예시금속, is_customer: false, is_supplier: true}
+  - {biz_no: "3128145678", name: 예시기계, is_customer: true, is_supplier: false}
+  - {biz_no: "6098701234", name: 예시소재, is_customer: false, is_supplier: true}
+items:
+  - {code: EX-100, name: 브래킷, spec: SUS304 2T, base_unit: EA}
+  - {code: EX-200, name: 볼트, spec: M6x20, base_unit: EA}
+  - {code: EX-300, name: 와셔, spec: M6, base_unit: EA}
+pack_conversions:
+  - {item: EX-100, unit: EA, per_base: "1"}
+  - {item: EX-100, unit: BOX, per_base: "12"}
+  - {item: EX-200, unit: EA, per_base: "1"}
+  - {item: EX-300, unit: EA, per_base: "1"}
+unit_aliases:
+  - {raw: EA, unit: EA}
+  - {raw: ea, unit: EA}
+  - {raw: 개, unit: EA}
+  - {raw: PCS, unit: EA}
+  - {raw: BOX, unit: BOX}
+  - {raw: 박스, unit: BOX}
+item_aliases:
+  - {partner: "2148612345", partner_code: SM-77, item: EX-100}
+  - {partner: "3128145678", partner_code: KM-100, item: EX-100}
+price_lists:
+  - partner: "3128145678"
+    item: EX-100
+    unit: EA
+    unit_price: "1000"
+    valid_from: 2026-01-01
+    valid_to: 2026-12-31
+purchase_orders:
+  # A closed, fully received order. It is never a candidate (RULES.md 5.6, 후보 규칙 가).
+  - number: PO-0900
+    partner: "2148612345"
+    order_date: 2026-09-01
+    closed: true
+    lines:
+      - {line_no: 1, item: EX-100, unit: EA, qty: "30", unit_price: "1000", due_date: 2026-09-15, initial_received_qty: "30"}
+tolerances:
+  - {kind: over, partner: "2148612345", item: EX-100, pct: "10", abs: null}
+  - {kind: price, partner: "2148612345", item: null, pct: "2", abs: "1000"}
+  - {kind: over, partner: null, item: EX-200, pct: null, abs: "5"}

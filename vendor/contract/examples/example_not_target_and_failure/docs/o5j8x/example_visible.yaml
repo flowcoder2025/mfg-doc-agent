@@ -1,0 +1,17 @@
+# Layer 2 of doc o5j8x: a quotation, not a target document.
+schema_version: '1'
+doc_type: other
+header:
+  doc_number: {status: absent, value: null, evidence_text: null, page: null, bbox: null}
+  issue_date: {status: absent, value: null, evidence_text: null, page: null, bbox: null}
+  supplier_name: {status: absent, value: null, evidence_text: null, page: null, bbox: null}
+  supplier_biz_no: {status: absent, value: null, evidence_text: null, page: null, bbox: null}
+  buyer_name: {status: absent, value: null, evidence_text: null, page: null, bbox: null}
+  buyer_biz_no: {status: absent, value: null, evidence_text: null, page: null, bbox: null}
+  po_number: {status: absent, value: null, evidence_text: null, page: null, bbox: null}
+  due_date: {status: absent, value: null, evidence_text: null, page: null, bbox: null}
+  delivery_place: {status: absent, value: null, evidence_text: null, page: null, bbox: null}
+  supply_amount: {status: absent, value: null, evidence_text: null, page: null, bbox: null}
+  tax_amount: {status: absent, value: null, evidence_text: null, page: null, bbox: null}
+  total_amount: {status: absent, value: null, evidence_text: null, page: null, bbox: null}
+lines: []

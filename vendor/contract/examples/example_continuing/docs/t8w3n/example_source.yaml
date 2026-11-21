@@ -1,0 +1,4 @@
+doc: t8w3n
+lineage: L1
+transaction: {po: PO-1001, qty: '40'}
+masked: [header.po_number (blank cell), 'line:p1-1.qty (stamp)']

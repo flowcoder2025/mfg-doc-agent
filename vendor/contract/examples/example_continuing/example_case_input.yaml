@@ -1,0 +1,23 @@
+# Case input (CaseInput, the case_input.yaml shape) made from example_case.yaml:
+# a random case_id, initial_state and steps only.
+case_id: c9f2e7a1
+initial_state:
+  purchase_orders:
+    - number: PO-1001
+      partner: "2148612345"
+      order_date: 2026-10-20
+      closed: false
+      lines:
+        - {line_no: 1, item: EX-100, unit: EA, qty: "100", unit_price: "1000", due_date: 2026-11-30, initial_received_qty: "0"}
+        - {line_no: 2, item: EX-200, unit: EA, qty: "50", unit_price: "200", due_date: 2026-11-30, initial_received_qty: "0"}
+  price_lists: []
+steps:
+  - {op: process, doc: d4k7q}
+  - {op: edit, doc: d4k7q, path: "line:p1-1.note", value: 1차 납품}
+  - {op: approve, doc: d4k7q, reason: null}
+  - {op: process, doc: m2x9p}
+  - {op: hold, doc: m2x9p, reason: 같은 명세서를 다시 올렸다}
+  - {op: process, doc: t8w3n}
+  - {op: choose, doc: t8w3n, kind: po, target: doc, value: PO-1001}
+  - {op: confirm_qty, doc: t8w3n, line_id: p1-1, qty: "40"}
+  - {op: approve, doc: t8w3n, reason: 수량 칸이 도장에 가려져 인수증으로 40을 확인했다}

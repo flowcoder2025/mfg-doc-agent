@@ -1,2 +1,53 @@
 # mfg-doc-agent
-Manufacturing document processing agent (extract, reconcile, human approval)
+
+제조 중소기업이 주고받는 거래명세서와 발주서를 읽어 항목을 뽑고, 기준정보와 발주 내역에 대조해 어긋난 곳을 짚고, 사람이 확인해 승인한 것만 내보내는 에이전트의 앱 저장소다.
+
+이 저장소는 **합성 문서만** 다룬다. 실제 회사의 문서, 거래처, 사업자등록번호는 들어 있지 않다. 문서 묶음, 정답, 평가기는 별도의 묶음 저장소(mfg-doc-bench)에 있고, 이 저장소에는 그 계약(contract)의 사본만 들어온다.
+
+## 지금 들어 있는 것
+
+뼈대와 도구, 구조 검사까지다. 읽기, 추출, 다듬기, 검산, 대조, 승인, 화면, 내보내기 기능은 아직 없다.
+
+| 자리 | 내용 |
+|---|---|
+| `mda/` | Django 프로젝트(설정 `mda/settings.py`). `extract/`, `web/`, `normalize.py`, `checks.py`, `reconcile.py`, `ledger.py`, `jobs.py`는 아직 설명만 든 빈 모듈이다 |
+| `mda/cli.py` | `mda` 명령. `--version`만 동작하고 `load-master`, `extract-batch`, `run-case`는 자리만 있다(종료 코드 3) |
+| `tools/sync_contract.py` | 묶음 저장소의 계약 폴더를 `vendor/contract/`로 복사하고 해시를 `vendor/contract.lock.json`에 적는 명령. `--check`는 비교만 한다 |
+| `tools/repo_rules/` | 구조 검사 함수들. 기준은 `docs/CHECKS.md` |
+| `mda/apps.py` | 앱 설정과 시스템 검사(`mda.E001`: 개발용 비밀 키는 디버그 모드에서만) |
+| `scripts/ci.sh` | CI의 단 하나의 정본. `docs/CI.md` |
+| `scripts/ci_docker.sh` | 같은 CI를 리눅스 컨테이너에서 돌린다 |
+| `scripts/check_licenses.py` | 설치된 의존성에 AGPL, GPL, SSPL이 없는지 본다 |
+| `tests/` | 단위 시험, SQLite 설정 시험, 구조 검사 |
+| `data/world/`, `data/dev/`, `data/demo/`, `tests/replay/` | 뒤 작업에서 묶음 저장소로부터 동기화되는 자리(기준 데이터, 개발용 쪽 그림, 시연 장면 여섯, 재생용 응답) |
+| `vendor/` | 계약 사본(`vendor/contract/`, 패키지 `mdcontract`)과 잠금 파일 `vendor/contract.lock.json` |
+| `THIRD_PARTY_LICENSES/` | 딸려 오는 구성요소의 라이선스 글 |
+
+## 실행과 시험
+
+[uv](https://docs.astral.sh/uv/)와 Python 3.12가 필요하다.
+
+```sh
+uv sync
+uv run mda --version
+sh scripts/ci.sh                     # CI 전체(린트, 포맷, mypy, pytest, 라이선스)
+sh scripts/ci_docker.sh --worktree   # 같은 것을 ubuntu:24.04 컨테이너에서(Docker 필요)
+```
+
+계약 사본은 `vendor/contract/`에 들어 있고 잠금 파일과 같은지 CI가 매번 본다. 앱은 이 사본을 경로 의존성으로 설치해 `import mdcontract`로 쓴다. 사본은 동기화 명령으로만 바뀐다(`docs/CONTRACT_SYNC.md`).
+
+## 데이터 폴더는 저장소 밖에 둔다
+
+앱의 SQLite 파일과 실행 중에 생기는 파일은 환경 변수 `MDA_DATA_DIR`이 가리키는 폴더(절대 경로)에 둔다. 저장소 밖의 폴더를 쓰는 것을 전제로 한다. 지정하지 않으면 저장소 안의 `var/`를 쓰고, git은 이 폴더를 무시한다. 그 밖의 설정도 환경 변수로 받는다(`mda/settings.py` 머리 참고). 비밀 키 `MDA_SECRET_KEY`를 주지 않으면 공개된 개발용 값이 쓰이고, 이때는 `MDA_DEBUG=1`이 아니면 시스템 검사를 도는 관리 명령(`runserver`, `migrate` 등)이 `mda.E001`로 멈춘다. 저장소에는 장비에 묶인 경로나 비밀 값을 넣지 않는다(`tools/repo_rules/public_safety.py`가 검사한다).
+
+## 문서
+
+- `docs/STACK.md`: 고정한 판, Django LTS 확인, SQLite 설정을 확인한 방법
+- `docs/CONVENTIONS.md`: 코드 규칙(enum과 `assert_never`, 부동소수 금지, 합은 코드에서)
+- `docs/CHECKS.md`: 구조 검사마다의 기준
+- `docs/CI.md`: CI 실행 방법
+- `docs/CONTRACT_SYNC.md`: 계약 사본을 동기화하는 절차
+
+## 라이선스
+
+의존성과 딸려 오는 구성요소의 라이선스 글은 `THIRD_PARTY_LICENSES/`에 둔다. 이 저장소 자체의 라이선스는 공개 전에 정한다.

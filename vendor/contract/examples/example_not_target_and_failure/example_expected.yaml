@@ -1,0 +1,64 @@
+# Layer 3 (Expected) for example_case.yaml, written by following RULES.md by hand.
+# Layer 2 never fails to read, so every step has a reconcile result (K26).
+case_id: w7n3r
+steps:
+  # 1. process o5j8x: doc_type other and no doc_type choice, so route not_target (K20).
+  #    No rule, no check, no link; summary blocked with reason not_target (K26).
+  - step: 1
+    doc: o5j8x
+    reconcile: &other
+      route: not_target
+      header_rules: []
+      line_rules: []
+      checks: []
+      summary: {state: blocked}
+    outcome: null
+    po_lines:
+      - {po_line: "PO-2001#1", remaining: "50", over_qty: "0"}
+  # 2. hold o5j8x: status not_target may be held (4장 전이 표). The snapshot is the
+  #    minimal result above (K26).
+  - step: 2
+    doc: o5j8x
+    reconcile: *other
+    outcome: held
+    po_lines:
+      - {po_line: "PO-2001#1", remaining: "50", over_qty: "0"}
+  # 3. process f2h6v: 50 EA against R = 50 - 0 - 0 = 50.
+  - step: 3
+    doc: f2h6v
+    reconcile: &f2
+      route: inbound
+      header_rules:
+        - {rule: R1, result: MATCH, basis: auto}
+        - {rule: R2, result: MATCH, basis: auto}
+        - {rule: R3, result: MATCH, basis: auto}
+        - {rule: R4, result: MATCH, basis: auto}
+        # prior holds o5j8x (held from not_target): another sha256, and K17 treats its route,
+        # supplier number, doc number, issue date and total as undetermined, so the third
+        # row does not match either.
+        - {rule: R10, result: MATCH, basis: auto}
+      line_rules:
+        - {line_id: p1-1, rule: R5, result: MATCH, basis: auto}
+        - {line_id: p1-1, rule: R6, result: MATCH, basis: auto, detail: {po_line: "PO-2001#1"}}
+        - {line_id: p1-1, rule: R7, result: MATCH, basis: auto}
+        # q = 50 <= R = 50: MATCH (not partial). remaining_before 50, remaining_after 0,
+        # excess max(50 - 50, 0) = 0.
+        - {line_id: p1-1, rule: R8, result: MATCH, basis: auto,
+           detail: {remaining_before: "50", remaining_after: "0", excess: "0"}}
+        - {line_id: p1-1, rule: R9, result: MATCH, basis: auto}  # 200 per EA = 200
+      checks:
+        - {check: C1, scope: line, line_id: p1-1, result: pass}  # 50 x 200 = 10000
+        - {check: C2, scope: doc, line_id: null, result: pass}   # 10000 = supply 10000
+        - {check: C3, scope: doc, line_id: null, result: pass}   # floor(10000 x 0.1) = 1000
+        - {check: C4, scope: doc, line_id: null, result: pass}   # 10000 + 1000 = 11000
+      summary: {state: clean}
+    outcome: null
+    po_lines:
+      - {po_line: "PO-2001#1", remaining: "50", over_qty: "0"}
+  # 4. hold f2h6v: held, nothing allocated.
+  - step: 4
+    doc: f2h6v
+    reconcile: *f2
+    outcome: held
+    po_lines:
+      - {po_line: "PO-2001#1", remaining: "50", over_qty: "0"}

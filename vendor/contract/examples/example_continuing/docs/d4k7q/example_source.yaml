@@ -1,0 +1,4 @@
+doc: d4k7q
+lineage: L1
+transaction: {po: PO-1001, qty: '60'}
+note: layer 1 is free-form; not used for scoring

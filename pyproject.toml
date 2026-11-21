@@ -1,0 +1,107 @@
+[project]
+name = "mda"
+version = "0.1.0"
+description = "Manufacturing document processing agent (synthetic documents only)"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "django>=5.2,<5.3",
+    "mdcontract",
+]
+
+[project.scripts]
+mda = "mda.cli:main"
+
+[dependency-groups]
+dev = [
+    "django-stubs[compatible-mypy]>=5.2,<5.3",
+    "django-stubs-ext>=5.2,<5.3",
+    "mypy",
+    "pytest",
+    "ruff",
+]
+
+[build-system]
+requires = ["uv_build>=0.10.8,<0.11"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "mda"
+module-root = ""
+
+# The contract is a byte copy of the bench repository's contract/ folder, kept in
+# sync by tools/sync_contract.py (vendor/README.md). Installed editable so the
+# copy is the code that runs.
+[tool.uv.sources]
+mdcontract = { path = "vendor/contract", editable = true }
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+# The vendored contract is a byte copy owned by the bench repository.
+extend-exclude = ["vendor"]
+
+[tool.ruff.lint]
+select = [
+    "E",
+    "W",
+    "F",
+    "I",
+    "B",
+    "UP",
+    "ANN",
+    "PGH",
+    "TID",
+    "DTZ",
+    "C4",
+    "SIM",
+    "PT",
+    "RUF",
+    "SLF",
+]
+# RUF001-003 flag full-width and other confusable characters; Korean text and
+# full-width digits are legitimate test inputs in this project.
+ignore = ["RUF001", "RUF002", "RUF003"]
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "parents"
+
+# Keep in sync with tools/repo_rules/banned_imports.py (docs/CHECKS.md).
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"fitz".msg = "PyMuPDF is banned (AGPL). Render PDFs with pypdfium2."
+"pymupdf".msg = "PyMuPDF is banned (AGPL). Render PDFs with pypdfium2."
+"pdf2image".msg = "Poppler-based rendering is banned. Use pypdfium2."
+"poppler".msg = "Poppler-based rendering is banned. Use pypdfium2."
+"django.utils.safestring.mark_safe".msg = "Do not mark strings safe; rely on autoescaping."
+"django.utils.safestring.SafeString".msg = "Do not mark strings safe; rely on autoescaping."
+"django.utils.safestring.SafeText".msg = "Do not mark strings safe; rely on autoescaping."
+"django.utils.safestring.SafeData".msg = "Do not mark strings safe; rely on autoescaping."
+"django.utils.html.mark_safe".msg = "Do not mark strings safe; rely on autoescaping."
+"django.utils.html.SafeString".msg = "Do not mark strings safe; rely on autoescaping."
+"django.utils.html.html_safe".msg = "Do not mark classes safe; rely on autoescaping."
+"django.template.defaultfilters.safe".msg = "Do not mark strings safe; rely on autoescaping."
+"django.template.defaultfilters.safeseq".msg = "Do not mark strings safe; rely on autoescaping."
+"fitz_old".msg = "PyMuPDF is banned (AGPL). Render PDFs with pypdfium2."
+"mupdf".msg = "MuPDF bindings are banned (AGPL). Render PDFs with pypdfium2."
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unused_ignores = true
+warn_unreachable = true
+enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool"]
+plugins = ["mypy_django_plugin.main"]
+files = ["mda", "tools", "scripts", "tests", "manage.py"]
+exclude = ["^vendor/"]
+
+[tool.django-stubs]
+django_settings_module = "mda.settings"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+# vendor/ holds the contract copy, whose own tests run in the bench repository.
+addopts = ["-ra", "--strict-markers", "--strict-config", "--ignore=vendor"]
+# format_html() without arguments is deprecated in Django 5.2 and returns a
+# SafeString; make that (and every other 6.0 removal) fail the tests.
+filterwarnings = ["error::django.utils.deprecation.RemovedInDjango60Warning"]

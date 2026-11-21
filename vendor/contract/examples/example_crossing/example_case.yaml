@@ -1,0 +1,26 @@
+# Case (Case shape) with two documents for the same purchase order line, processed
+# before either is approved: process A, process B, approve A, approve B (twice).
+# RULES.md K27: each approve step uses a screen of that document opened right before
+# the step, so B is approved against the ledger after A, not against what it showed at
+# step 2. On top of ../example_world.yaml.
+case_id: x6t2q
+flow: inbound
+lineage: L1
+variant: example-crossing
+txn_group: example-po-3001
+tags: [partial_delivery, over_delivery]
+initial_state:
+  purchase_orders:
+    - number: PO-3001
+      partner: "2148612345"
+      order_date: 2026-10-28
+      closed: false
+      lines:
+        - {line_no: 1, item: EX-100, unit: EA, qty: "100", unit_price: "1000", due_date: 2026-11-30, initial_received_qty: "0"}
+  price_lists: []
+steps:
+  - {op: process, doc: a3c5k}
+  - {op: process, doc: b9e1t}
+  - {op: approve, doc: a3c5k, reason: null}
+  - {op: approve, doc: b9e1t, reason: null}
+  - {op: approve, doc: b9e1t, reason: 추가 납품분을 받기로 구매 담당과 확인했다}

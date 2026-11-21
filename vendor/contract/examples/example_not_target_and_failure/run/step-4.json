@@ -1,0 +1,29 @@
+{
+  "step": 4,
+  "action": {
+    "op": "hold",
+    "doc": "f2h6v",
+    "reason": "읽기에 실패해 명세서를 다시 받기로 했다"
+  },
+  "doc": "f2h6v",
+  "status": "held",
+  "extraction": null,
+  "failure": {
+    "kind": "timeout",
+    "detail": "no response within the time limit"
+  },
+  "reconcile": null,
+  "outcome": "held",
+  "po_lines": [
+    {
+      "po_line": "PO-0900#1",
+      "remaining": "0",
+      "over_qty": "0"
+    },
+    {
+      "po_line": "PO-2001#1",
+      "remaining": "50",
+      "over_qty": "0"
+    }
+  ]
+}

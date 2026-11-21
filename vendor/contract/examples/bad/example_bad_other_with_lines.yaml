@@ -1,0 +1,27 @@
+# Semantic violation other_with_content: doc_type other with a line.
+schema_version: '1'
+doc_type: other
+header:
+  doc_number: {status: absent, value: null, evidence_text: null, page: null, bbox: null}
+  issue_date: {status: absent, value: null, evidence_text: null, page: null, bbox: null}
+  supplier_name: {status: absent, value: null, evidence_text: null, page: null, bbox: null}
+  supplier_biz_no: {status: absent, value: null, evidence_text: null, page: null, bbox: null}
+  buyer_name: {status: absent, value: null, evidence_text: null, page: null, bbox: null}
+  buyer_biz_no: {status: absent, value: null, evidence_text: null, page: null, bbox: null}
+  po_number: {status: absent, value: null, evidence_text: null, page: null, bbox: null}
+  due_date: {status: absent, value: null, evidence_text: null, page: null, bbox: null}
+  delivery_place: {status: absent, value: null, evidence_text: null, page: null, bbox: null}
+  supply_amount: {status: absent, value: null, evidence_text: null, page: null, bbox: null}
+  tax_amount: {status: absent, value: null, evidence_text: null, page: null, bbox: null}
+  total_amount: {status: absent, value: null, evidence_text: null, page: null, bbox: null}
+lines:
+- line_id: p1-1
+  page: 1
+  item_code: {status: absent, value: null, evidence_text: null, page: null, bbox: null}
+  item_name: {status: read, value: 브래킷, evidence_text: 브래킷, page: 1, bbox: null}
+  spec: {status: absent, value: null, evidence_text: null, page: null, bbox: null}
+  unit: {status: absent, value: null, evidence_text: null, page: null, bbox: null}
+  qty: {status: read, value: '10', evidence_text: '10', page: 1, bbox: null}
+  unit_price: {status: absent, value: null, evidence_text: null, page: null, bbox: null}
+  amount: {status: absent, value: null, evidence_text: null, page: null, bbox: null}
+  note: {status: absent, value: null, evidence_text: null, page: null, bbox: null}

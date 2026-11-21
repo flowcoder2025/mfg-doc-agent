@@ -1,0 +1,716 @@
+{
+  "$defs": {
+    "Basis": {
+      "description": "Whether a rule result came from the code alone or from a human choice.",
+      "enum": [
+        "auto",
+        "human"
+      ],
+      "title": "Basis",
+      "type": "string"
+    },
+    "BlockingCode": {
+      "description": "One code per condition of the ``blocked`` row in RULES.md 5.7, in table order.",
+      "enum": [
+        "not_target",
+        "no_lines",
+        "human_unresolved",
+        "po_not_matched",
+        "line_not_linked",
+        "confirmed_qty_empty",
+        "customer_not_matched",
+        "qty_unreadable_or_zero"
+      ],
+      "title": "BlockingCode",
+      "type": "string"
+    },
+    "BlockingReason": {
+      "additionalProperties": false,
+      "description": "Why a document is ``blocked``: one item per (condition, rule, line) (K33).\n\n``rule`` is set for conditions about a rule, ``line_id`` for conditions about a line;\nboth are null for a document-level condition without a rule.",
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/BlockingCode"
+        },
+        "line_id": {
+          "anyOf": [
+            {
+              "pattern": "^p[1-9][0-9]*-[1-9][0-9]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Line Id"
+        },
+        "rule": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "code"
+      ],
+      "title": "BlockingReason",
+      "type": "object"
+    },
+    "CheckEntry": {
+      "additionalProperties": false,
+      "description": "Result of one check. C1 has ``scope: line`` and a ``line_id``; C2-C4 ``scope: doc``.",
+      "properties": {
+        "check": {
+          "$ref": "#/$defs/CheckId"
+        },
+        "line_id": {
+          "anyOf": [
+            {
+              "pattern": "^p[1-9][0-9]*-[1-9][0-9]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Line Id"
+        },
+        "result": {
+          "$ref": "#/$defs/CheckResult"
+        },
+        "scope": {
+          "$ref": "#/$defs/Scope"
+        }
+      },
+      "required": [
+        "check",
+        "scope",
+        "line_id",
+        "result"
+      ],
+      "title": "CheckEntry",
+      "type": "object"
+    },
+    "CheckId": {
+      "description": "Arithmetic checks (검산).",
+      "enum": [
+        "C1",
+        "C2",
+        "C3",
+        "C4"
+      ],
+      "title": "CheckId",
+      "type": "string"
+    },
+    "CheckResult": {
+      "description": "통과, 실패, 계산할 수 없음.",
+      "enum": [
+        "pass",
+        "fail",
+        "na"
+      ],
+      "title": "CheckResult",
+      "type": "string"
+    },
+    "ChoiceKind": {
+      "description": "Kinds of a human choice (Choice.kind).",
+      "enum": [
+        "po",
+        "item",
+        "po_line",
+        "unit",
+        "doc_type"
+      ],
+      "title": "ChoiceKind",
+      "type": "string"
+    },
+    "HeaderRule": {
+      "additionalProperties": false,
+      "description": "Result of a document-scope rule.",
+      "properties": {
+        "basis": {
+          "$ref": "#/$defs/Basis"
+        },
+        "detail": {
+          "$ref": "#/$defs/RuleDetail"
+        },
+        "result": {
+          "$ref": "#/$defs/RuleResult"
+        },
+        "rule": {
+          "$ref": "#/$defs/RuleId"
+        }
+      },
+      "required": [
+        "rule",
+        "result",
+        "basis",
+        "detail"
+      ],
+      "title": "HeaderRule",
+      "type": "object"
+    },
+    "InputHashes": {
+      "additionalProperties": false,
+      "description": "SHA-256 of the content of each ``reconcile`` input (RULES.md 5.6 signature).",
+      "properties": {
+        "choices": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Choices",
+          "type": "string"
+        },
+        "confirmed": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Confirmed",
+          "type": "string"
+        },
+        "ctx": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Ctx",
+          "type": "string"
+        },
+        "doc": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Doc",
+          "type": "string"
+        },
+        "ledger": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Ledger",
+          "type": "string"
+        },
+        "master": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Master",
+          "type": "string"
+        },
+        "prior": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Prior",
+          "type": "string"
+        },
+        "rules": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Rules",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ctx",
+        "doc",
+        "choices",
+        "confirmed",
+        "master",
+        "rules",
+        "ledger",
+        "prior"
+      ],
+      "title": "InputHashes",
+      "type": "object"
+    },
+    "InvalidChoice": {
+      "additionalProperties": false,
+      "description": "A last choice for its (kind, target) that is not valid now (무효가 된 선택).",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/ChoiceKind"
+        },
+        "target": {
+          "title": "Target",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "target",
+        "value"
+      ],
+      "title": "InvalidChoice",
+      "type": "object"
+    },
+    "LineRule": {
+      "additionalProperties": false,
+      "description": "Result of a line-scope rule for one line.",
+      "properties": {
+        "basis": {
+          "$ref": "#/$defs/Basis"
+        },
+        "detail": {
+          "$ref": "#/$defs/RuleDetail"
+        },
+        "line_id": {
+          "pattern": "^p[1-9][0-9]*-[1-9][0-9]*$",
+          "title": "Line Id",
+          "type": "string"
+        },
+        "result": {
+          "$ref": "#/$defs/RuleResult"
+        },
+        "rule": {
+          "$ref": "#/$defs/RuleId"
+        }
+      },
+      "required": [
+        "line_id",
+        "rule",
+        "result",
+        "basis",
+        "detail"
+      ],
+      "title": "LineRule",
+      "type": "object"
+    },
+    "Link": {
+      "additionalProperties": false,
+      "description": "An inbound line whose R6 and R7 are MATCH, and what approval would allocate.\n\n``confirmed_qty`` is in the document line's unit (null when empty).\n``qty_base`` is the confirmed quantity in base units (null when empty).\n``remaining_before`` is max(R, 0).",
+      "properties": {
+        "confirmed_qty": {
+          "anyOf": [
+            {
+              "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Confirmed Qty"
+        },
+        "line_id": {
+          "pattern": "^p[1-9][0-9]*-[1-9][0-9]*$",
+          "title": "Line Id",
+          "type": "string"
+        },
+        "po_line": {
+          "pattern": "^[^#\\s]+#[1-9][0-9]*$",
+          "title": "Po Line",
+          "type": "string"
+        },
+        "qty_base": {
+          "anyOf": [
+            {
+              "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Qty Base"
+        },
+        "remaining_before": {
+          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+          "title": "Remaining Before",
+          "type": "string"
+        }
+      },
+      "required": [
+        "line_id",
+        "po_line",
+        "confirmed_qty",
+        "qty_base",
+        "remaining_before"
+      ],
+      "title": "Link",
+      "type": "object"
+    },
+    "Rational": {
+      "additionalProperties": false,
+      "description": "A rational number as numerator and denominator (both integer text, den > 0).",
+      "properties": {
+        "den": {
+          "pattern": "^(0|[1-9][0-9]*)$",
+          "title": "Den",
+          "type": "string"
+        },
+        "num": {
+          "pattern": "^(0|[1-9][0-9]*)$",
+          "title": "Num",
+          "type": "string"
+        }
+      },
+      "required": [
+        "num",
+        "den"
+      ],
+      "title": "Rational",
+      "type": "object"
+    },
+    "ReviewCode": {
+      "description": "One code per condition of the ``needs_review`` row in RULES.md 5.7, in table order.",
+      "enum": [
+        "mismatch",
+        "human",
+        "check_failed",
+        "needs_check",
+        "confirmed_qty_differs"
+      ],
+      "title": "ReviewCode",
+      "type": "string"
+    },
+    "ReviewReason": {
+      "additionalProperties": false,
+      "description": "Why a document ``needs_review``: one item per (condition, rule, line) (K33).\n\nSeveral \"확인 필요\" fields on one line, or several failed document checks, are one item.",
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/ReviewCode"
+        },
+        "line_id": {
+          "anyOf": [
+            {
+              "pattern": "^p[1-9][0-9]*-[1-9][0-9]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Line Id"
+        },
+        "rule": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "code"
+      ],
+      "title": "ReviewReason",
+      "type": "object"
+    },
+    "Route": {
+      "description": "Branch a document takes in reconciliation (RULES.md 5.6, 갈래).",
+      "enum": [
+        "inbound",
+        "outbound",
+        "not_target"
+      ],
+      "title": "Route",
+      "type": "string"
+    },
+    "RuleDetail": {
+      "additionalProperties": false,
+      "description": "What a rule found. Every key is optional; a rule fills the keys that apply to it.\n\n* ``candidates``: R3 HUMAN (PO numbers, in the order of the candidate rule),\n  R5/S5 HUMAN (our item codes, in candidate order).\n* ``po``: R3 MATCH, the purchase order found or chosen.\n* ``item``: R5/S5 MATCH, our item code.\n* ``po_line``: R6, the purchase order line the line is linked to.\n* ``unit``: R7/S7 MATCH, the unit used.\n* ``converted``: R7 MATCH, true when the unit differs from the PO line's unit (환산함).\n* ``partial``: R8 MATCH with q < R (부분 납품).\n* ``remaining_before``: R8, max(R, 0). ``remaining_after``: R8, max(R - q, 0).\n  ``excess``: R8, max(q - R, 0). All based on q, not on the confirmed quantity.\n* ``unit_price_base``, ``ref_unit_price_base``: R9/S9, unit price per base unit of the\n  document and of the reference (PO line or price list).",
+      "properties": {
+        "candidates": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Candidates"
+        },
+        "converted": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Converted"
+        },
+        "excess": {
+          "anyOf": [
+            {
+              "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Excess"
+        },
+        "item": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Item"
+        },
+        "partial": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Partial"
+        },
+        "po": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Po"
+        },
+        "po_line": {
+          "anyOf": [
+            {
+              "pattern": "^[^#\\s]+#[1-9][0-9]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Po Line"
+        },
+        "ref_unit_price_base": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Rational"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "remaining_after": {
+          "anyOf": [
+            {
+              "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Remaining After"
+        },
+        "remaining_before": {
+          "anyOf": [
+            {
+              "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Remaining Before"
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Unit"
+        },
+        "unit_price_base": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Rational"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "title": "RuleDetail",
+      "type": "object"
+    },
+    "RuleId": {
+      "description": "Reconciliation rules. R* for inbound, S* for outbound.",
+      "enum": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "R7",
+        "R8",
+        "R9",
+        "R10",
+        "S1",
+        "S2",
+        "S5",
+        "S7",
+        "S9",
+        "S10"
+      ],
+      "title": "RuleId",
+      "type": "string"
+    },
+    "RuleResult": {
+      "description": "The five rule results.",
+      "enum": [
+        "MATCH",
+        "WITHIN",
+        "MISMATCH",
+        "NA",
+        "HUMAN"
+      ],
+      "title": "RuleResult",
+      "type": "string"
+    },
+    "Scope": {
+      "description": "범위 of a rule or check.",
+      "enum": [
+        "doc",
+        "line"
+      ],
+      "title": "Scope",
+      "type": "string"
+    },
+    "Summary": {
+      "additionalProperties": false,
+      "properties": {
+        "blocking": {
+          "items": {
+            "$ref": "#/$defs/BlockingReason"
+          },
+          "title": "Blocking",
+          "type": "array"
+        },
+        "review_reasons": {
+          "items": {
+            "$ref": "#/$defs/ReviewReason"
+          },
+          "title": "Review Reasons",
+          "type": "array"
+        },
+        "state": {
+          "$ref": "#/$defs/SummaryState"
+        }
+      },
+      "required": [
+        "state",
+        "blocking",
+        "review_reasons"
+      ],
+      "title": "Summary",
+      "type": "object"
+    },
+    "SummaryState": {
+      "description": "The three document summary states (RULES.md 5.7).",
+      "enum": [
+        "clean",
+        "needs_review",
+        "blocked"
+      ],
+      "title": "SummaryState",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Output of ``reconcile`` for one document.",
+  "properties": {
+    "checks": {
+      "items": {
+        "$ref": "#/$defs/CheckEntry"
+      },
+      "title": "Checks",
+      "type": "array"
+    },
+    "digest": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Digest",
+      "type": "string"
+    },
+    "header_rules": {
+      "items": {
+        "$ref": "#/$defs/HeaderRule"
+      },
+      "title": "Header Rules",
+      "type": "array"
+    },
+    "input_hashes": {
+      "$ref": "#/$defs/InputHashes"
+    },
+    "invalid_choices": {
+      "items": {
+        "$ref": "#/$defs/InvalidChoice"
+      },
+      "title": "Invalid Choices",
+      "type": "array"
+    },
+    "line_rules": {
+      "items": {
+        "$ref": "#/$defs/LineRule"
+      },
+      "title": "Line Rules",
+      "type": "array"
+    },
+    "links": {
+      "items": {
+        "$ref": "#/$defs/Link"
+      },
+      "title": "Links",
+      "type": "array"
+    },
+    "route": {
+      "$ref": "#/$defs/Route"
+    },
+    "summary": {
+      "$ref": "#/$defs/Summary"
+    }
+  },
+  "required": [
+    "route",
+    "header_rules",
+    "line_rules",
+    "checks",
+    "links",
+    "invalid_choices",
+    "summary",
+    "input_hashes",
+    "digest"
+  ],
+  "title": "ReconcileResult",
+  "type": "object"
+}
