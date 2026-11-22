@@ -47,6 +47,7 @@ sh scripts/ci_docker.sh --worktree   # 같은 것을 ubuntu:24.04 컨테이너�
 - `docs/CHECKS.md`: 구조 검사마다의 기준
 - `docs/CI.md`: CI 실행 방법
 - `docs/CONTRACT_SYNC.md`: 계약 사본을 동기화하는 절차
+- `docs/spike.md`: 외부 제공사 연결과 로컬 모델의 작은 시험(WI-002) 결과
 
 ## 라이선스
 
