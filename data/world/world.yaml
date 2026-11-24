@@ -1,0 +1,254 @@
+# The synthetic world (WorldFile, RULES.md 4장).
+#
+# - Names are made up. Business registration numbers fail the check digit on purpose.
+# - KRW only. Quantities and prices are integers written as decimal text.
+
+company:
+  biz_no: "1348158279"
+  name: 토끼별정밀 주식회사
+
+partners:
+  # suppliers only
+  - {biz_no: "2128140633", name: 고래섬상사, is_customer: false, is_supplier: true}
+  - {biz_no: "3078625196", name: 다람쥐포장, is_customer: false, is_supplier: true}
+  - {biz_no: "4158173048", name: 수달전자부품, is_customer: false, is_supplier: true}
+  # customers only
+  - {biz_no: "1288139466", name: 부엉이기계 주식회사, is_customer: true, is_supplier: false}
+  - {biz_no: "5038691727", name: 여우볕산업, is_customer: true, is_supplier: false}
+  # supplier and customer
+  - {biz_no: "6178126587", name: 두더지공업, is_customer: true, is_supplier: true}
+
+items:
+  # purchased: fasteners and sheet metal
+  - {code: FS-1101, name: 육각 볼트, spec: M8x25, base_unit: EA}
+  - {code: FS-1102, name: 육각 너트, spec: M8, base_unit: EA}
+  - {code: FS-1103, name: 평와셔, spec: M8, base_unit: EA}
+  - {code: FS-1104, name: 스프링 와셔, spec: M8, base_unit: EA}
+  - {code: SM-1201, name: L형 브래킷, spec: SPCC 2T 60x40, base_unit: EA}
+  - {code: SM-1202, name: U형 브래킷, spec: SPCC 2T 80x30, base_unit: EA}
+  - {code: SM-1203, name: 고정판, spec: SUS304 3T 120x80, base_unit: EA}
+  # purchased: packaging
+  - {code: PK-2101, name: 골판지 상자, spec: 400x300x200, base_unit: EA}
+  - {code: PK-2102, name: 골판지 상자, spec: 300x200x150, base_unit: EA}
+  - {code: PK-2103, name: 완충 봉투, spec: 250x350, base_unit: EA}
+  - {code: PK-2104, name: 포장 테이프, spec: 48mm 투명, base_unit: EA}
+  - {code: PK-2105, name: 정전기 방지 봉투, spec: 150x200, base_unit: EA}
+  # purchased: electric parts
+  - {code: EL-3101, name: 커넥터, spec: 2핀, base_unit: EA}
+  - {code: EL-3102, name: 커넥터, spec: 4핀, base_unit: EA}
+  - {code: EL-3103, name: 토글 스위치, spec: 2단, base_unit: EA}
+  - {code: EL-3104, name: 유리관 퓨즈, spec: 5A 20mm, base_unit: EA}
+  - {code: EL-3105, name: LED 표시등, spec: 12V 적색, base_unit: EA}
+  # purchased: machined parts
+  - {code: MC-4101, name: 샤프트, spec: S45C D12x150, base_unit: EA}
+  - {code: MC-4102, name: 베어링 하우징, spec: FC200, base_unit: EA}
+  - {code: MC-4103, name: 스페이서, spec: SUS304 D20x10, base_unit: EA}
+  # sold: our products and spare parts
+  - {code: AS-5101, name: 리니어 가이드 유닛, spec: LU-200, base_unit: EA}
+  - {code: AS-5102, name: 리니어 가이드 유닛, spec: LU-300, base_unit: EA}
+  - {code: AS-5201, name: 제어함, spec: CB-10, base_unit: EA}
+  - {code: AS-5202, name: 제어함, spec: CB-20, base_unit: EA}
+  - {code: AS-5301, name: 검사 지그 세트, spec: JS-A, base_unit: SET}
+  - {code: AS-5302, name: 검사 지그 세트, spec: JS-B, base_unit: SET}
+  - {code: AS-5401, name: 고정 브래킷 조립품, spec: FB-1, base_unit: EA}
+  - {code: AS-5402, name: 고정 브래킷 조립품, spec: FB-2, base_unit: EA}
+  - {code: AS-5501, name: 교체용 패드 세트, spec: PD-4, base_unit: SET}
+  - {code: AS-5502, name: 커버 플레이트, spec: CP-200, base_unit: EA}
+  - {code: AS-5601, name: 이송 롤러, spec: RL-50, base_unit: EA}
+  - {code: AS-5602, name: 롤러 축, spec: RS-50, base_unit: EA}
+
+pack_conversions:
+  # Every item has its base unit with factor 1.
+  - {item: FS-1101, unit: EA, per_base: "1"}
+  - {item: FS-1101, unit: BOX, per_base: "100"}
+  - {item: FS-1102, unit: EA, per_base: "1"}
+  - {item: FS-1102, unit: BOX, per_base: "200"}
+  - {item: FS-1103, unit: EA, per_base: "1"}
+  - {item: FS-1103, unit: BOX, per_base: "500"}
+  - {item: FS-1104, unit: EA, per_base: "1"}
+  - {item: SM-1201, unit: EA, per_base: "1"}
+  - {item: SM-1201, unit: BOX, per_base: "20"}
+  - {item: SM-1202, unit: EA, per_base: "1"}
+  - {item: SM-1202, unit: BOX, per_base: "12"}
+  - {item: SM-1203, unit: EA, per_base: "1"}
+  - {item: PK-2101, unit: EA, per_base: "1"}
+  - {item: PK-2102, unit: EA, per_base: "1"}
+  - {item: PK-2103, unit: EA, per_base: "1"}
+  - {item: PK-2103, unit: PK, per_base: "50"}
+  - {item: PK-2104, unit: EA, per_base: "1"}
+  - {item: PK-2104, unit: BOX, per_base: "50"}
+  - {item: PK-2105, unit: EA, per_base: "1"}
+  - {item: PK-2105, unit: PK, per_base: "100"}
+  - {item: EL-3101, unit: EA, per_base: "1"}
+  - {item: EL-3101, unit: BOX, per_base: "50"}
+  - {item: EL-3102, unit: EA, per_base: "1"}
+  - {item: EL-3102, unit: BOX, per_base: "50"}
+  - {item: EL-3103, unit: EA, per_base: "1"}
+  - {item: EL-3103, unit: BOX, per_base: "24"}
+  - {item: EL-3104, unit: EA, per_base: "1"}
+  - {item: EL-3104, unit: PK, per_base: "10"}
+  - {item: EL-3105, unit: EA, per_base: "1"}
+  - {item: MC-4101, unit: EA, per_base: "1"}
+  - {item: MC-4102, unit: EA, per_base: "1"}
+  - {item: MC-4102, unit: BOX, per_base: "6"}
+  - {item: MC-4103, unit: EA, per_base: "1"}
+  - {item: MC-4103, unit: BOX, per_base: "30"}
+  - {item: AS-5101, unit: EA, per_base: "1"}
+  - {item: AS-5102, unit: EA, per_base: "1"}
+  - {item: AS-5201, unit: EA, per_base: "1"}
+  - {item: AS-5202, unit: EA, per_base: "1"}
+  - {item: AS-5301, unit: SET, per_base: "1"}
+  - {item: AS-5301, unit: BOX, per_base: "4"}
+  - {item: AS-5302, unit: SET, per_base: "1"}
+  - {item: AS-5401, unit: EA, per_base: "1"}
+  - {item: AS-5401, unit: BOX, per_base: "10"}
+  - {item: AS-5402, unit: EA, per_base: "1"}
+  - {item: AS-5402, unit: BOX, per_base: "12"}
+  - {item: AS-5501, unit: SET, per_base: "1"}
+  - {item: AS-5502, unit: EA, per_base: "1"}
+  - {item: AS-5502, unit: BOX, per_base: "20"}
+  - {item: AS-5601, unit: EA, per_base: "1"}
+  - {item: AS-5601, unit: BOX, per_base: "24"}
+  - {item: AS-5602, unit: EA, per_base: "1"}
+
+unit_aliases:
+  - {raw: EA, unit: EA}
+  - {raw: ea, unit: EA}
+  - {raw: Ea, unit: EA}
+  - {raw: 개, unit: EA}
+  - {raw: PCS, unit: EA}
+  - {raw: pcs, unit: EA}
+  - {raw: 낱개, unit: EA}
+  - {raw: BOX, unit: BOX}
+  - {raw: Box, unit: BOX}
+  - {raw: box, unit: BOX}
+  - {raw: BX, unit: BOX}
+  - {raw: 박스, unit: BOX}
+  - {raw: 상자, unit: BOX}
+  - {raw: SET, unit: SET}
+  - {raw: Set, unit: SET}
+  - {raw: set, unit: SET}
+  - {raw: 세트, unit: SET}
+  - {raw: PK, unit: PK}
+  - {raw: pk, unit: PK}
+  - {raw: PACK, unit: PK}
+  - {raw: 팩, unit: PK}
+
+item_aliases:
+  # supplier codes (inbound, R5)
+  - {partner: "2128140633", partner_code: GR-HB825, item: FS-1101}
+  - {partner: "2128140633", partner_code: GR-HN8, item: FS-1102}
+  - {partner: "2128140633", partner_code: GR-LB2, item: SM-1201}
+  - {partner: "2128140633", partner_code: GR-FU5A, item: EL-3104}
+  - {partner: "3078625196", partner_code: DRB-403020, item: PK-2101}
+  - {partner: "3078625196", partner_code: DRA-2535, item: PK-2103}
+  - {partner: "3078625196", partner_code: DRT-48C, item: PK-2104}
+  - {partner: "4158173048", partner_code: SD-CN02, item: EL-3101}
+  - {partner: "4158173048", partner_code: SD-CN04, item: EL-3102}
+  - {partner: "4158173048", partner_code: SD-TG2, item: EL-3103}
+  - {partner: "6178126587", partner_code: DJ-SF12, item: MC-4101}
+  - {partner: "6178126587", partner_code: DJ-HS200, item: MC-4102}
+  # customer codes (outbound, S5)
+  - {partner: "1288139466", partner_code: B-11020, item: AS-5101}
+  - {partner: "1288139466", partner_code: B-23010, item: AS-5201}
+  - {partner: "1288139466", partner_code: B-31001, item: AS-5401}
+  - {partner: "1288139466", partner_code: B-23520, item: AS-5302}
+  - {partner: "5038691727", partner_code: YB-7730, item: AS-5102}
+  - {partner: "5038691727", partner_code: YB-7812, item: AS-5402}
+  - {partner: "6178126587", partner_code: DJ-JIG-A, item: AS-5301}
+
+price_lists:
+  # Customer price lists. Both ends of a period are included.
+  # 부엉이기계, first half
+  - {partner: "1288139466", item: AS-5101, unit: EA, unit_price: "182000", valid_from: 2026-01-01, valid_to: 2026-06-30}
+  - {partner: "1288139466", item: AS-5201, unit: EA, unit_price: "405000", valid_from: 2026-01-01, valid_to: 2026-06-30}
+  - {partner: "1288139466", item: AS-5401, unit: BOX, unit_price: "125000", valid_from: 2026-01-01, valid_to: 2026-06-30}
+  - {partner: "1288139466", item: AS-5601, unit: EA, unit_price: "7600", valid_from: 2026-01-01, valid_to: 2026-06-30}
+  # 부엉이기계, second half
+  - {partner: "1288139466", item: AS-5101, unit: EA, unit_price: "185000", valid_from: 2026-07-01, valid_to: 2026-12-31}
+  - {partner: "1288139466", item: AS-5102, unit: EA, unit_price: "236000", valid_from: 2026-07-01, valid_to: 2026-12-31}
+  - {partner: "1288139466", item: AS-5201, unit: EA, unit_price: "412000", valid_from: 2026-07-01, valid_to: 2026-12-31}
+  - {partner: "1288139466", item: AS-5202, unit: EA, unit_price: "498000", valid_from: 2026-07-01, valid_to: 2026-12-31}
+  - {partner: "1288139466", item: AS-5301, unit: SET, unit_price: "54000", valid_from: 2026-07-01, valid_to: 2026-12-31}
+  - {partner: "1288139466", item: AS-5401, unit: EA, unit_price: "12800", valid_from: 2026-07-01, valid_to: 2026-12-31}
+  - {partner: "1288139466", item: AS-5402, unit: EA, unit_price: "9800", valid_from: 2026-07-01, valid_to: 2026-12-31}
+  - {partner: "1288139466", item: AS-5501, unit: SET, unit_price: "26000", valid_from: 2026-07-01, valid_to: 2026-12-31}
+  - {partner: "1288139466", item: AS-5502, unit: EA, unit_price: "3900", valid_from: 2026-07-01, valid_to: 2026-12-31}
+  - {partner: "1288139466", item: AS-5601, unit: EA, unit_price: "7800", valid_from: 2026-07-01, valid_to: 2026-12-31}
+  - {partner: "1288139466", item: AS-5602, unit: EA, unit_price: "5200", valid_from: 2026-07-01, valid_to: 2026-12-31}
+  # 여우볕산업
+  - {partner: "5038691727", item: AS-5102, unit: EA, unit_price: "239000", valid_from: 2026-01-01, valid_to: 2026-12-31}
+  - {partner: "5038691727", item: AS-5202, unit: EA, unit_price: "505000", valid_from: 2026-01-01, valid_to: 2026-03-31}
+  - {partner: "5038691727", item: AS-5402, unit: BOX, unit_price: "117600", valid_from: 2026-07-01, valid_to: 2026-12-31}
+  - {partner: "5038691727", item: AS-5601, unit: BOX, unit_price: "187200", valid_from: 2026-01-01, valid_to: 2026-12-31}
+  # 두더지공업
+  - {partner: "6178126587", item: AS-5301, unit: SET, unit_price: "55000", valid_from: 2026-01-01, valid_to: 2026-12-31}
+  - {partner: "6178126587", item: AS-5501, unit: SET, unit_price: "26500", valid_from: 2026-04-01, valid_to: 2026-09-30}
+
+purchase_orders:
+  # Number form PO-YYMM-NNNN, YYMM from order_date.
+  - number: PO-2609-0118
+    partner: "2128140633"
+    order_date: 2026-09-08
+    closed: true
+    lines:
+      - {line_no: 1, item: FS-1101, unit: EA, qty: "1000", unit_price: "45", due_date: 2026-09-22, initial_received_qty: "1000"}
+      - {line_no: 2, item: FS-1102, unit: EA, qty: "1000", unit_price: "30", due_date: 2026-09-22, initial_received_qty: "1000"}
+  - number: PO-2610-0207
+    partner: "2128140633"
+    order_date: 2026-10-05
+    closed: true
+    lines:
+      - {line_no: 1, item: SM-1201, unit: EA, qty: "200", unit_price: "3200", due_date: 2026-10-26, initial_received_qty: "120"}
+  - number: PO-2610-0263
+    partner: "3078625196"
+    order_date: 2026-10-14
+    closed: false
+    lines:
+      - {line_no: 1, item: PK-2101, unit: EA, qty: "500", unit_price: "1100", due_date: 2026-10-28, initial_received_qty: "0"}
+      - {line_no: 2, item: PK-2103, unit: PK, qty: "20", unit_price: "9500", due_date: 2026-10-28, initial_received_qty: "0"}
+      - {line_no: 3, item: PK-2104, unit: BOX, qty: "4", unit_price: "42000", due_date: 2026-10-28, initial_received_qty: "0"}
+  - number: PO-2611-0035
+    partner: "4158173048"
+    order_date: 2026-11-03
+    closed: false
+    lines:
+      - {line_no: 1, item: EL-3101, unit: BOX, qty: "10", unit_price: "15000", due_date: 2026-11-24, initial_received_qty: "0"}
+      - {line_no: 2, item: EL-3103, unit: EA, qty: "120", unit_price: "4500", due_date: 2026-11-24, initial_received_qty: "0"}
+      - {line_no: 3, item: EL-3105, unit: EA, qty: "60", unit_price: "2800", due_date: 2026-11-17, initial_received_qty: "60"}
+  - number: PO-2611-0102
+    partner: "6178126587"
+    order_date: 2026-11-10
+    closed: false
+    lines:
+      - {line_no: 1, item: MC-4102, unit: BOX, qty: "5", unit_price: "87000", due_date: 2026-12-08, initial_received_qty: "0"}
+      - {line_no: 2, item: MC-4103, unit: EA, qty: "300", unit_price: "1250", due_date: 2026-12-08, initial_received_qty: "100"}
+  - number: PO-2611-0149
+    partner: "2128140633"
+    order_date: 2026-11-17
+    closed: false
+    lines:
+      - {line_no: 1, item: FS-1103, unit: BOX, qty: "2", unit_price: "9000", due_date: 2026-12-01, initial_received_qty: "0"}
+      - {line_no: 2, item: SM-1202, unit: BOX, qty: "15", unit_price: "50000", due_date: 2026-12-01, initial_received_qty: "0"}
+      - {line_no: 3, item: FS-1104, unit: EA, qty: "400", unit_price: "25", due_date: 2026-12-01, initial_received_qty: "0"}
+
+tolerances:
+  # RULES.md 5.6: the first of (partner and item) -> partner -> item -> default applies.
+  # K37 (주 세션의 해석): "default" is the row with partner and item both null. Where a
+  # kind has no row that applies, pct is 0 and there is no abs.
+  # The numbers are illustrations, not industry practice.
+  # over (inbound R8)
+  - {kind: over, partner: "2128140633", item: FS-1101, pct: "5", abs: null}
+  - {kind: over, partner: "6178126587", item: MC-4103, pct: null, abs: "10"}
+  - {kind: over, partner: "2128140633", item: null, pct: "3", abs: null}
+  - {kind: over, partner: "4158173048", item: null, pct: "10", abs: "20"}
+  - {kind: over, partner: null, item: PK-2101, pct: null, abs: "30"}
+  - {kind: over, partner: null, item: FS-1102, pct: "10", abs: null}
+  - {kind: over, partner: null, item: null, pct: "2", abs: null}
+  # price (inbound R9 and outbound S9)
+  - {kind: price, partner: "2128140633", item: SM-1202, pct: "1", abs: null}
+  - {kind: price, partner: "1288139466", item: AS-5101, pct: null, abs: "30000"}
+  - {kind: price, partner: "4158173048", item: null, pct: "2", abs: "5000"}
+  - {kind: price, partner: "5038691727", item: null, pct: "1", abs: null}
+  - {kind: price, partner: null, item: MC-4102, pct: "3", abs: null}
+  - {kind: price, partner: null, item: AS-5301, pct: "2", abs: null}
