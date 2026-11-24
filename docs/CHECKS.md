@@ -102,6 +102,8 @@ configuration.
   `load_file`; calls to the builtins `open`, `input`, `exec`, `eval`,
   `compile`, `__import__`, `hash`, `id`, `breakpoint`; dynamic imports.
 * The message carries the import chain from `mda/reconcile.py`.
+* `tests/structure/test_normalize_checks_purity.py` runs the same check with
+  `mda/normalize.py` and `mda/checks.py` as the entry (reconcile imports both).
 * Status: `mda/reconcile.py` is still a docstring. The walk into the real
   contract is exercised by tests: a reconcile that imports the contract's
   enums, extraction result and reconcile result passes.
