@@ -319,8 +319,8 @@ return annotation and in a nested `class`'s base, and a capture in a `match`
 class pattern; `:=` in a lambda's body (not the class's) passing; and
 `functools.lru_cache(maxsize=None)` on a `def load_document` passing.
 
-Status: not yet exercised on real code (`mda/extract/__init__.py` is a
-docstring).
+Status: runs on real code since WI-007 (`ExtractOptions`, the replay and fake
+extractors, the shared post-processing in `mda/extract/`).
 
 ## Answer, case and form files (T-CON 5)
 
@@ -405,7 +405,9 @@ real code.
   brings `Any`, `cast` or `no_type_check` in counts too, so a module that only
   re-exports them is seen. Python files outside `vendor/` (the vendored
   contract has none of them either, but it is reviewed in the bench
-  repository). Expected today: all zero.
+  repository). Expected today: one `type: ignore[import-untyped]`
+  (the pypdfium2 import in `mda/pages.py`, which has no type information), all
+  others zero.
 * The whole `[tool.mypy]` table, `[tool.django-stubs]`, and the whole
   `[tool.ruff]` table (except the banned-api messages) must equal the
   dictionaries in the test. Overrides, extra exclusions, disabled error codes,
@@ -463,7 +465,10 @@ real code.
 `tools/repo_rules/bundled_licenses.py`. While `uv.lock` contains `pypdfium2` or
 `pypdfium2-raw`, `THIRD_PARTY_LICENSES/pdfium/LICENSE` must be a regular file at
 exactly that path (letter case included), at least 200 bytes, mentioning
-PDFium. Status: not yet exercised on real code.
+PDFium. While it contains `pillow`, `THIRD_PARTY_LICENSES/pillow/LICENSE` must
+be such a file mentioning Pillow, libjpeg, libpng and zlib (the libraries the
+wheels bundle). Status: runs on real code since WI-007 (both packages are
+locked; the texts come from the wheels).
 
 ## Settings
 

@@ -1,0 +1,213 @@
+"""``mda extract-batch``: read every document of a batch folder, write a run folder.
+
+Each document goes through the application's own path: ``mda.jobs.upload`` (the
+page images as files ``p1.png`` ...), a queued job, the worker functions, and the
+stored state. ``doc-<id>.json`` is built from the document's status after its
+read: review or not_target gives its newest extraction, read_failed gives the
+failure kind and detail of its newest job. The output folder must be a path that
+does not exist; the files are written to a private hidden folder in its parent
+and published by renaming that folder to it.
+
+The caller provides an empty database and data folder (``mda.cli`` makes a
+temporary one). A document the upload refuses ends the command with an error
+before anything is written to the output folder: the batch folder is the bench's
+input and every page there is a PNG that fits the box.
+"""
+
+import contextlib
+import errno
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+from dataclasses import dataclass
+from pathlib import Path
+
+import mdcontract
+from mdcontract.enums import DocStatus, FailureKind, OracleMode, RunCommand
+from mdcontract.extraction import ExtractionResult
+from mdcontract.layout import batch_doc_dir, batch_docs, page_files
+from mdcontract.run import RUN_FILE, DocOutput, Failure, PageHash, RunInfo, doc_file_name
+
+from mda.cli import OutputPathError, output_problem, output_target
+from mda.config import REPO_ROOT, AppConfig
+from mda.extract import Extractor
+from mda.jobs import run_pending, upload, worker_lock
+from mda.models import Document, Extraction, Job, JobStatus, Page
+from mda.pages import UploadFile, UploadRejected
+
+BATCH_ACTOR = "extract-batch"
+UNKNOWN_COMMIT = "unknown"
+_COMMIT_RE = re.compile(r"^[0-9a-f]{40}$")
+
+
+class BatchError(RuntimeError):
+    pass
+
+
+DIRTY_SUFFIX = "-dirty"
+
+
+def _git(repo: Path, *args: str) -> subprocess.CompletedProcess[str] | None:
+    try:
+        return subprocess.run(
+            ["git", "-C", str(repo), *args],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def app_commit(repo: Path = REPO_ROOT) -> str:
+    """``git rev-parse HEAD`` of the application's folder, with ``-dirty`` after it
+    when the work tree has uncommitted changes (changed or untracked files that git
+    does not ignore, whatever ``status.showUntrackedFiles`` says, or a status git
+    cannot give). ``unknown`` outside git."""
+    done = _git(repo, "rev-parse", "HEAD")
+    if done is None:
+        return UNKNOWN_COMMIT
+    commit = done.stdout.strip()
+    if done.returncode != 0 or _COMMIT_RE.match(commit) is None:
+        return UNKNOWN_COMMIT
+    status = _git(repo, "status", "--porcelain", "--untracked-files=normal")
+    if status is None or status.returncode != 0 or status.stdout.strip():
+        return commit + DIRTY_SUFFIX
+    return commit
+
+
+@dataclass(frozen=True)
+class BatchDoc:
+    ident: str
+    pages: list[bytes]
+
+
+def read_batch(batch_dir: Path) -> list[BatchDoc]:
+    """The documents of a batch folder (``mdcontract.layout``), in id order."""
+    try:
+        return [
+            BatchDoc(ident, [p.read_bytes() for p in page_files(batch_doc_dir(batch_dir, ident))])
+            for ident in batch_docs(batch_dir)
+        ]
+    except (OSError, ValueError) as error:
+        raise BatchError(f"batch folder: {error}") from error
+
+
+def doc_output(ident: str, document: Document) -> DocOutput:
+    status = DocStatus(document.status)
+    if status in (DocStatus.REVIEW, DocStatus.NOT_TARGET):
+        extraction = Extraction.objects.filter(document=document).order_by("-version").first()
+        if extraction is None:
+            raise BatchError(f"{ident}: status {status.value} without an extraction")
+        result = ExtractionResult.model_validate_json(extraction.result_json)
+        return DocOutput(doc=ident, extraction=result, failure=None)
+    if status is DocStatus.READ_FAILED:
+        job = Job.objects.filter(document=document).order_by("-id").first()
+        if job is None or job.status != JobStatus.FAILED.value or job.failure_kind is None:
+            raise BatchError(f"{ident}: read_failed without a failed job")
+        failure = Failure(kind=FailureKind(job.failure_kind), detail=job.failure_detail)
+        return DocOutput(doc=ident, extraction=None, failure=failure)
+    raise BatchError(f"{ident}: status {status.value} after the batch ran")
+
+
+def _remove_staging(staging: Path) -> str | None:
+    """Remove the staging folder, first making sure it can be written to. Returns
+    ``None`` when it is gone, or what kept it: the caller reports that with the
+    folder's path instead of leaving it behind silently."""
+    with contextlib.suppress(OSError):
+        os.chmod(staging, 0o700)
+    try:
+        shutil.rmtree(staging)
+    except FileNotFoundError:
+        return None
+    except OSError as error:
+        return f"the staging folder {staging} was left behind: {error}"
+    return None
+
+
+def publish(files: dict[str, str], out_dir: str | Path) -> None:
+    """Write ``files`` (name to text) into a new private (0700) hidden folder in the
+    parent of ``out_dir``, then rename that folder to ``out_dir`` in one step.
+
+    ``out_dir`` must be a path that does not exist (``mda.cli.output_target`` and
+    ``output_problem``): it is checked again just before the rename, and a rename
+    that fails (the path appeared meanwhile) publishes nothing. The published
+    folder keeps the staging folder's 0700; no mode is changed. Raises
+    ``BatchError`` when the result is not published; on any exit without
+    publishing, the hidden folder is removed."""
+    try:
+        target = output_target(out_dir)
+    except OutputPathError as error:
+        raise BatchError(f"--out: {error}") from error
+    staging = Path(tempfile.mkdtemp(prefix=f".{target.name}.mda-", dir=target.parent))
+    try:
+        for name, text in files.items():
+            (staging / name).write_text(text, encoding="utf-8")
+        # Only "nothing there" allows the rename; a lookup that fails (EIO,
+        # EACCES and so on) is not taken as absence.
+        try:
+            os.lstat(target)
+        except FileNotFoundError:
+            pass
+        else:
+            raise FileExistsError(errno.EEXIST, "already exists", str(target))
+        os.rename(staging, target)
+    except OSError as error:
+        left = _remove_staging(staging)
+        note = "" if left is None else f"; {left}"
+        raise BatchError(
+            f"--out: the result was not published ({target.name} already exists"
+            f" or cannot be written): {error}{note}"
+        ) from error
+    except BaseException as error:
+        left = _remove_staging(staging)
+        if left is not None:
+            error.add_note(left)
+        raise
+
+
+def run_extract_batch(
+    batch_dir: Path,
+    config: AppConfig,
+    out_dir: Path,
+    extractor: Extractor,
+    commit: str,
+) -> list[DocOutput]:
+    problem = output_problem(out_dir)
+    if problem is not None:
+        raise BatchError(f"--out: {problem}")
+    docs = read_batch(batch_dir)
+    documents: dict[str, Document] = {}
+    with worker_lock() as lock:
+        for doc in docs:
+            files = [UploadFile(f"p{n}.png", data) for n, data in enumerate(doc.pages, 1)]
+            try:
+                documents[doc.ident] = upload(files, actor=BATCH_ACTOR)
+            except UploadRejected as error:
+                raise BatchError(f"{doc.ident}: upload refused: {error}") from error
+        run_pending(lock, extractor, config)
+    outputs: list[DocOutput] = []
+    hashes: list[PageHash] = []
+    for doc in docs:
+        document = Document.objects.get(pk=documents[doc.ident].pk)
+        outputs.append(doc_output(doc.ident, document))
+        for page in Page.objects.filter(document=document).order_by("no"):
+            hashes.append(PageHash(doc=doc.ident, page=page.no, sha256=page.sha256))
+    run = RunInfo(
+        command=RunCommand.EXTRACT_BATCH,
+        config_id=config.config_id,
+        config=config.content,
+        app_commit=commit,
+        contract_version=mdcontract.__version__,
+        level=None,
+        case_id=None,
+        oracle=OracleMode.NONE,
+        pages=hashes,
+    )
+    contents = {doc_file_name(o.doc): o.model_dump_json(indent=2) + "\n" for o in outputs}
+    contents[RUN_FILE] = run.model_dump_json(indent=2) + "\n"
+    publish(contents, out_dir)
+    return outputs

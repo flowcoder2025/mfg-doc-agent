@@ -11,7 +11,9 @@ from tools.repo_rules.common import REPO_ROOT, repo_files
 # Expected counts over the repository (vendor/ excluded). Every increase needs
 # a reason written here.
 EXPECTED = {
-    "type_ignore": 0,
+    # 1: mda/pages.py imports pypdfium2, which ships no type information
+    # (no py.typed, no stubs). One import site; its values are checked at run time.
+    "type_ignore": 1,
     "mypy_comment": 0,
     "cast": 0,
     "any": 0,

@@ -519,9 +519,41 @@ def test_pdfium_raw_package_counts(tmp_path: Path) -> None:
 
 
 def test_pdfium_license_not_required_without_package(tmp_path: Path) -> None:
-    lock = LOCK_WITH_PDFIUM.replace('name = "PyPDFium2"', 'name = "pillow"')
+    lock = LOCK_WITH_PDFIUM.replace('name = "PyPDFium2"', 'name = "sqlparse"')
     (tmp_path / "uv.lock").write_text(lock, encoding="utf-8")
     assert bundled_licenses.check(tmp_path) == []
+
+
+# --- bundled license texts (Pillow) --------------------------------------------------
+
+LOCK_WITH_PILLOW = LOCK_WITH_PDFIUM.replace('name = "PyPDFium2"', 'name = "Pillow"')
+PILLOW_TEXT = (
+    "Pillow is licensed under the MIT-CMU License.\n"
+    "The wheels bundle libjpeg-turbo, libpng and zlib; their licenses follow.\n"
+    + "Permission is granted. "
+    * 10
+)
+
+
+def _pillow_license(root: Path) -> Path:
+    path = root / "THIRD_PARTY_LICENSES" / "pillow" / "LICENSE"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def test_pillow_license_required_when_locked(tmp_path: Path) -> None:
+    (tmp_path / "uv.lock").write_text(LOCK_WITH_PILLOW, encoding="utf-8")
+    found = bundled_licenses.check(tmp_path)
+    assert [v.path for v in found] == ["THIRD_PARTY_LICENSES/pillow/LICENSE"]
+    _pillow_license(tmp_path).write_text(PILLOW_TEXT, encoding="utf-8")
+    assert bundled_licenses.check(tmp_path) == []
+
+
+@pytest.mark.parametrize("missing", ["Pillow", "libjpeg", "libpng", "zlib"])
+def test_pillow_license_must_name_the_bundled_libraries(tmp_path: Path, missing: str) -> None:
+    (tmp_path / "uv.lock").write_text(LOCK_WITH_PILLOW, encoding="utf-8")
+    _pillow_license(tmp_path).write_text(PILLOW_TEXT.replace(missing, "x"), encoding="utf-8")
+    assert bundled_licenses.check(tmp_path)
 
 
 def test_missing_or_broken_lock_is_a_violation(tmp_path: Path) -> None:

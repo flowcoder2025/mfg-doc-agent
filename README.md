@@ -6,12 +6,12 @@
 
 ## 지금 들어 있는 것
 
-뼈대와 도구, 구조 검사까지다. 읽기, 추출, 다듬기, 검산, 대조, 승인, 화면, 내보내기 기능은 아직 없다.
+뼈대와 도구, 구조 검사, 그리고 읽기 작업의 수명(올리기, 쪽 그림, 읽기 작업과 일꾼, 재생 추출기와 가짜 추출기, `mda extract-batch`)까지다. 외부·로컬 추출기, 다듬기, 검산, 대조, 승인, 화면, 내보내기 기능은 아직 없다.
 
 | 자리 | 내용 |
 |---|---|
-| `mda/` | Django 프로젝트(설정 `mda/settings.py`). `extract/`, `web/`, `normalize.py`, `checks.py`, `reconcile.py`, `ledger.py`, `jobs.py`는 아직 설명만 든 빈 모듈이다 |
-| `mda/cli.py` | `mda` 명령. `--version`만 동작하고 `load-master`, `extract-batch`, `run-case`는 자리만 있다(종료 코드 3) |
+| `mda/` | Django 프로젝트(설정 `mda/settings.py`). 문서와 처리 테이블 `models.py`, 올리기와 쪽 그림 `pages.py`, 읽기 작업과 일꾼 `jobs.py`(관리 명령 `manage.py worker`), 구성 파일 `config.py`, 일괄 읽기 `batch.py`, 추출기 `extract/`(재생, 가짜, 공통 뒤처리). `web/`, `normalize.py`, `checks.py`, `reconcile.py`, `ledger.py`는 아직 설명만 든 빈 모듈이다 |
+| `mda/cli.py` | `mda` 명령. `--version`과 `extract-batch`(`docs/JOBS.md`)가 동작하고 `load-master`, `run-case`는 자리만 있다(종료 코드 3) |
 | `tools/sync_contract.py` | 묶음 저장소의 계약 폴더를 `vendor/contract/`로 복사하고 해시를 `vendor/contract.lock.json`에 적는 명령. `--check`는 비교만 한다 |
 | `tools/repo_rules/` | 구조 검사 함수들. 기준은 `docs/CHECKS.md` |
 | `mda/apps.py` | 앱 설정과 시스템 검사(`mda.E001`: 개발용 비밀 키는 디버그 모드에서만) |
@@ -48,6 +48,8 @@ sh scripts/ci_docker.sh --worktree   # 같은 것을 ubuntu:24.04 컨테이너�
 - `docs/CI.md`: CI 실행 방법
 - `docs/CONTRACT_SYNC.md`: 계약 사본을 동기화하는 절차
 - `docs/spike.md`: 외부 제공사 연결과 로컬 모델의 작은 시험(WI-002) 결과
+- `docs/JOBS.md`: 올리기, 쪽 그림, 읽기 작업과 일꾼, 구성 파일과 구성 ID, `mda extract-batch`
+- `docs/REPLAY.md`: 재생 추출기의 저장 꼴과 열쇠, 추출의 공통 뒤처리
 
 ## 라이선스
 

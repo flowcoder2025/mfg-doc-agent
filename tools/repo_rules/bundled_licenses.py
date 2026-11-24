@@ -4,8 +4,8 @@
 ``RULES`` maps a locked package to the license files that must exist in the
 repository while that package is in ``uv.lock``. ``pypdfium2`` (and its raw
 binary package) bundles the PDFium binary, so its license text must be kept
-under ``THIRD_PARTY_LICENSES/pdfium/``. The package arrives in a later work
-item; until then the rule has nothing to apply to.
+under ``THIRD_PARTY_LICENSES/pdfium/``. ``pillow`` bundles native image
+libraries, whose texts are in ``THIRD_PARTY_LICENSES/pillow/LICENSE``.
 
 A license file counts when it is a regular file (not a link) at exactly that
 path (letter case included, which matters on Linux), at least
@@ -32,9 +32,15 @@ class LicenseRule:
 
 
 _PDFIUM = LicenseRule(("THIRD_PARTY_LICENSES/pdfium/LICENSE",), ("PDFium",))
+# Pillow's wheels bundle native image libraries (libjpeg-turbo, libpng, zlib and
+# others); the wheel's LICENSE file holds Pillow's license and theirs.
+_PILLOW = LicenseRule(
+    ("THIRD_PARTY_LICENSES/pillow/LICENSE",), ("Pillow", "libjpeg", "libpng", "zlib")
+)
 RULES: dict[str, LicenseRule] = {
     "pypdfium2": _PDFIUM,
     "pypdfium2-raw": _PDFIUM,
+    "pillow": _PILLOW,
 }
 
 

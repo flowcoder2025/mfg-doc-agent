@@ -47,7 +47,9 @@ mypy runs in strict mode over `mda/`, `tools/`, `scripts/`, `tests/` and
 `# mypy:` configuration are review targets:
 
 * `tests/structure/test_type_escapes.py` counts them, through import aliases
-  (today all zero). Raising a number means editing that test in the same change
+  (today one `type: ignore[import-untyped]` for the pypdfium2 import in
+  `mda/pages.py`, which has no type information; the rest zero). Raising a
+  number means editing that test in the same change
   and writing the reason next to the number.
 * The same test pins the whole `[tool.mypy]` and `[tool.ruff]` tables and
   refuses other configuration files (`mypy.ini`, `setup.cfg`, `ruff.toml`, ...).

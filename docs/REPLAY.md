@@ -1,0 +1,104 @@
+# Replay store and the shared post-processing
+
+The replay extractor (`mda/extract/replay.py`) answers with responses recorded
+from a real model call. It is for tests and demonstrations (T-E2E), never a
+measured configuration (plan 5.1). WI-008 writes the store from external calls;
+this page is the format it writes.
+
+## Key
+
+One function defines the key: `mda.digest.page_list_sha256`, re-exported as
+`mda.extract.replay.replay_key`.
+
+```
+key = sha256( sha256(page_1) || sha256(page_2) || ... || sha256(page_n) ).hexdigest()
+```
+
+`sha256(page_i)` is the raw 32-byte digest of the i-th page image exactly as the
+extractor receives it (`pages[i-1]`), and `||` is byte concatenation in page
+order. The key is lowercase hex (64 characters).
+
+The key is computed from the bytes the extractor receives, not from the uploaded
+file. For a PDF upload these are the rendered PNG pages, so the key differs from
+`Document.sha256` (the PDF file's hash). For an upload of images that fit the
+page box, the pages are the uploaded bytes and `Document.sha256` (the same
+function applied to the uploaded files) equals the key. An image larger than the
+box is scaled down, and then the two differ.
+
+## Files
+
+One file per response: `<store>/<key>.json`, UTF-8. The store folder is
+`tests/replay/` unless the configuration names another (`replay_dir`,
+docs/JOBS.md).
+
+```json
+{
+  "format_version": 2,
+  "key": "<64 hex>",
+  "page_sha256": ["<64 hex of page 1>", "<64 hex of page 2>"],
+  "outcome": "success",
+  "detail": null,
+  "model_output_text": "<the JSON text the model returned, verbatim>",
+  "raw_response": {"...": "the provider's original response, any JSON value"},
+  "usage": {"input_tokens": 12556, "output_tokens": 7466},
+  "provider_meta": {
+    "provider_host": "<provider address>",
+    "model_id": "<model id>",
+    "request_id": "<request id or null>"
+  }
+}
+```
+
+| Key | Meaning |
+|---|---|
+| `format_version` | `2` (format 1 had no `outcome` and `detail`). A file with another value is refused |
+| `key` | the key above; must equal the file name and the key of the received pages |
+| `page_sha256` | each page's SHA-256 (hex) in page order; must equal the received pages' |
+| `outcome` | required. How the provider layer (WI-008) classified the response: `success`, or the failure kind it saw: `refusal`, `truncated`, `timeout`, `malformed`, `provider_error` (for example from the provider's stop reason). Never `interrupted`, which is the worker's own kind |
+| `detail` | text for a failure record (free text), or `null` |
+| `model_output_text` | the text block the model returned, before any parsing. Not re-serialized. May be empty or partial in a failure record |
+| `raw_response` | the provider's response as JSON, opaque. Kept for the record; the extractor passes it on as `json.dumps(raw_response, ensure_ascii=False)` in UTF-8, and the worker writes those bytes to the job's raw response file. `null` gives no raw response: a success record with `null` is not saved (the job fails as `interrupted`) |
+| `usage` | token counts as integers, or `null` |
+| `provider_meta` | address, model id and request id, or `null` |
+
+No other key is allowed. `mda.extract.replay.make_record(pages, outcome,
+model_output_text, raw_response, usage, provider_meta, detail=None)` and
+`write_record` build and write a file (WI-008 uses them; the classification is an
+argument, made by the provider layer).
+
+## What the replay extractor returns
+
+* no file for the key: `Failure(provider_error, "no stored response for key ...")`;
+* a file that does not parse, or whose `key` or `page_sha256` does not match the
+  received pages: `Failure(provider_error, ...)`;
+* a record whose `outcome` is a failure kind: `Failure(<that kind>, detail)`
+  with the raw response, usage and provider metadata, before `model_output_text`
+  is read (so a truncated answer whose text happens to be valid JSON stays a
+  truncated failure);
+* otherwise `model_output_text` goes through the shared post-processing below,
+  with `page_count = len(pages)`: a `Success` with the checked result, or
+  `Failure(malformed, ...)`. Both keep `raw_response`, `usage` and
+  `provider_meta`.
+
+## Shared post-processing
+
+`mda/extract/finish.py` turns the model's text into a stored result, for every
+extractor (replay now; external and local later):
+
+1. `json.loads` (not JSON: malformed; so are the decoder's limits, a
+   `ValueError` such as Python's 4,300-digit integer limit and a
+   `RecursionError` from deep nesting);
+2. `ModelExtraction.model_validate` (the shape the model returns);
+3. `to_stored` (line ids from page and order; a line page below 1: malformed);
+4. `semantic_errors(result, page_count)`: any finding is malformed (K23).
+
+`parse_model_output(text, page_count)` returns the `ExtractionResult` or raises
+`MalformedOutput(detail)`; `outcome_from_model_output(...)` returns `Success` or
+`Failure(malformed, detail, raw_response, usage, provider_meta)`, also when the
+checks raise any other exception. The detail lists
+at most five problems and counts the rest.
+
+The worker checks a `Success` once more before saving it: the result must be an
+`ExtractionResult`, serialise without warnings (`model_dump_json(warnings="error")`),
+validate again and pass `semantic_errors` with the document's page count.
+Otherwise the job fails as malformed.

@@ -31,3 +31,30 @@ def _django_test_environment() -> Iterator[None]:
     setup_test_environment()
     yield
     teardown_test_environment()
+
+
+@pytest.fixture
+def app_db(tmp_path: Path) -> Iterator[Path]:
+    """A migrated SQLite database and data folder under ``tmp_path``.
+
+    The default connection's file name is pointed at ``<data>/mda.sqlite3`` (the
+    path a worker process started with ``MDA_DATA_DIR=<data>`` uses) and
+    ``settings.DATA_DIR`` at ``<data>``. Yields the data folder.
+    """
+    from django.core.management import call_command
+    from django.db import connections
+    from django.test import override_settings
+
+    data = tmp_path / "data"
+    data.mkdir()
+    conn = connections["default"]
+    conn.close()
+    old_name = conn.settings_dict["NAME"]
+    conn.settings_dict["NAME"] = str(data / "mda.sqlite3")
+    try:
+        with override_settings(DATA_DIR=data):
+            call_command("migrate", verbosity=0, interactive=False)
+            yield data
+    finally:
+        conn.close()
+        conn.settings_dict["NAME"] = old_name
