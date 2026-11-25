@@ -1,6 +1,6 @@
 # FIELDS.md: 추출 결과의 꼴과 항목의 뜻
 
-> 덧붙인 안내(규칙 아님). 아래 "계획 5.1절 그대로" 부분은 승인된 계획 5.1절의 글을 바꾸지 않고 옮긴 것이다. 절 끝의 "못 박음(WI-001 리뷰)"은 그 글이 두 가지로 읽히는 곳을 하나로 정한 해석이고 번호와 근거는 묶음 저장소의 `RULINGS.md`에 있다. 절 번호는 계획의 것을 그대로 쓴다. "5.4절"은 `RULES.md`의 5.4절이다. 꼴의 정본은 `mdcontract/extraction.py`이고, JSON Schema는 `schemas/extraction_result.schema.json`(저장하는 꼴)과 `schemas/model_output.schema.json`(모델이 내는 꼴)이다. 뜻 검사 넷은 `mdcontract/semantic.py`가 하고, 결과의 이름은 차례로 `read_without_value`, `value_without_read`, `page_out_of_range`, `other_with_content`다. 저장하는 꼴은 줄 ID가 쪽과 순서에서 다시 매긴 것과 같아야 받는다(`line_id_errors`). 판정 규칙은 `RULES.md`에 있다.
+> 덧붙인 안내(규칙 아님). 아래 "계획 5.1절 그대로" 부분은 승인된 계획 5.1절의 글을 바꾸지 않고 옮긴 것이다. 절 끝의 "못 박음(WI-001 리뷰)"과 "못 박음(2026-11-24~25)"은 그 글이 두 가지로 읽히는 곳을 하나로 정한 해석이고 번호와 근거는 묶음 저장소의 `RULINGS.md`에 있다. 절 번호는 계획의 것을 그대로 쓴다. "5.4절"은 `RULES.md`의 5.4절이다. 꼴의 정본은 `mdcontract/extraction.py`이고, JSON Schema는 `schemas/extraction_result.schema.json`(저장하는 꼴)과 `schemas/model_output.schema.json`(모델이 내는 꼴)이다. 뜻 검사 넷은 `mdcontract/semantic.py`가 하고, 결과의 이름은 차례로 `read_without_value`, `value_without_read`, `page_out_of_range`, `other_with_content`다. 저장하는 꼴은 줄 ID가 쪽과 순서에서 다시 매긴 것과 같아야 받는다(`line_id_errors`). 판정 규칙은 `RULES.md`에 있다.
 
 ## 5.1 추출 결과의 꼴과 항목의 뜻 (계획 5.1절 그대로)
 
@@ -56,3 +56,7 @@ Field
 - K14: 문서에 세액 칸이 하나도 없으면 total_amount 줄을 따른다(supply_amount는 absent)
 - K23: `value`의 꼴은 모델과 겹 2가 따르는 표기 규약이고 검사가 아니다. 어긴 value는 실패가 아니며 5.4가 다듬는다(다듬어지지 않으면 "꼴이 맞지 않음"). 뜻 검사는 넷뿐이다. 그 경계: 쪽 범위는 Line.page와 Field.page 둘 다 본다. 공백뿐인 값은 빈 값이다. read가 아닌데 null이 아닌 값은 전부 위반이다. evidence_text와 page의 "일 때만"은 검사하지 않는다
 - K32: 줄의 비고 칸에 발주번호가 적혀 있으면 po_number는 번호만, 그 줄의 note는 칸에 적힌 글자 그대로다(둘 다 read)
+
+#### 못 박음(2026-11-24~25)
+
+- K50: K23의 "공백뿐인 값"과 K36의 "공백뿐인 사유"의 공백은 K42와 같이 유니코드 White_Space 성질의 글자다. 그래서 U+001C~U+001F만 든 값이나 사유는 공백뿐이 아니고, U+0085, U+00A0, U+3000만 든 것은 공백뿐이다

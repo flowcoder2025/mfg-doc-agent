@@ -183,7 +183,7 @@
           "$ref": "#/$defs/Field"
         },
         "line_id": {
-          "pattern": "^p[1-9][0-9]*-[1-9][0-9]*$",
+          "pattern": "^p[1-9][0-9]*-[1-9][0-9]*$(?![\\s\\S])",
           "title": "Line Id",
           "type": "string"
         },

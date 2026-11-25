@@ -7,7 +7,7 @@ The five shapes of the contract:
 3. Case and the three answer layers: ``Case``, ``CaseInput``, ``SourceRecord``,
    ``ExtractionResult`` (layer 2), ``Expected``, plus ``Manifest``.
 4. Reconciliation result: ``ReconcileResult``.
-5. Run output: ``RunInfo``, ``StepOutput``, ``DocOutput``, ``RunOutput``.
+5. Run output: ``RunInfo``, ``StepOutput``, ``DocOutput``, ``RawResponses``, ``RunOutput``.
 
 The input file layout of the two app commands and ``load_run_dir`` (reading a run folder)
 are in ``mdcontract.layout``. ``import mdcontract`` imports no file, clock, random,
@@ -17,6 +17,7 @@ and are imported only on demand.
 ``__version__`` is the contract version. It is not ``ExtractionResult.schema_version``.
 """
 
+from ._types import WHITE_SPACE, is_blank_reason
 from .case import (
     ApproveStep,
     Case,
@@ -39,6 +40,7 @@ from .case import (
     ProcessStep,
     SourceRecord,
     Step,
+    approve_step_conflict,
     case_input_from_case,
     expected_case_errors,
     initial_state_errors,
@@ -107,6 +109,8 @@ from .run import (
     ExtractStats,
     Failure,
     PageHash,
+    RawAttempt,
+    RawResponses,
     RunInfo,
     RunOutput,
     StepOutput,
@@ -129,12 +133,13 @@ from .world import (
     uniqueness_errors,
 )
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
     "HEADER_FIELDS",
     "LINE_FIELDS",
     "SCHEMA_VERSION",
+    "WHITE_SPACE",
     "ActionOutcome",
     "ApproveStep",
     "BBox",
@@ -198,6 +203,8 @@ __all__ = [
     "PurchaseOrder",
     "PurchaseOrderLine",
     "Rational",
+    "RawAttempt",
+    "RawResponses",
     "ReconcileResult",
     "ReviewCode",
     "ReviewReason",
@@ -222,9 +229,11 @@ __all__ = [
     "UnitAlias",
     "WorldFile",
     "__version__",
+    "approve_step_conflict",
     "case_input_from_case",
     "expected_case_errors",
     "initial_state_errors",
+    "is_blank_reason",
     "line_id_errors",
     "make_line_id",
     "model_output_violations",

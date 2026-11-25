@@ -1,0 +1,107 @@
+{
+  "doc": "h6r2c",
+  "attempts": [
+    {
+      "outcome": "timeout",
+      "body": null
+    },
+    {
+      "outcome": "malformed",
+      "body": {
+        "type": "message",
+        "role": "assistant",
+        "model": "example-model",
+        "stop_reason": "tool_use",
+        "content": [
+          {
+            "type": "tool_use",
+            "name": "record_extraction",
+            "input": {
+              "schema_version": "1",
+              "doc_type": "delivery_note",
+              "header": {
+                "doc_number": {
+                  "status": "read",
+                  "value": null,
+                  "evidence_text": null,
+                  "page": 1
+                },
+                "issue_date": {
+                  "status": "absent",
+                  "value": null,
+                  "evidence_text": null,
+                  "page": null
+                },
+                "supplier_name": {
+                  "status": "absent",
+                  "value": null,
+                  "evidence_text": null,
+                  "page": null
+                },
+                "supplier_biz_no": {
+                  "status": "absent",
+                  "value": null,
+                  "evidence_text": null,
+                  "page": null
+                },
+                "buyer_name": {
+                  "status": "absent",
+                  "value": null,
+                  "evidence_text": null,
+                  "page": null
+                },
+                "buyer_biz_no": {
+                  "status": "absent",
+                  "value": null,
+                  "evidence_text": null,
+                  "page": null
+                },
+                "po_number": {
+                  "status": "absent",
+                  "value": null,
+                  "evidence_text": null,
+                  "page": null
+                },
+                "due_date": {
+                  "status": "absent",
+                  "value": null,
+                  "evidence_text": null,
+                  "page": null
+                },
+                "delivery_place": {
+                  "status": "absent",
+                  "value": null,
+                  "evidence_text": null,
+                  "page": null
+                },
+                "supply_amount": {
+                  "status": "absent",
+                  "value": null,
+                  "evidence_text": null,
+                  "page": null
+                },
+                "tax_amount": {
+                  "status": "absent",
+                  "value": null,
+                  "evidence_text": null,
+                  "page": null
+                },
+                "total_amount": {
+                  "status": "absent",
+                  "value": null,
+                  "evidence_text": null,
+                  "page": null
+                }
+              },
+              "lines": []
+            }
+          }
+        ],
+        "usage": {
+          "input_tokens": 1610,
+          "output_tokens": 230
+        }
+      }
+    }
+  ]
+}

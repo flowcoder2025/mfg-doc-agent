@@ -10,7 +10,7 @@
 | `example_extraction_masked.yaml` | 추출 결과 | 발주번호와 단가가 가려진 명세서 |
 | `example_extraction_other.yaml` | 추출 결과 | 대상 아닌 문서(doc_type other) |
 | `bad/` | 추출 결과 | 뜻 검사에 하나씩 걸리는 나쁜 예시 넷 |
-| `example_run_extract_batch/` | 실행 결과 | `extract-batch`의 결과. 한 문서는 읽기 성공, 한 문서는 읽기 실패(malformed) |
+| `example_run_extract_batch/` | 실행 결과 | `extract-batch`의 결과. 한 문서는 읽기 성공, 한 문서는 읽기 실패(malformed). 두 문서 다 원래 응답 파일(`raw-<doc_id>.json`)이 있다: 성공한 문서는 호출 하나, 실패한 문서는 시간 초과(본문 없음) 뒤 다시 시도한 호출이 꼴이 깨진 응답 |
 | `example_manifest.json` | 묶음 목록 | 아래 이어지는 사례 하나의 묶음 목록 |
 | `example_continuing/` | 사례, 사례 입력, 세 겹 정답, 실행 결과 | 한 발주 줄에 문서 셋이 이어지는 사례. 걸음 여섯 종류가 다 나온다 |
 | `example_not_target_and_failure/` | 사례, 세 겹 정답, 실행 결과 | 대상 아닌 문서(올림 뒤 보류)와, 기록된 실행에서 읽기에 실패한 문서(올림 뒤 보류). 실행 결과는 RULES.md K26대로: 대상 아닌 문서는 최소 대조 결과, 읽기 실패는 대조 결과 없음 |

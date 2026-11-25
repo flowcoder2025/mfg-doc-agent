@@ -293,14 +293,17 @@ _LINE_PATH = re.compile(r"^line:(" + LINE_ID_PATTERN[1:-1] + r")\.([a-z_]+)$")
 
 
 def parse_field_path(path: str) -> FieldPath:
-    """Parse a ``FieldEdit.path``. Raises ``ValueError`` on any other form."""
-    header_match = _HEADER_PATH.match(path)
+    """Parse a ``FieldEdit.path``. Raises ``ValueError`` on any other form.
+
+    The whole text must match (``fullmatch``): a trailing newline is another form.
+    """
+    header_match = _HEADER_PATH.fullmatch(path)
     if header_match is not None:
         name = header_match.group(1)
         if name not in HEADER_FIELDS:
             raise ValueError(f"unknown header field in path {path!r}")
         return FieldPath(field=name, line_id=None)
-    line_match = _LINE_PATH.match(path)
+    line_match = _LINE_PATH.fullmatch(path)
     if line_match is not None:
         line_id, name = line_match.group(1), line_match.group(2)
         if name not in LINE_FIELDS:

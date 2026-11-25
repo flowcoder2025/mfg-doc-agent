@@ -29,6 +29,22 @@ Pages are named ``p<n>.png`` with ``n`` from 1 and no leading zero; page order i
 numeric order and the numbers run 1..N without gaps. The output folder layout is in
 ``run.py``; ``load_run_dir`` reads an output folder.
 
+Command convention (the same text, in Korean, is in ``contract/README.md``; RULES.md 5.2
+points here). It holds for both commands:
+
+* Exit code 0 means the ``--out`` folder is complete and reads with
+  ``mdcontract.layout.load_run_dir``.
+* ``--out`` must be a path that does not exist. If anything is there, ``mda`` exits with
+  code 2 and writes nothing (user decision 2026-11-24).
+* ``mda`` runs without any environment variable of its own. The measurement command
+  passes its parent's environment on unchanged.
+* The config file is passed on as it is, not interpreted.
+* Outside git, ``app_commit`` is ``unknown``.
+
+The contract gives no meaning to any other non-zero exit code (the app's "not
+implemented" 3, for example); to the measurement command every non-zero exit is a
+command failure whose output folder it does not trust.
+
 This module and ``schemas.py`` are the only ones that touch files. ``import mdcontract``
 does not import them.
 """
@@ -42,12 +58,15 @@ from pathlib import Path
 from pydantic import JsonValue, TypeAdapter
 
 from ._types import ID_PATTERN
+from .enums import RunCommand
 from .extraction import ExtractionResult
 from .run import (
     DOC_FILE_RE,
+    RAW_FILE_RE,
     RUN_FILE,
     STEP_FILE_RE,
     DocOutput,
+    RawResponses,
     RunInfo,
     RunOutput,
     StepOutput,
@@ -104,7 +123,7 @@ def page_files(doc_dir: Path) -> list[Path]:
     """
     numbered: dict[int, Path] = {}
     for entry in _visible(list(doc_dir.iterdir())):
-        match = PAGE_RE.match(entry.name)
+        match = PAGE_RE.fullmatch(entry.name)
         if match is None or not entry.is_file():
             raise ValueError(f"unexpected entry in {doc_dir.name}: {entry.name}")
         numbered[int(match.group(1))] = entry
@@ -118,7 +137,7 @@ def page_files(doc_dir: Path) -> list[Path]:
 def _doc_dirs(folder: Path) -> list[str]:
     docs: list[str] = []
     for entry in sorted(_visible(list(folder.iterdir()))):
-        if not entry.is_dir() or _ID_RE.match(entry.name) is None:
+        if not entry.is_dir() or _ID_RE.fullmatch(entry.name) is None:
             raise ValueError(f"unexpected entry: {entry.name}")
         docs.append(entry.name)
     return docs
@@ -165,7 +184,7 @@ def oracle_docs(folder: Path) -> list[str]:
     """Document ids of an oracle folder."""
     docs: list[str] = []
     for entry in sorted(_visible(list(folder.iterdir()))):
-        match = ORACLE_RE.match(entry.name)
+        match = ORACLE_RE.fullmatch(entry.name)
         if match is None or not entry.is_file():
             raise ValueError(f"unexpected entry in oracle folder: {entry.name}")
         docs.append(match.group(1))
@@ -174,32 +193,54 @@ def oracle_docs(folder: Path) -> list[str]:
 
 def read_oracle(folder: Path, doc: str) -> ExtractionResult:
     text = oracle_file(folder, doc).read_text(encoding="utf-8")
-    return ExtractionResult.model_validate(json.loads(text))
+    return ExtractionResult.model_validate(_json_loads(text))
 
 
 def read_config(path: Path) -> dict[str, JsonValue]:
     """The ``--config`` file: one JSON object, recorded as ``RunInfo.config``."""
-    return _CONFIG_ADAPTER.validate_python(json.loads(path.read_text(encoding="utf-8")))
+    return _CONFIG_ADAPTER.validate_python(_json_loads(path.read_text(encoding="utf-8")))
+
+
+def _reject_constant(name: str) -> object:
+    raise ValueError(f"{name} is not JSON")
+
+
+def _json_loads(text: str) -> object:
+    """``json.loads`` that refuses ``NaN``, ``Infinity`` and ``-Infinity``, which Python
+    accepts but JSON does not have."""
+    return json.loads(text, parse_constant=_reject_constant)
+
+
+def _visible_entries(path: Path) -> list[Path]:
+    return sorted(entry for entry in path.iterdir() if not entry.name.startswith("."))
 
 
 def load_run_dir(path: Path) -> RunOutput:
-    """Read a run folder. Unknown file names are an error."""
+    """Read a run folder. Unknown file names are an error.
+
+    ``raw-<doc_id>.json`` files are optional and are never opened or even looked up here
+    (no stat): only the name form and that the document is one of the run (a ``doc-*.json``
+    of ``extract-batch``, a step's document of ``run-case``) are checked. The scorer reads
+    run folders with this function, so a raw response file that cannot be read, or that is
+    gone by the time it would be looked at, never touches scoring. Their kind and content
+    are checked by ``load_raw_responses``.
+    """
     run: RunInfo | None = None
     steps: list[StepOutput] = []
     docs: list[DocOutput] = []
-    for entry in sorted(path.iterdir()):
-        if entry.name.startswith("."):
-            continue
-        text = entry.read_text(encoding="utf-8")
-        if entry.name == RUN_FILE:
-            run = RunInfo.model_validate(json.loads(text))
-        elif (step_match := STEP_FILE_RE.match(entry.name)) is not None:
-            step = StepOutput.model_validate(json.loads(text))
+    raw_docs: list[str] = []
+    for entry in _visible_entries(path):
+        if (raw_match := RAW_FILE_RE.fullmatch(entry.name)) is not None:
+            raw_docs.append(raw_match.group(1))  # the name only: no stat, no open
+        elif entry.name == RUN_FILE:
+            run = RunInfo.model_validate(_json_loads(entry.read_text(encoding="utf-8")))
+        elif (step_match := STEP_FILE_RE.fullmatch(entry.name)) is not None:
+            step = StepOutput.model_validate(_json_loads(entry.read_text(encoding="utf-8")))
             if step.step != int(step_match.group(1)):
                 raise ValueError(f"{entry.name} holds step {step.step}")
             steps.append(step)
-        elif (doc_match := DOC_FILE_RE.match(entry.name)) is not None:
-            doc = DocOutput.model_validate(json.loads(text))
+        elif (doc_match := DOC_FILE_RE.fullmatch(entry.name)) is not None:
+            doc = DocOutput.model_validate(_json_loads(entry.read_text(encoding="utf-8")))
             if doc.doc != doc_match.group(1):
                 raise ValueError(f"{entry.name} holds doc {doc.doc}")
             docs.append(doc)
@@ -208,4 +249,35 @@ def load_run_dir(path: Path) -> RunOutput:
     if run is None:
         raise ValueError(f"{RUN_FILE} missing")
     steps.sort(key=lambda s: s.step)
-    return RunOutput(run=run, steps=steps, docs=docs)
+    output = RunOutput(run=run, steps=steps, docs=docs)
+    run_docs = (
+        {step.doc for step in output.steps}
+        if output.run.command is RunCommand.RUN_CASE
+        else {doc.doc for doc in output.docs}
+    )
+    unknown = sorted(set(raw_docs) - run_docs)
+    if unknown:
+        raise ValueError(f"raw response files for documents not in the run: {unknown}")
+    return output
+
+
+def load_raw_responses(path: Path) -> list[RawResponses]:
+    """Read and check the content of the ``raw-<doc_id>.json`` files of a run folder.
+
+    Each must be a file, have the ``RawResponses`` shape and name its own ``doc``. Other
+    files of the folder are not opened; call ``load_run_dir`` for those and for the check
+    that each raw file names a document of the run. The scorer and the measurement command
+    do not call this function.
+    """
+    raws: list[RawResponses] = []
+    for entry in _visible_entries(path):
+        match = RAW_FILE_RE.fullmatch(entry.name)
+        if match is None:
+            continue
+        if not entry.is_file():
+            raise ValueError(f"{entry.name} is not a file")
+        raw = RawResponses.model_validate(_json_loads(entry.read_text(encoding="utf-8")))
+        if raw.doc != match.group(1):
+            raise ValueError(f"{entry.name} holds doc {raw.doc}")
+        raws.append(raw)
+    return raws

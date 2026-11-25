@@ -17,7 +17,7 @@
       "description": "RULES.md 5.8 ``approve``. ``reason`` null means no reason was given.\n\nK27: ``run-case`` calls ``approve`` with the ``row_version`` and digest of a screen\nof this document opened right before the step. A step therefore never meets a\nstale-screen conflict; stale digests (G4) are the app's own tests.",
       "properties": {
         "doc": {
-          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$(?![\\s\\S])",
           "title": "Doc",
           "type": "string"
         },
@@ -29,7 +29,7 @@
         "reason": {
           "anyOf": [
             {
-              "pattern": "\\S",
+              "pattern": "[^\\x09\\x0a\\x0b\\x0c\\x0d\\x20\\x85\\xa0\\u1680\\u2000\\u2001\\u2002\\u2003\\u2004\\u2005\\u2006\\u2007\\u2008\\u2009\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]",
               "type": "string"
             },
             {
@@ -111,7 +111,7 @@
         "line_id": {
           "anyOf": [
             {
-              "pattern": "^p[1-9][0-9]*-[1-9][0-9]*$",
+              "pattern": "^p[1-9][0-9]*-[1-9][0-9]*$(?![\\s\\S])",
               "type": "string"
             },
             {
@@ -149,7 +149,7 @@
         "line_id": {
           "anyOf": [
             {
-              "pattern": "^p[1-9][0-9]*-[1-9][0-9]*$",
+              "pattern": "^p[1-9][0-9]*-[1-9][0-9]*$(?![\\s\\S])",
               "type": "string"
             },
             {
@@ -212,7 +212,7 @@
       "description": "Write a ``Choice``. ``target`` is ``doc`` for po and doc_type, else a line_id.\n\nThe value is not checked against the world here: an invalid choice is a valid step\nwhose effect RULES.md 5.6 defines.",
       "properties": {
         "doc": {
-          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$(?![\\s\\S])",
           "title": "Doc",
           "type": "string"
         },
@@ -250,12 +250,12 @@
       "description": "Write a ``ConfirmedQty`` (integer, 0 or more, in the line's unit).",
       "properties": {
         "doc": {
-          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$(?![\\s\\S])",
           "title": "Doc",
           "type": "string"
         },
         "line_id": {
-          "pattern": "^p[1-9][0-9]*-[1-9][0-9]*$",
+          "pattern": "^p[1-9][0-9]*-[1-9][0-9]*$(?![\\s\\S])",
           "title": "Line Id",
           "type": "string"
         },
@@ -265,7 +265,7 @@
           "type": "string"
         },
         "qty": {
-          "pattern": "^(0|[1-9][0-9]*)$",
+          "pattern": "^(0|[1-9][0-9]*)$(?![\\s\\S])",
           "title": "Qty",
           "type": "string"
         }
@@ -308,7 +308,7 @@
       "description": "Write a ``FieldEdit``. ``path`` is ``header.<field>`` or ``line:<line_id>.<field>``.",
       "properties": {
         "doc": {
-          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$(?![\\s\\S])",
           "title": "Doc",
           "type": "string"
         },
@@ -585,7 +585,7 @@
       "description": "RULES.md 5.8 ``hold``. A reason is required (K25).\n\nK27: called with the ``row_version`` of a screen opened right before the step.",
       "properties": {
         "doc": {
-          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$(?![\\s\\S])",
           "title": "Doc",
           "type": "string"
         },
@@ -595,7 +595,7 @@
           "type": "string"
         },
         "reason": {
-          "pattern": "\\S",
+          "pattern": "[^\\x09\\x0a\\x0b\\x0c\\x0d\\x20\\x85\\xa0\\u1680\\u2000\\u2001\\u2002\\u2003\\u2004\\u2005\\u2006\\u2007\\u2008\\u2009\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]",
           "title": "Reason",
           "type": "string"
         }
@@ -613,42 +613,42 @@
       "description": "SHA-256 of the content of each ``reconcile`` input (RULES.md 5.6 signature).",
       "properties": {
         "choices": {
-          "pattern": "^[0-9a-f]{64}$",
+          "pattern": "^[0-9a-f]{64}$(?![\\s\\S])",
           "title": "Choices",
           "type": "string"
         },
         "confirmed": {
-          "pattern": "^[0-9a-f]{64}$",
+          "pattern": "^[0-9a-f]{64}$(?![\\s\\S])",
           "title": "Confirmed",
           "type": "string"
         },
         "ctx": {
-          "pattern": "^[0-9a-f]{64}$",
+          "pattern": "^[0-9a-f]{64}$(?![\\s\\S])",
           "title": "Ctx",
           "type": "string"
         },
         "doc": {
-          "pattern": "^[0-9a-f]{64}$",
+          "pattern": "^[0-9a-f]{64}$(?![\\s\\S])",
           "title": "Doc",
           "type": "string"
         },
         "ledger": {
-          "pattern": "^[0-9a-f]{64}$",
+          "pattern": "^[0-9a-f]{64}$(?![\\s\\S])",
           "title": "Ledger",
           "type": "string"
         },
         "master": {
-          "pattern": "^[0-9a-f]{64}$",
+          "pattern": "^[0-9a-f]{64}$(?![\\s\\S])",
           "title": "Master",
           "type": "string"
         },
         "prior": {
-          "pattern": "^[0-9a-f]{64}$",
+          "pattern": "^[0-9a-f]{64}$(?![\\s\\S])",
           "title": "Prior",
           "type": "string"
         },
         "rules": {
-          "pattern": "^[0-9a-f]{64}$",
+          "pattern": "^[0-9a-f]{64}$(?![\\s\\S])",
           "title": "Rules",
           "type": "string"
         }
@@ -704,7 +704,7 @@
           "$ref": "#/$defs/Field"
         },
         "line_id": {
-          "pattern": "^p[1-9][0-9]*-[1-9][0-9]*$",
+          "pattern": "^p[1-9][0-9]*-[1-9][0-9]*$(?![\\s\\S])",
           "title": "Line Id",
           "type": "string"
         },
@@ -754,7 +754,7 @@
           "$ref": "#/$defs/RuleDetail"
         },
         "line_id": {
-          "pattern": "^p[1-9][0-9]*-[1-9][0-9]*$",
+          "pattern": "^p[1-9][0-9]*-[1-9][0-9]*$(?![\\s\\S])",
           "title": "Line Id",
           "type": "string"
         },
@@ -782,7 +782,7 @@
         "confirmed_qty": {
           "anyOf": [
             {
-              "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+              "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$(?![\\s\\S])",
               "type": "string"
             },
             {
@@ -792,19 +792,19 @@
           "title": "Confirmed Qty"
         },
         "line_id": {
-          "pattern": "^p[1-9][0-9]*-[1-9][0-9]*$",
+          "pattern": "^p[1-9][0-9]*-[1-9][0-9]*$(?![\\s\\S])",
           "title": "Line Id",
           "type": "string"
         },
         "po_line": {
-          "pattern": "^[^#\\s]+#[1-9][0-9]*$",
+          "pattern": "^[^#\\x09\\x0a\\x0b\\x0c\\x0d\\x20\\x85\\xa0\\u1680\\u2000\\u2001\\u2002\\u2003\\u2004\\u2005\\u2006\\u2007\\u2008\\u2009\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ud800-\\udfff]+#[1-9][0-9]*$(?![\\s\\S])",
           "title": "Po Line",
           "type": "string"
         },
         "qty_base": {
           "anyOf": [
             {
-              "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+              "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$(?![\\s\\S])",
               "type": "string"
             },
             {
@@ -814,7 +814,7 @@
           "title": "Qty Base"
         },
         "remaining_before": {
-          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$(?![\\s\\S])",
           "title": "Remaining Before",
           "type": "string"
         }
@@ -834,17 +834,17 @@
       "description": "A purchase order line after a step, in base units.\n\n``remaining`` = max(qty - initial_received_qty - allocated, 0).\n``over_qty`` = max(initial_received_qty + allocated - qty, 0).",
       "properties": {
         "over_qty": {
-          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$(?![\\s\\S])",
           "title": "Over Qty",
           "type": "string"
         },
         "po_line": {
-          "pattern": "^[^#\\s]+#[1-9][0-9]*$",
+          "pattern": "^[^#\\x09\\x0a\\x0b\\x0c\\x0d\\x20\\x85\\xa0\\u1680\\u2000\\u2001\\u2002\\u2003\\u2004\\u2005\\u2006\\u2007\\u2008\\u2009\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ud800-\\udfff]+#[1-9][0-9]*$(?![\\s\\S])",
           "title": "Po Line",
           "type": "string"
         },
         "remaining": {
-          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$(?![\\s\\S])",
           "title": "Remaining",
           "type": "string"
         }
@@ -862,7 +862,7 @@
       "description": "Upload, read (or take the given extraction), normalize, check and reconcile.",
       "properties": {
         "doc": {
-          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$(?![\\s\\S])",
           "title": "Doc",
           "type": "string"
         },
@@ -884,12 +884,12 @@
       "description": "A rational number as numerator and denominator (both integer text, den > 0).",
       "properties": {
         "den": {
-          "pattern": "^(0|[1-9][0-9]*)$",
+          "pattern": "^(0|[1-9][0-9]*)$(?![\\s\\S])",
           "title": "Den",
           "type": "string"
         },
         "num": {
-          "pattern": "^(0|[1-9][0-9]*)$",
+          "pattern": "^(0|[1-9][0-9]*)$(?![\\s\\S])",
           "title": "Num",
           "type": "string"
         }
@@ -913,7 +913,7 @@
           "type": "array"
         },
         "digest": {
-          "pattern": "^[0-9a-f]{64}$",
+          "pattern": "^[0-9a-f]{64}$(?![\\s\\S])",
           "title": "Digest",
           "type": "string"
         },
@@ -991,7 +991,7 @@
         "line_id": {
           "anyOf": [
             {
-              "pattern": "^p[1-9][0-9]*-[1-9][0-9]*$",
+              "pattern": "^p[1-9][0-9]*-[1-9][0-9]*$(?![\\s\\S])",
               "type": "string"
             },
             {
@@ -1063,7 +1063,7 @@
         "excess": {
           "anyOf": [
             {
-              "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+              "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$(?![\\s\\S])",
               "type": "string"
             },
             {
@@ -1112,7 +1112,7 @@
         "po_line": {
           "anyOf": [
             {
-              "pattern": "^[^#\\s]+#[1-9][0-9]*$",
+              "pattern": "^[^#\\x09\\x0a\\x0b\\x0c\\x0d\\x20\\x85\\xa0\\u1680\\u2000\\u2001\\u2002\\u2003\\u2004\\u2005\\u2006\\u2007\\u2008\\u2009\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ud800-\\udfff]+#[1-9][0-9]*$(?![\\s\\S])",
               "type": "string"
             },
             {
@@ -1136,7 +1136,7 @@
         "remaining_after": {
           "anyOf": [
             {
-              "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+              "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$(?![\\s\\S])",
               "type": "string"
             },
             {
@@ -1149,7 +1149,7 @@
         "remaining_before": {
           "anyOf": [
             {
-              "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+              "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$(?![\\s\\S])",
               "type": "string"
             },
             {
@@ -1308,7 +1308,7 @@
       "title": "Action"
     },
     "doc": {
-      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$(?![\\s\\S])",
       "title": "Doc",
       "type": "string"
     },

@@ -3,7 +3,7 @@
 ## 0. 이 문서를 읽는 법 (덧붙인 안내. 규칙 아님)
 
 - 이 문서와 `FIELDS.md`만 보고 어떤 사례든 판정을 손으로 끌어낼 수 있게 썼다
-- 판정에 쓰는 글은 둘이다. 하나는 계획에서 바꾸지 않고 옮긴 글이다("계획 ... 그대로"라고 적힌 절). 다른 하나는 절마다 끝에 있는 "못 박음(WI-001 리뷰)" 불릿(K1~K36)이다. 못 박음은 옮긴 글이 두 가지로 읽히는 곳을 하나로 정한 주 세션의 해석이고 의뢰인 결정이 아니다. 번호, 내용, 근거 절은 묶음 저장소의 `RULINGS.md`에 있다. 옮긴 글은 고치지 않는다
+- 판정에 쓰는 글은 둘이다. 하나는 계획에서 바꾸지 않고 옮긴 글이다("계획 ... 그대로"라고 적힌 절). 다른 하나는 절마다 끝에 있는 "못 박음" 불릿이다: "못 박음(WI-001 리뷰)"(K1~K36)과 "못 박음(2026-11-24~25)"(K37, K39~K43, K50. K50은 `FIELDS.md` 5.1절에도 같은 문구로 있다). 못 박음은 옮긴 글이 두 가지로 읽히는 곳을 하나로 정한 주 세션의 해석이고 의뢰인 결정이 아니다. 번호, 내용, 근거 절은 묶음 저장소의 `RULINGS.md`에 있다. 같은 때 정한 K38과 K44~K48은 이 문서에 절이 없는 줄 짝짓기, 채점과 측정 보고의 규칙이고, K49는 판정이 아니라 묶음을 만드는 규칙이라 둘 다 `RULINGS.md`에만 있다. 5.2절의 "못 박음(2026-11-24~25)"에는 K 번호 없이 `mda` 명령 규약의 자리를 가리키는 한 줄이 있다. 옮긴 글은 고치지 않는다
 - 이 0장은 찾아보기 위한 안내이고 규칙을 더하지 않는다. 부록 나는 이 문서의 말과 꼴의 키를 잇는다
 - 절 번호는 계획의 것을 그대로 쓴다. 글 안의 "5.8절", "4장"처럼 이 문서에 있는 번호는 이 문서의 그 절이다. "5.1절"은 이 문서의 5.1절 발췌와 `FIELDS.md`다. "설계 n장"이나 이 문서에 없는 번호는 근거를 밝힌 말이고 판정에 필요하지 않다
 - 표는 위에서부터 보고 먼저 맞는 줄이 결과다(5.6절)
@@ -151,6 +151,10 @@ mda run-case <사례 입력 폴더> --level clean|scan --config <구성 파일> 
 - K30: 처음 상태의 발주번호가 세계에 이미 있으면 오류다(덮어쓰지 않는다). 세계와 처음 상태를 함께 받는 검사 함수가 이를 본다
 - K9: 5.8절의 못 박음에 있다
 
+#### 못 박음(2026-11-24~25)
+
+- `mda` 명령 규약(종료 코드 0의 뜻, `--out`은 없는 경로, 앱 전용 환경 변수 없음, 구성 파일은 그대로, git 밖의 `app_commit`)은 `contract/README.md`의 "`mda` 명령 규약"과 `mdcontract/layout.py`의 머리말에 있다. K 번호가 없다(`--out`은 사용자 결정 2026-11-24)
+
 ### 5.4 값 다듬기 (`normalize.py`)
 
 ```
@@ -176,6 +180,13 @@ normalize(result: ExtractionResult, edits: list[FieldEdit], unit_aliases) -> Nor
 - K22: 다듬기는 소수를 수로 받고 규칙은 유리수로 정확히 계산한다. 확정 수량의 처음 값은 다듬은 qty 그대로다. 사람이 넣는 `ConfirmedQty`만 0 이상의 정수다. 0 이상의 정수가 아닌 확정 수량은 입력 검증에서 거절한다(아무것도 쓰지 않는다). 사례의 confirm_qty 걸음은 늘 0 이상의 정수다. 합성 세계의 문서에는 정수만 나온다
 - K24: evidence_text와 value를 각각 5.4로 다듬어 수는 수로, 날짜는 날짜로 견준다. value가 다듬어지지 않으면 "꼴이 맞지 않음", value는 다듬어지는데 evidence_text가 다듬어지지 않거나 다르면 "근거와 값이 다름"이다
 - K34: 5.7절의 못 박음에 있다
+
+#### 못 박음(2026-11-24~25)
+
+- K40: NFKC로 바꾸고 앞뒤 공백을 뗀 글자가 ASCII 숫자, 하이픈(NFKC 뒤의 U+002D), 공백만으로 되어 있고 숫자가 10개일 때만 받는다. 그 밖의 글자가 하나라도 있으면 꼴이 맞지 않음이다
+- K41: 날짜도 수와 같이 NFKC로 바꾸고 앞뒤 공백을 뗀 뒤 여섯 꼴을 본다. 꼴 안의 공백은 5.4절에 적힌 대로다: `YYYY. M. D.`는 점 뒤 공백 하나가 있거나 없고 끝 점이 있거나 없다. `YYYY년 M월 D일`은 년과 월 뒤에 공백 하나씩이다. 나머지 넷에는 공백이 없다. 월과 일은 `-`, `/`, `YYYY.MM.DD`, `YY.MM.DD` 꼴에서 두 자리, 나머지 둘에서 한 자리나 두 자리다
+- K42: 5.4절의 "공백"(수, 날짜, 사업자등록번호의 공백, 품번·발주번호·문서 번호의 "앞뒤 공백만 뗀다", `code_key`가 없애는 공백)은 유니코드 White_Space 성질의 글자다(수, 날짜, 사업자등록번호는 NFKC 뒤). 칸 수는 보지 않는다. 다만 날짜 꼴 안의 공백(점 뒤, 년과 월 뒤)은 K41대로 하나다
+- K43: 사람이 고친 값이 빈 글자이거나 공백뿐이면 모든 갈래에서 꼴이 맞지 않음이다. 값을 지우는 길은 없다
 
 ### 5.5 검산 (`checks.py`)
 
@@ -340,6 +351,11 @@ reconcile(ctx: DocContext, doc: NormalizedDoc, choices: list[Choice], confirmed:
 - K20: 유효한 doc_type 선택이 있으면 그 값, 없으면 추출 결과의 doc_type으로 정한다. delivery_note는 inbound, purchase_order는 outbound, other는 not_target
 - K15: 5.8절의 못 박음에 있다
 
+#### 못 박음(2026-11-24~25)
+
+- K37: 넷째 단계 "기본값"은 partner와 item이 둘 다 null인 줄이다. 그 종류에 그런 줄이 없으면 pct 0, abs 없음을 쓴다. T-GEN 1의 "네 단계가 각각 하나 이상"은 이 줄까지 센다. 세계는 over에만 기본값 줄을 두고 price에는 두지 않아 둘 다 쓰이게 한다(2026-11-24 주 세션, WI-003 지시)
+- K39: 발주 줄의 `initial_received_qty`는 그 줄의 `unit`으로 적은 수량이다(`qty`와 같은 단위). 계산할 때 그 줄의 환산으로 기본 단위로 바꾼다. `PoLineState`와 `Allocation.qty_base`는 기본 단위다
+
 ### 5.7 대조 결과와 문서 요약
 
 ```
@@ -417,6 +433,10 @@ hold(doc_id, row_version, reason, actor) -> Held | Conflict
 - K27: 5.2절의 못 박음에 있다
 - K35: 5.13절의 못 박음에 있다
 
+#### 못 박음(2026-11-24~25)
+
+- K50: K23의 "공백뿐인 값"과 K36의 "공백뿐인 사유"의 공백은 K42와 같이 유니코드 White_Space 성질의 글자다. 그래서 U+001C~U+001F만 든 값이나 사유는 공백뿐이 아니고, U+0085, U+00A0, U+3000만 든 것은 공백뿐이다
+
 ### 5.9 읽기 작업 (계획 5.9절에서 세 줄 그대로)
 
 - 거절, 잘린 응답, 꼴이 깨진 응답(뜻 검사 포함)은 바로 실패다(로컬은 꼴이 깨지면 두 번까지 다시 묻고, 그래도 깨지면 실패)
@@ -467,7 +487,7 @@ hold(doc_id, row_version, reason, actor) -> Held | Conflict
 | 문서 상태 일곱 | 4장 상태 전이 | `queued`, `reading`, `read_failed`, `review`, `not_target`, `approved`, `held` |
 | approve와 hold의 결과 | 5.8절, K9, K25 | `approved`, `already_approved`, `conflict`, `not_approvable`, `held` |
 | 승인과 보류 걸음이 보내는 `row_version`과 digest | 5.2절, K27 | 걸음의 꼴에는 키가 없다. 걸음 직전에 그 문서를 새로 연 화면의 값이다 |
-| 승인 걸음의 사유와 결과 | 5.8절, K9, K27, K36 | 새로 approved가 된 걸음에서 요약이 needs_review면 그 걸음의 `reason`이 있다. 상태가 review이고 `row_version`과 digest가 맞는(5.8절 1~3단계를 지난) approve가 blocked 문서에 오거나, 사유 없이 needs_review 문서에 오면 not_approvable이다. 그 앞 단계에서 걸리면 그 단계의 결과다. `run-case`의 걸음은 늘 새로 연 화면으로 부르므로(K27) 앞 단계의 conflict가 나오지 않는다. 걸음의 `reason`은 approve에서 null이거나 공백이 아닌 글자가 든 글, hold에서 공백이 아닌 글자가 든 글이다 |
+| 승인 걸음의 사유와 결과 | 5.8절, K9, K27, K36 | 새로 approved가 된 걸음에서 요약이 needs_review면 그 걸음의 `reason`이 있다. 상태가 review이고 `row_version`과 digest가 맞는(5.8절 1~3단계를 지난) approve가 blocked 문서에 오거나, 사유 없이 needs_review 문서에 오면 not_approvable이다. 그 앞 단계에서 걸리면 그 단계의 결과다. `run-case`의 걸음은 늘 새로 연 화면으로 부르므로(K27) 앞 단계의 conflict가 나오지 않는다. 걸음의 `reason`은 approve에서 null이거나 공백이 아닌 글자가 든 글, hold에서 공백이 아닌 글자가 든 글이다. 사유의 공백은 K42와 같은 유니코드 White_Space 글자다(K50. `mdcontract.is_blank_reason`과 꼴 `NonBlankText`가 같은 글자 집합을 쓴다) |
 | 선택의 종류 | 4장 `Choice` | `po`, `item`, `po_line`, `unit`, `doc_type` |
 | 남은 수량 R, 초과분 | 5.6절 수량 불릿, K11 | R8 `detail`: 승인 전 남은 수량 `remaining_before`, 남는 수량 `remaining_after`, 초과분 `excess`(전부 기본 단위). R8이 NA면 셋 다 null |
 | 줄 잇기와 승인 때 쌓일 수량 | 5.7절 | `links[]`: `line_id`, `po_line`, `confirmed_qty`, `qty_base`, `remaining_before` |
@@ -477,4 +497,4 @@ hold(doc_id, row_version, reason, actor) -> Held | Conflict
 | 읽지 못함, 확인 필요 | 5.4절 끝 불릿, K4, K5 | 꼴의 키는 없다. `review_reasons[].code`의 `needs_check`가 확인 필요다 |
 | `ledger`, `prior`, `ctx` | 5.6절 첫 불릿 | `input_hashes`의 같은 이름 |
 | 명령의 입력 파일 | 5.2절 명령 둘 | `mdcontract.layout`: 사례 입력 폴더(`case_input.yaml`, `docs/<doc_id>/p<n>.png`), 일괄 읽기 폴더(`<doc_id>/p<n>.png`), `--oracle` 폴더(`<doc_id>.json`), `--config` 파일(JSON, `RunInfo.config`와 같은 내용) |
-| 실행 결과 | 5.2절 실행 결과 불릿 | `run.json`(`RunInfo`), `step-<n>.json`(`StepOutput`), `doc-<doc_id>.json`(`DocOutput`). 폴더를 읽는 함수는 `mdcontract.layout.load_run_dir`. 로컬의 다시 묻기 통계는 선택 키 `extract_stats` |
+| 실행 결과 | 5.2절 실행 결과 불릿 | `run.json`(`RunInfo`), `step-<n>.json`(`StepOutput`), `doc-<doc_id>.json`(`DocOutput`). 폴더를 읽는 함수는 `mdcontract.layout.load_run_dir`. 로컬의 다시 묻기 통계는 선택 키 `extract_stats`. 모델의 원래 응답은 선택 파일 `raw-<doc_id>.json`(`RawResponses`. 두 명령 모두, 문서마다 많아야 하나, 그 실행의 문서만). `load_run_dir`는 이 파일을 열지 않고 이름만 보며 내용은 `mdcontract.layout.load_raw_responses`가 본다. 평가기는 열지 않는다 |

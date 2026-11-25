@@ -5,7 +5,7 @@
       "description": "RULES.md 5.8 ``approve``. ``reason`` null means no reason was given.\n\nK27: ``run-case`` calls ``approve`` with the ``row_version`` and digest of a screen\nof this document opened right before the step. A step therefore never meets a\nstale-screen conflict; stale digests (G4) are the app's own tests.",
       "properties": {
         "doc": {
-          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$(?![\\s\\S])",
           "title": "Doc",
           "type": "string"
         },
@@ -17,7 +17,7 @@
         "reason": {
           "anyOf": [
             {
-              "pattern": "\\S",
+              "pattern": "[^\\x09\\x0a\\x0b\\x0c\\x0d\\x20\\x85\\xa0\\u1680\\u2000\\u2001\\u2002\\u2003\\u2004\\u2005\\u2006\\u2007\\u2008\\u2009\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]",
               "type": "string"
             },
             {
@@ -52,7 +52,7 @@
       "description": "Write a ``Choice``. ``target`` is ``doc`` for po and doc_type, else a line_id.\n\nThe value is not checked against the world here: an invalid choice is a valid step\nwhose effect RULES.md 5.6 defines.",
       "properties": {
         "doc": {
-          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$(?![\\s\\S])",
           "title": "Doc",
           "type": "string"
         },
@@ -90,12 +90,12 @@
       "description": "Write a ``ConfirmedQty`` (integer, 0 or more, in the line's unit).",
       "properties": {
         "doc": {
-          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$(?![\\s\\S])",
           "title": "Doc",
           "type": "string"
         },
         "line_id": {
-          "pattern": "^p[1-9][0-9]*-[1-9][0-9]*$",
+          "pattern": "^p[1-9][0-9]*-[1-9][0-9]*$(?![\\s\\S])",
           "title": "Line Id",
           "type": "string"
         },
@@ -105,7 +105,7 @@
           "type": "string"
         },
         "qty": {
-          "pattern": "^(0|[1-9][0-9]*)$",
+          "pattern": "^(0|[1-9][0-9]*)$(?![\\s\\S])",
           "title": "Qty",
           "type": "string"
         }
@@ -124,7 +124,7 @@
       "description": "Write a ``FieldEdit``. ``path`` is ``header.<field>`` or ``line:<line_id>.<field>``.",
       "properties": {
         "doc": {
-          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$(?![\\s\\S])",
           "title": "Doc",
           "type": "string"
         },
@@ -157,7 +157,7 @@
       "description": "RULES.md 5.8 ``hold``. A reason is required (K25).\n\nK27: called with the ``row_version`` of a screen opened right before the step.",
       "properties": {
         "doc": {
-          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$(?![\\s\\S])",
           "title": "Doc",
           "type": "string"
         },
@@ -167,7 +167,7 @@
           "type": "string"
         },
         "reason": {
-          "pattern": "\\S",
+          "pattern": "[^\\x09\\x0a\\x0b\\x0c\\x0d\\x20\\x85\\xa0\\u1680\\u2000\\u2001\\u2002\\u2003\\u2004\\u2005\\u2006\\u2007\\u2008\\u2009\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]",
           "title": "Reason",
           "type": "string"
         }
@@ -216,7 +216,7 @@
           "type": "string"
         },
         "partner": {
-          "pattern": "^[0-9]{10}$",
+          "pattern": "^[0-9]{10}$(?![\\s\\S])",
           "title": "Partner",
           "type": "string"
         },
@@ -226,7 +226,7 @@
           "type": "string"
         },
         "unit_price": {
-          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$(?![\\s\\S])",
           "title": "Unit Price",
           "type": "string"
         },
@@ -257,7 +257,7 @@
       "description": "Upload, read (or take the given extraction), normalize, check and reconcile.",
       "properties": {
         "doc": {
-          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$(?![\\s\\S])",
           "title": "Doc",
           "type": "string"
         },
@@ -290,7 +290,7 @@
           "type": "array"
         },
         "number": {
-          "pattern": "^[^#\\s]+$",
+          "pattern": "^[^#\\x09\\x0a\\x0b\\x0c\\x0d\\x20\\x85\\xa0\\u1680\\u2000\\u2001\\u2002\\u2003\\u2004\\u2005\\u2006\\u2007\\u2008\\u2009\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ud800-\\udfff]+$(?![\\s\\S])",
           "title": "Number",
           "type": "string"
         },
@@ -300,7 +300,7 @@
           "type": "string"
         },
         "partner": {
-          "pattern": "^[0-9]{10}$",
+          "pattern": "^[0-9]{10}$(?![\\s\\S])",
           "title": "Partner",
           "type": "string"
         }
@@ -331,7 +331,7 @@
           "title": "Due Date"
         },
         "initial_received_qty": {
-          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$(?![\\s\\S])",
           "title": "Initial Received Qty",
           "type": "string"
         },
@@ -345,7 +345,7 @@
           "type": "integer"
         },
         "qty": {
-          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$(?![\\s\\S])",
           "title": "Qty",
           "type": "string"
         },
@@ -355,7 +355,7 @@
           "type": "string"
         },
         "unit_price": {
-          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$(?![\\s\\S])",
           "title": "Unit Price",
           "type": "string"
         }
@@ -377,7 +377,7 @@
   "description": "``case_input.yaml`` handed to the application: no flow, lineage, variant,\ntxn_group or tags.",
   "properties": {
     "case_id": {
-      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$(?![\\s\\S])",
       "title": "Case Id",
       "type": "string"
     },

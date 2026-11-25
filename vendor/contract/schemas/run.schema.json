@@ -24,7 +24,7 @@
       "additionalProperties": false,
       "properties": {
         "doc": {
-          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$(?![\\s\\S])",
           "title": "Doc",
           "type": "string"
         },
@@ -33,7 +33,7 @@
           "type": "integer"
         },
         "sha256": {
-          "pattern": "^[0-9a-f]{64}$",
+          "pattern": "^[0-9a-f]{64}$(?![\\s\\S])",
           "title": "Sha256",
           "type": "string"
         }
@@ -57,7 +57,7 @@
     }
   },
   "additionalProperties": false,
-  "description": "``run.json``.\n\n``config`` is the content of the ``--config`` file; the app computes ``config_id``\nfrom it. ``level`` is the ``--level`` label of ``run-case`` (the case input folder holds\npages of that level only). ``run_case`` has ``level`` and ``case_id``; ``extract_batch``\nhas neither and its ``oracle`` is ``none``.",
+  "description": "``run.json``.\n\n``config`` is the content of the ``--config`` file; the app computes ``config_id``\nfrom it. ``app_commit`` is ``unknown`` when the app runs outside git. ``level`` is the\n``--level`` label of ``run-case`` (the case input folder holds pages of that level\nonly). ``run_case`` has ``level`` and ``case_id``; ``extract_batch``\nhas neither and its ``oracle`` is ``none``.",
   "properties": {
     "app_commit": {
       "minLength": 1,
@@ -67,7 +67,7 @@
     "case_id": {
       "anyOf": [
         {
-          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$(?![\\s\\S])",
           "type": "string"
         },
         {

@@ -33,6 +33,8 @@ from ._types import (
     NonEmptyText,
     PoLineRef,
     Sha256Hex,
+    is_blank_reason,
+    refuse_surrogates,
 )
 from .enums import (
     APPROVE_OUTCOMES,
@@ -58,7 +60,7 @@ from .world import PriceList, PurchaseOrder, WorldFile
 
 _STRICT = ConfigDict(extra="forbid", frozen=True)
 _LINE_ID_RE = re.compile(LINE_ID_PATTERN)
-_PO_LINE_RE = re.compile(PO_LINE_PATTERN)
+_PO_LINE_RE = re.compile(refuse_surrogates(PO_LINE_PATTERN))
 
 
 class InitialState(BaseModel):
@@ -85,13 +87,72 @@ class InitialState(BaseModel):
 
 
 def initial_state_errors(world: WorldFile, initial: InitialState) -> list[str]:
-    """K30: an initial state may not reuse a purchase order number of the world."""
-    known = {po.number for po in world.purchase_orders}
-    return [
-        f"purchase order {po.number} already exists in the world (K30)"
-        for po in initial.purchase_orders
-        if po.number in known
-    ]
+    """What an initial state adds must fit the world.
+
+    Checks the contract PR (2026-11-25) added, beyond the 4장 invariants:
+
+    * Every partner and item an added row names exists in the world.
+    * The partner of an added purchase order is a supplier (협력사); the partner of an added
+      price list row is a customer (고객).
+
+    K30 and the 4장 invariants the world keeps (T-GEN 1), applied to what is added:
+
+    * K30: a purchase order number of the world is not used again.
+    * 4장 invariant: purchase order lines and price list rows are in the item's base unit or
+      in a unit with a conversion (발주 줄과 단가표의 단위는 그 품목의 기본 단위이거나 환산이
+      있다). Not checked for an unknown item.
+    * 4장 invariant: price list periods of one partner and item do not overlap, both ends
+      included (같은 거래처·품목의 단가표 기간은 겹치지 않는다). An added row is checked
+      against the world's rows and against the other added rows.
+    """
+    errors: list[str] = []
+    known_numbers = {po.number for po in world.purchase_orders}
+    partners = {p.biz_no: p for p in world.partners}
+    base_units = {item.code: item.base_unit for item in world.items}
+    converted = {(c.item, c.unit) for c in world.pack_conversions}
+
+    def unit_errors(where: str, item: str, unit: str) -> list[str]:
+        if item not in base_units:
+            return [f"{where}: item {item} is not in the world"]
+        if unit != base_units[item] and (item, unit) not in converted:
+            return [f"{where}: unit {unit} is neither the base unit of {item} nor converted"]
+        return []
+
+    for po in initial.purchase_orders:
+        if po.number in known_numbers:
+            errors.append(f"purchase order {po.number} already exists in the world (K30)")
+        partner = partners.get(po.partner)
+        if partner is None:
+            errors.append(f"purchase order {po.number}: partner {po.partner} is not in the world")
+        elif not partner.is_supplier:
+            errors.append(f"purchase order {po.number}: partner {po.partner} is not a supplier")
+        for line in po.lines:
+            errors.extend(
+                unit_errors(f"purchase order line {po.number}#{line.line_no}", line.item, line.unit)
+            )
+
+    for number, row in enumerate(initial.price_lists, start=1):
+        where = f"price list row {number} ({row.partner} {row.item})"
+        partner = partners.get(row.partner)
+        if partner is None:
+            errors.append(f"{where}: partner {row.partner} is not in the world")
+        elif not partner.is_customer:
+            errors.append(f"{where}: partner {row.partner} is not a customer")
+        errors.extend(unit_errors(where, row.item, row.unit))
+        earlier_added = initial.price_lists[: number - 1]
+        for source, others in (
+            ("the world", world.price_lists),
+            ("the initial state", earlier_added),
+        ):
+            for other in others:
+                if (other.partner, other.item) == (row.partner, row.item) and (
+                    row.valid_from <= other.valid_to and other.valid_from <= row.valid_to
+                ):
+                    errors.append(
+                        f"{where}: period {row.valid_from}..{row.valid_to} overlaps "
+                        f"{other.valid_from}..{other.valid_to} in {source}"
+                    )
+    return errors
 
 
 class ProcessStep(BaseModel):
@@ -123,9 +184,9 @@ class ChooseStep(BaseModel):
         if self.kind in DOC_TARGET_CHOICES:
             if self.target != "doc":
                 raise ValueError(f"choice {self.kind.value} targets 'doc'")
-        elif _LINE_ID_RE.match(self.target) is None:
+        elif _LINE_ID_RE.fullmatch(self.target) is None:
             raise ValueError(f"choice {self.kind.value} targets a line_id")
-        if self.kind is ChoiceKind.PO_LINE and _PO_LINE_RE.match(self.value) is None:
+        if self.kind is ChoiceKind.PO_LINE and _PO_LINE_RE.fullmatch(self.value) is None:
             raise ValueError("po_line value is '<po number>#<line_no>'")
         return self
 
@@ -389,14 +450,21 @@ def approve_problems(
     * a new approval of a needs_review document needs the step's reason;
     * an approve without a reason on a needs_review document is not_approvable;
     * an approve on a blocked document is not_approvable;
-    * ``already_approved`` is decided before reason and summary (K9).
+    * ``already_approved`` and ``conflict`` are decided before reason and summary (5.8 steps
+      1 to 3, K9, K36), so neither is checked against them.
 
-    A reason that is only whitespace counts as no reason (K36).
+    A blank reason counts as no reason (K36): ``is_blank_reason``, whose "공백" is the
+    Unicode White_Space set (K50).
+
+    The K27 rule that an approve step never ends in conflict is checked on the answer side
+    only (``approve_step_conflict``, called by ``expected_case_errors``), not here: this
+    function also runs on the application's run output, where a conflict on an approve step
+    is scored as wrong instead of making the run folder unreadable.
     """
     problems: list[str] = []
-    if outcome is ActionOutcome.ALREADY_APPROVED:
+    if outcome in {ActionOutcome.ALREADY_APPROVED, ActionOutcome.CONFLICT}:
         return problems
-    no_reason = reason is None or reason.strip() == ""
+    no_reason = reason is None or is_blank_reason(reason)
     if state is SummaryState.NEEDS_REVIEW and no_reason:
         if outcome is not ActionOutcome.NOT_APPROVABLE:
             problems.append(
@@ -410,12 +478,28 @@ def approve_problems(
     return problems
 
 
+def approve_step_conflict(
+    step: ProcessStep | ChooseStep | EditStep | ConfirmQtyStep | ApproveStep | HoldStep,
+    outcome: ActionOutcome | None,
+) -> str | None:
+    """K27: a ``run-case`` approve step never ends in conflict.
+
+    The step opens a fresh screen, so ``row_version`` and digest always match; a status that
+    is not review gives not_approvable (5.8 step 1), not conflict. A hold step may still end
+    in conflict (K25). Returns the problem, or ``None``.
+    """
+    if isinstance(step, ApproveStep) and outcome is ActionOutcome.CONFLICT:
+        return "an approve step never ends in conflict (K27)"
+    return None
+
+
 def expected_case_errors(case: Case, expected: Expected) -> list[str]:
     """Cross-file consistency of ``expected.yaml`` with ``case.yaml``.
 
     Every step of the case has exactly one expected entry (F9). Each entry names the
     step's document, has an outcome exactly for approve and hold, and its outcome is one
-    5.8 allows for the step's reason and the expected summary (F8).
+    5.8 allows for the step's reason and the expected summary (F8). An approve step is
+    never expected to end in conflict (K27, ``approve_step_conflict``).
     """
     errors: list[str] = []
     if expected.case_id != case.case_id:
@@ -440,6 +524,9 @@ def expected_case_errors(case: Case, expected: Expected) -> list[str]:
             errors.append(f"step {entry.step}: {step.op.value} has no outcome")
         if allowed is not None and entry.outcome not in allowed:
             errors.append(f"step {entry.step}: outcome {entry.outcome} not allowed for {step.op}")
+        conflict = approve_step_conflict(step, entry.outcome)
+        if conflict is not None:
+            errors.append(f"step {entry.step}: {conflict}")
         if isinstance(step, ApproveStep):
             errors.extend(
                 f"step {entry.step}: {problem}"

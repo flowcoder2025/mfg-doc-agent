@@ -5,7 +5,8 @@ from it. Any finding makes the model's response a malformed failure.
 
 The four checks:
 
-1. ``read_without_value``: status is ``read`` but ``value`` is null or blank.
+1. ``read_without_value``: status is ``read`` but ``value`` is null or blank. Blank is
+   empty or only ``WHITE_SPACE`` characters (K23 "공백뿐인 값", K50).
 2. ``value_without_read``: status is not ``read`` but ``value`` is not null.
 3. ``page_out_of_range``: a ``page`` (of a Line or of a Field) is outside
    ``1..page_count``.
@@ -18,6 +19,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 from dataclasses import dataclass
 
+from ._types import WHITE_SPACE
 from .enums import DocType, FieldStatus, SemanticCode
 from .extraction import HEADER_FIELDS, LINE_FIELDS, ExtractionResult, Field
 
@@ -61,7 +63,7 @@ def semantic_errors(result: ExtractionResult, page_count: int) -> list[SemanticE
 
     for path, field in _fields(result):
         is_read = field.status is FieldStatus.READ
-        if is_read and (field.value is None or field.value.strip() == ""):
+        if is_read and (field.value is None or all(c in WHITE_SPACE for c in field.value)):
             errors.append(
                 SemanticError(SemanticCode.READ_WITHOUT_VALUE, path, "status read, value empty")
             )

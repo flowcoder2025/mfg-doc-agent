@@ -5,6 +5,9 @@ A run folder written by the application holds::
     run.json              RunInfo
     step-<n>.json         StepOutput, one per case step (``mda run-case``)
     doc-<doc_id>.json     DocOutput, one per document (``mda extract-batch``)
+    raw-<doc_id>.json     RawResponses, optional, at most one per document (both commands).
+                          ``load_run_dir`` checks only its name; ``load_raw_responses``
+                          reads it. The scorer never opens it.
 
 ``mdcontract.layout.load_run_dir`` reads such a folder into a ``RunOutput``. This module
 reads no file itself (the import closure of the shape modules has no file module).
@@ -13,6 +16,7 @@ reads no file itself (the import closure of the shape modules has no file module
 from __future__ import annotations
 
 import re
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, JsonValue, model_validator
 
@@ -36,6 +40,7 @@ from .reconcile_result import ReconcileResult
 RUN_FILE = "run.json"
 STEP_FILE_RE = re.compile(r"^step-([1-9][0-9]*)\.json$")
 DOC_FILE_RE = re.compile(r"^doc-([A-Za-z0-9][A-Za-z0-9_-]*)\.json$")
+RAW_FILE_RE = re.compile(r"^raw-([A-Za-z0-9][A-Za-z0-9_-]*)\.json$")
 
 _STRICT = ConfigDict(extra="forbid", frozen=True)
 
@@ -46,6 +51,10 @@ def step_file_name(step: int) -> str:
 
 def doc_file_name(doc: str) -> str:
     return f"doc-{doc}.json"
+
+
+def raw_file_name(doc: str) -> str:
+    return f"raw-{doc}.json"
 
 
 class Failure(BaseModel):
@@ -72,6 +81,37 @@ class ExtractStats(BaseModel):
     elapsed_ms: int
 
 
+class RawAttempt(BaseModel):
+    """One provider call made to read a document.
+
+    ``outcome`` is ``success`` for a call whose response was taken, else the
+    ``Failure.kind`` value of that call. ``body`` is the body the provider returned, any
+    JSON value, or null when there was none (a timeout, for example).
+    """
+
+    model_config = _STRICT
+
+    outcome: Literal["success"] | FailureKind
+    body: JsonValue
+
+
+class RawResponses(BaseModel):
+    """``raw-<doc_id>.json``: the model's raw responses for one document (plan 2장 결정 3).
+
+    Optional, at most one per document, in the run folder of either command. ``attempts``
+    lists every call made to read the document, re-asks and retries included, in order.
+
+    The shape holds no request header, no key and no request body. Keeping them out is the
+    application's job; the contract checks the shape only. The scorer does not read this
+    file.
+    """
+
+    model_config = _STRICT
+
+    doc: Ident
+    attempts: list[RawAttempt]
+
+
 class PageHash(BaseModel):
     model_config = _STRICT
 
@@ -84,8 +124,9 @@ class RunInfo(BaseModel):
     """``run.json``.
 
     ``config`` is the content of the ``--config`` file; the app computes ``config_id``
-    from it. ``level`` is the ``--level`` label of ``run-case`` (the case input folder holds
-    pages of that level only). ``run_case`` has ``level`` and ``case_id``; ``extract_batch``
+    from it. ``app_commit`` is ``unknown`` when the app runs outside git. ``level`` is the
+    ``--level`` label of ``run-case`` (the case input folder holds pages of that level
+    only). ``run_case`` has ``level`` and ``case_id``; ``extract_batch``
     has neither and its ``oracle`` is ``none``.
     """
 
@@ -228,7 +269,11 @@ class DocOutput(BaseModel):
 
 
 class RunOutput(BaseModel):
-    """A whole run folder."""
+    """A whole run folder (``run.json``, ``step-<n>.json``, ``doc-<doc_id>.json``).
+
+    The optional ``raw-<doc_id>.json`` files are not part of it: ``load_run_dir`` checks only
+    their names, and ``mdcontract.layout.load_raw_responses`` reads them.
+    """
 
     model_config = _STRICT
 

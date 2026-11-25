@@ -31,7 +31,7 @@
         "line_id": {
           "anyOf": [
             {
-              "pattern": "^p[1-9][0-9]*-[1-9][0-9]*$",
+              "pattern": "^p[1-9][0-9]*-[1-9][0-9]*$(?![\\s\\S])",
               "type": "string"
             },
             {
@@ -127,7 +127,7 @@
           "default": null
         },
         "line_id": {
-          "pattern": "^p[1-9][0-9]*-[1-9][0-9]*$",
+          "pattern": "^p[1-9][0-9]*-[1-9][0-9]*$(?![\\s\\S])",
           "title": "Line Id",
           "type": "string"
         },
@@ -211,7 +211,7 @@
         "excess": {
           "anyOf": [
             {
-              "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+              "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$(?![\\s\\S])",
               "type": "string"
             },
             {
@@ -224,7 +224,7 @@
         "po_line": {
           "anyOf": [
             {
-              "pattern": "^[^#\\s]+#[1-9][0-9]*$",
+              "pattern": "^[^#\\x09\\x0a\\x0b\\x0c\\x0d\\x20\\x85\\xa0\\u1680\\u2000\\u2001\\u2002\\u2003\\u2004\\u2005\\u2006\\u2007\\u2008\\u2009\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ud800-\\udfff]+#[1-9][0-9]*$(?![\\s\\S])",
               "type": "string"
             },
             {
@@ -237,7 +237,7 @@
         "remaining_after": {
           "anyOf": [
             {
-              "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+              "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$(?![\\s\\S])",
               "type": "string"
             },
             {
@@ -250,7 +250,7 @@
         "remaining_before": {
           "anyOf": [
             {
-              "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+              "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$(?![\\s\\S])",
               "type": "string"
             },
             {
@@ -269,7 +269,7 @@
       "description": "Layer 3 for one step: the acted-on document after the step.\n\n``reconcile`` is always present: layer 2 is an extraction result, and a document with\nan extraction result always has a reconciliation result (K26; for route not_target it\nis the minimal blocked result). Read failures exist only in run output.\n``outcome`` is set exactly for approve and hold steps.\n``po_lines`` lists the purchase order lines the case asserts (a subset is allowed),\nfrom the ledger after the step (K15).",
       "properties": {
         "doc": {
-          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$(?![\\s\\S])",
           "title": "Doc",
           "type": "string"
         },
@@ -326,17 +326,17 @@
       "description": "A purchase order line after a step, in base units.\n\n``remaining`` = max(qty - initial_received_qty - allocated, 0).\n``over_qty`` = max(initial_received_qty + allocated - qty, 0).",
       "properties": {
         "over_qty": {
-          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$(?![\\s\\S])",
           "title": "Over Qty",
           "type": "string"
         },
         "po_line": {
-          "pattern": "^[^#\\s]+#[1-9][0-9]*$",
+          "pattern": "^[^#\\x09\\x0a\\x0b\\x0c\\x0d\\x20\\x85\\xa0\\u1680\\u2000\\u2001\\u2002\\u2003\\u2004\\u2005\\u2006\\u2007\\u2008\\u2009\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ud800-\\udfff]+#[1-9][0-9]*$(?![\\s\\S])",
           "title": "Po Line",
           "type": "string"
         },
         "remaining": {
-          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$(?![\\s\\S])",
           "title": "Remaining",
           "type": "string"
         }
@@ -418,7 +418,7 @@
   "description": "``expected.yaml`` (layer 3).",
   "properties": {
     "case_id": {
-      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$(?![\\s\\S])",
       "title": "Case Id",
       "type": "string"
     },

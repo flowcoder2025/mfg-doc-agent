@@ -272,7 +272,7 @@
           "$ref": "#/$defs/Field"
         },
         "line_id": {
-          "pattern": "^p[1-9][0-9]*-[1-9][0-9]*$",
+          "pattern": "^p[1-9][0-9]*-[1-9][0-9]*$(?![\\s\\S])",
           "title": "Line Id",
           "type": "string"
         },
@@ -316,7 +316,7 @@
   "description": "``doc-<doc_id>.json`` from ``extract-batch``: an extraction or a failure.\n\n``extract_stats`` is optional.",
   "properties": {
     "doc": {
-      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$(?![\\s\\S])",
       "title": "Doc",
       "type": "string"
     },

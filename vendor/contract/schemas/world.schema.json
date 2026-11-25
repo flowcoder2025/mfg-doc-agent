@@ -5,7 +5,7 @@
       "description": "Our company.",
       "properties": {
         "biz_no": {
-          "pattern": "^[0-9]{10}$",
+          "pattern": "^[0-9]{10}$(?![\\s\\S])",
           "title": "Biz No",
           "type": "string"
         },
@@ -64,7 +64,7 @@
           "type": "string"
         },
         "partner": {
-          "pattern": "^[0-9]{10}$",
+          "pattern": "^[0-9]{10}$(?![\\s\\S])",
           "title": "Partner",
           "type": "string"
         },
@@ -92,7 +92,7 @@
           "type": "string"
         },
         "per_base": {
-          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$(?![\\s\\S])",
           "title": "Per Base",
           "type": "string"
         },
@@ -114,7 +114,7 @@
       "additionalProperties": false,
       "properties": {
         "biz_no": {
-          "pattern": "^[0-9]{10}$",
+          "pattern": "^[0-9]{10}$(?![\\s\\S])",
           "title": "Biz No",
           "type": "string"
         },
@@ -151,7 +151,7 @@
           "type": "string"
         },
         "partner": {
-          "pattern": "^[0-9]{10}$",
+          "pattern": "^[0-9]{10}$(?![\\s\\S])",
           "title": "Partner",
           "type": "string"
         },
@@ -161,7 +161,7 @@
           "type": "string"
         },
         "unit_price": {
-          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$(?![\\s\\S])",
           "title": "Unit Price",
           "type": "string"
         },
@@ -203,7 +203,7 @@
           "type": "array"
         },
         "number": {
-          "pattern": "^[^#\\s]+$",
+          "pattern": "^[^#\\x09\\x0a\\x0b\\x0c\\x0d\\x20\\x85\\xa0\\u1680\\u2000\\u2001\\u2002\\u2003\\u2004\\u2005\\u2006\\u2007\\u2008\\u2009\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ud800-\\udfff]+$(?![\\s\\S])",
           "title": "Number",
           "type": "string"
         },
@@ -213,7 +213,7 @@
           "type": "string"
         },
         "partner": {
-          "pattern": "^[0-9]{10}$",
+          "pattern": "^[0-9]{10}$(?![\\s\\S])",
           "title": "Partner",
           "type": "string"
         }
@@ -244,7 +244,7 @@
           "title": "Due Date"
         },
         "initial_received_qty": {
-          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$(?![\\s\\S])",
           "title": "Initial Received Qty",
           "type": "string"
         },
@@ -258,7 +258,7 @@
           "type": "integer"
         },
         "qty": {
-          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$(?![\\s\\S])",
           "title": "Qty",
           "type": "string"
         },
@@ -268,7 +268,7 @@
           "type": "string"
         },
         "unit_price": {
-          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$(?![\\s\\S])",
           "title": "Unit Price",
           "type": "string"
         }
@@ -292,7 +292,7 @@
         "abs": {
           "anyOf": [
             {
-              "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+              "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$(?![\\s\\S])",
               "type": "string"
             },
             {
@@ -318,7 +318,7 @@
         "partner": {
           "anyOf": [
             {
-              "pattern": "^[0-9]{10}$",
+              "pattern": "^[0-9]{10}$(?![\\s\\S])",
               "type": "string"
             },
             {
@@ -330,7 +330,7 @@
         "pct": {
           "anyOf": [
             {
-              "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+              "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$(?![\\s\\S])",
               "type": "string"
             },
             {

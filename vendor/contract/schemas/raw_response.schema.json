@@ -1,0 +1,67 @@
+{
+  "$defs": {
+    "FailureKind": {
+      "description": "Kinds of a failed extraction (Failure.kind).",
+      "enum": [
+        "timeout",
+        "malformed",
+        "refusal",
+        "truncated",
+        "provider_error",
+        "interrupted"
+      ],
+      "title": "FailureKind",
+      "type": "string"
+    },
+    "JsonValue": {},
+    "RawAttempt": {
+      "additionalProperties": false,
+      "description": "One provider call made to read a document.\n\n``outcome`` is ``success`` for a call whose response was taken, else the\n``Failure.kind`` value of that call. ``body`` is the body the provider returned, any\nJSON value, or null when there was none (a timeout, for example).",
+      "properties": {
+        "body": {
+          "$ref": "#/$defs/JsonValue"
+        },
+        "outcome": {
+          "anyOf": [
+            {
+              "const": "success",
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/FailureKind"
+            }
+          ],
+          "title": "Outcome"
+        }
+      },
+      "required": [
+        "outcome",
+        "body"
+      ],
+      "title": "RawAttempt",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "``raw-<doc_id>.json``: the model's raw responses for one document (plan 2장 결정 3).\n\nOptional, at most one per document, in the run folder of either command. ``attempts``\nlists every call made to read the document, re-asks and retries included, in order.\n\nThe shape holds no request header, no key and no request body. Keeping them out is the\napplication's job; the contract checks the shape only. The scorer does not read this\nfile.",
+  "properties": {
+    "attempts": {
+      "items": {
+        "$ref": "#/$defs/RawAttempt"
+      },
+      "title": "Attempts",
+      "type": "array"
+    },
+    "doc": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$(?![\\s\\S])",
+      "title": "Doc",
+      "type": "string"
+    }
+  },
+  "required": [
+    "doc",
+    "attempts"
+  ],
+  "title": "RawResponses",
+  "type": "object"
+}
