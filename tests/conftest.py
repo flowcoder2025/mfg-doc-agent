@@ -14,6 +14,7 @@ from pathlib import Path
 import django
 import pytest
 from django.test.utils import setup_test_environment, teardown_test_environment
+from hypothesis.configuration import set_hypothesis_home_dir
 
 os.environ["DJANGO_SETTINGS_MODULE"] = "mda.settings"
 # A non-default key, so system checks (run by management commands such as
@@ -24,6 +25,10 @@ os.environ["MDA_DATA_DIR"] = str(
     Path(tempfile.gettempdir()) / f"mda-tests-no-default-db-{os.getpid()}" / "missing"
 )
 django.setup()
+# Hypothesis keeps a cache (``.hypothesis/``, which records absolute source paths) in the
+# current folder, and its pytest plugin fills it while collecting. Keep it in the temporary
+# folder, so no folder walk of the structure checks sees it.
+set_hypothesis_home_dir(Path(tempfile.gettempdir()) / "mda-tests-hypothesis")
 
 
 @pytest.fixture(scope="session", autouse=True)

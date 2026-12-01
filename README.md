@@ -50,6 +50,7 @@ sh scripts/ci_docker.sh --worktree   # 같은 것을 ubuntu:24.04 컨테이너�
 - `docs/spike.md`: 외부 제공사 연결과 로컬 모델의 작은 시험(WI-002) 결과
 - `docs/JOBS.md`: 올리기, 쪽 그림, 읽기 작업과 일꾼, 구성 파일과 구성 ID, `mda extract-batch`
 - `docs/REPLAY.md`: 재생 추출기의 저장 꼴과 열쇠, 추출의 공통 뒤처리
+- `docs/RECONCILE.md`: 대조 함수 `reconcile`의 입력 값 형과 채우는 곳, 입력 해시와 digest, 갈래별 결과, RULES.md를 더 좁게 읽은 곳
 
 ## 라이선스
 

@@ -104,9 +104,10 @@ configuration.
 * The message carries the import chain from `mda/reconcile.py`.
 * `tests/structure/test_normalize_checks_purity.py` runs the same check with
   `mda/normalize.py` and `mda/checks.py` as the entry (reconcile imports both).
-* Status: `mda/reconcile.py` is still a docstring. The walk into the real
-  contract is exercised by tests: a reconcile that imports the contract's
-  enums, extraction result and reconcile result passes.
+* Status: runs on real code since WI-010a. The walk from `mda/reconcile.py`
+  covers `mda/reconcile_inputs.py`, `mda/canonical.py`, `mda/normalize.py`,
+  `mda/checks.py`, `mda/digest.py`, `mda/__init__.py` and the contract modules
+  they import (`docs/RECONCILE.md`).
 
 ## Extractor surface (T-CON 3, the part that can be decided)
 

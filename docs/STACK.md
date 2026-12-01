@@ -17,6 +17,7 @@ commit the lock file in the same change.
 | Pillow | `>=13,<14` | 13.0.0 | reading, checking and scaling page images (bundles image libraries; license text in `THIRD_PARTY_LICENSES/pillow/`) |
 | ruff | unbounded | 0.17.5 | lint and format |
 | pytest | unbounded | 9.2.0 | |
+| Hypothesis | unbounded | 6.170.27 | property-based tests (T-REC 15), MPL-2.0; pulls in sortedcontainers 2.4.0 (Apache-2.0). Settings live in the tests (derandomized, no example database); its cache is kept in the temporary folder (`tests/conftest.py`) |
 | uv | not a dependency | 0.10.8 | pinned in CI (`scripts/ci_docker.sh`, `.github/workflows/ci.yml`) |
 | build backend | `uv_build>=0.10.8,<0.11` | | builds the `mda` package |
 

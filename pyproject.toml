@@ -18,6 +18,7 @@ mda = "mda.cli:main"
 dev = [
     "django-stubs[compatible-mypy]>=5.2,<5.3",
     "django-stubs-ext>=5.2,<5.3",
+    "hypothesis",
     "mypy",
     "pytest",
     "ruff",
