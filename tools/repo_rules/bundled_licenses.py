@@ -5,7 +5,9 @@
 repository while that package is in ``uv.lock``. ``pypdfium2`` (and its raw
 binary package) bundles the PDFium binary, so its license text must be kept
 under ``THIRD_PARTY_LICENSES/pdfium/``. ``pillow`` bundles native image
-libraries, whose texts are in ``THIRD_PARTY_LICENSES/pillow/LICENSE``.
+libraries, whose texts are in ``THIRD_PARTY_LICENSES/pillow/LICENSE``. ``pyyaml``
+compiles libyaml into its native extension; both texts are in
+``THIRD_PARTY_LICENSES/pyyaml/LICENSE``.
 
 A license file counts when it is a regular file (not a link) at exactly that
 path (letter case included, which matters on Linux), at least
@@ -37,10 +39,13 @@ _PDFIUM = LicenseRule(("THIRD_PARTY_LICENSES/pdfium/LICENSE",), ("PDFium",))
 _PILLOW = LicenseRule(
     ("THIRD_PARTY_LICENSES/pillow/LICENSE",), ("Pillow", "libjpeg", "libpng", "zlib")
 )
+# PyYAML's wheels compile libyaml statically into the yaml/_yaml extension.
+_PYYAML = LicenseRule(("THIRD_PARTY_LICENSES/pyyaml/LICENSE",), ("PyYAML", "libyaml"))
 RULES: dict[str, LicenseRule] = {
     "pypdfium2": _PDFIUM,
     "pypdfium2-raw": _PDFIUM,
     "pillow": _PILLOW,
+    "pyyaml": _PYYAML,
 }
 
 

@@ -143,8 +143,13 @@ These are the narrower reading each time; they are also in the module docstring 
 * Summary items: a failed C1 is an item for its line; failed document checks are one item
   without a line; "확인 필요" is one item for the header and one per line.
 
-## What WI-010b decides, not this function
+## Filled from the database (WI-010b)
 
-Which rows go in: the ledger's orders and the earlier documents (seq and status, so "a read
-that failed" and "a copy uploaded later" do not reach `prior`), reading a `DecisionSnapshot`
-for approved and held documents, and writing what approval allocates (`links[].qty_base`).
+`mda.review_inputs.reconcile_document` fills every argument from the database: the ledger's
+orders (exactly the three 5.6 names, chosen from data) and the earlier documents (by seq and
+status, so "a read that failed" and "a copy uploaded later" do not reach `prior`).
+It reads all of them in one read transaction (`read_snapshot`, one point in time); WI-011's
+approve calls it inside its own `BEGIN IMMEDIATE` write transaction, which is then the
+snapshot. `docs/RUN_CASE.md` has the details, the functions that write edits, choices and
+confirmed quantities, and `mda run-case`. Still to come: reading a `DecisionSnapshot` for approved and
+held documents and writing what approval allocates (`links[].qty_base`), both WI-011.

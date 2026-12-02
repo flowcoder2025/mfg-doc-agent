@@ -24,6 +24,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -42,7 +43,7 @@ from mdcontract.run import (
     raw_file_name,
 )
 
-from mda.cli import OutputPathError, output_problem, output_target
+from mda.cli import OutputPathError, hold_off_sigterm, output_problem, output_target
 from mda.config import REPO_ROOT, AppConfig
 from mda.extract import Extractor
 from mda.jobs import data_dir, run_pending, upload, worker_lock
@@ -140,7 +141,9 @@ def doc_raw_responses(ident: str, document: Document) -> RawResponses:
 def _remove_staging(staging: Path) -> str | None:
     """Remove the staging folder, first making sure it can be written to. Returns
     ``None`` when it is gone, or what kept it: the caller reports that with the
-    folder's path instead of leaving it behind silently."""
+    folder's path instead of leaving it behind silently. SIGTERM is held off from here
+    on (``mda.cli.hold_off_sigterm``), so it cannot stop the removal half way."""
+    hold_off_sigterm()
     with contextlib.suppress(OSError):
         os.chmod(staging, 0o700)
     try:
@@ -152,16 +155,22 @@ def _remove_staging(staging: Path) -> str | None:
     return None
 
 
-def publish(files: dict[str, str], out_dir: str | Path) -> None:
+def publish(
+    files: dict[str, str],
+    out_dir: str | Path,
+    verify: Callable[[Path], object] | None = None,
+) -> None:
     """Write ``files`` (name to text) into a new private (0700) hidden folder in the
     parent of ``out_dir``, then rename that folder to ``out_dir`` in one step.
 
     ``out_dir`` must be a path that does not exist (``mda.cli.output_target`` and
     ``output_problem``): it is checked again just before the rename, and a rename
-    that fails (the path appeared meanwhile) publishes nothing. The published
-    folder keeps the staging folder's 0700; no mode is changed. Raises
-    ``BatchError`` when the result is not published; on any exit without
-    publishing, the hidden folder is removed."""
+    that fails (the path appeared meanwhile) publishes nothing. ``verify``, when
+    given, is called with the hidden folder once every file is written; if it
+    raises, nothing is published (``mda run-case`` reads the folder back with
+    ``load_run_dir`` there). The published folder keeps the staging folder's 0700;
+    no mode is changed. Raises ``BatchError`` when the result is not published; on
+    any exit without publishing, the hidden folder is removed."""
     try:
         target = output_target(out_dir)
     except OutputPathError as error:
@@ -170,6 +179,13 @@ def publish(files: dict[str, str], out_dir: str | Path) -> None:
     try:
         for name, text in files.items():
             (staging / name).write_text(text, encoding="utf-8")
+        if verify is not None:
+            try:
+                verify(staging)
+            except Exception as error:
+                raise BatchError(
+                    f"--out: the result was not published, it does not read back: {error}"
+                ) from error
         # Only "nothing there" allows the rename; a lookup that fails (EIO,
         # EACCES and so on) is not taken as absence.
         try:

@@ -4,7 +4,7 @@ import sys
 import pytest
 
 import mda
-from mda.cli import EXIT_NOT_IMPLEMENTED, PLACEHOLDER_COMMANDS, main
+from mda.cli import EXIT_USAGE, main
 
 
 def test_version_flag(capsys: pytest.CaptureFixture[str]) -> None:
@@ -24,12 +24,20 @@ def test_package_version_matches_pyproject() -> None:
     assert mda.__version__ == version
 
 
-@pytest.mark.parametrize("command", sorted(PLACEHOLDER_COMMANDS))
-def test_placeholder_commands_fail(command: str, capsys: pytest.CaptureFixture[str]) -> None:
-    code = main([command, "anything", "--config", "x"])
-    assert code == EXIT_NOT_IMPLEMENTED
-    assert code != 0
-    assert "not implemented" in capsys.readouterr().err
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["load-master"],
+        ["load-master", "world.yaml", "--config", "x"],
+        ["run-case", "case"],
+        ["run-case", "case", "--level", "clean", "--config", "c.json"],
+        ["run-case", "case", "--level", "muddy", "--config", "c.json", "--out", "o"],
+    ],
+)
+def test_missing_or_unknown_arguments_are_usage_errors(args: list[str]) -> None:
+    with pytest.raises(SystemExit) as exc:
+        main(args)
+    assert exc.value.code == EXIT_USAGE
 
 
 def test_no_command_is_an_error() -> None:
@@ -46,8 +54,8 @@ def test_installed_console_script() -> None:
     )
     assert version.returncode == 0
     assert version.stdout.strip() == f"mda {mda.__version__}"
-    stub = subprocess.run([str(script), "load-master"], capture_output=True, text=True, check=False)
-    assert stub.returncode == EXIT_NOT_IMPLEMENTED
+    bare = subprocess.run([str(script), "load-master"], capture_output=True, text=True, check=False)
+    assert bare.returncode == EXIT_USAGE
 
 
 def test_module_entry_point_runs() -> None:
@@ -57,5 +65,5 @@ def test_module_entry_point_runs() -> None:
         text=True,
         check=False,
     )
-    assert result.returncode == EXIT_NOT_IMPLEMENTED
-    assert "not implemented" in result.stderr
+    assert result.returncode == EXIT_USAGE
+    assert "--level" in result.stderr

@@ -15,6 +15,9 @@ from pathlib import Path
 
 import pytest
 from django.apps import apps
+from django.db import connection
+from django.db.models import QuerySet
+from django.test.utils import CaptureQueriesContext
 from mdcontract.enums import DocStatus, DocType, FailureKind
 from mdcontract.layout import load_raw_responses, load_run_dir
 from mdcontract.run import RawResponses
@@ -30,13 +33,8 @@ from mda.extract.images import SentImage
 from mda.extract.provider_anthropic import CallResult, Report, RequestSettings
 from mda.jobs import reread
 from mda.models import (
-    Choice,
-    ConfirmedQty,
     Document,
-    Event,
-    EventText,
     Extraction,
-    FieldEdit,
     Job,
     Page,
 )
@@ -653,20 +651,12 @@ def test_the_key_is_nowhere_after_a_run(
     # Every request did carry the key (so its absence below means something).
     assert all(r.headers["authorization"] == f"Bearer {FAKE_KEY}" for r in script.requests)
     assert find_key(tmp_path) == []
-    # Every column of every row of the application's tables (the file scan above
-    # also read the database file and its write-ahead log byte for byte).
-    rows = [
-        *Document.objects.values(),
-        *Page.objects.values(),
-        *Job.objects.values(),
-        *Extraction.objects.values(),
-        *FieldEdit.objects.values(),
-        *Choice.objects.values(),
-        *ConfirmedQty.objects.values(),
-        *Event.objects.values(),
-        *EventText.objects.values(),
-    ]
-    assert {m.__name__ for m in apps.get_app_config("mda").get_models()} == {
+    # Every column of every row of every table of the application (the file scan above
+    # also read the database file and its write-ahead log byte for byte). The models are
+    # taken from the application, so a table added later is scanned too.
+    models = list(apps.get_app_config("mda").get_models())
+    names = {m.__name__ for m in models}
+    assert names >= {
         "Document",
         "Page",
         "Job",
@@ -677,7 +667,20 @@ def test_the_key_is_nowhere_after_a_run(
         "Event",
         "EventText",
     }
+    with CaptureQueriesContext(connection) as scanned:
+        rows = [row for model in models for row in QuerySet(model).values()]
     assert len(rows) > 0
+    # Every table of the application was read, the empty ones (here the master data
+    # tables) included: a scan narrowed to some tables fails here.
+    tables = {QuerySet(model).query.get_meta().db_table for model in models}
+    read = {
+        table
+        for table in tables
+        for query in scanned.captured_queries
+        if query["sql"].startswith("SELECT") and f'FROM "{table}"' in query["sql"]
+    }
+    assert read == tables
+    assert {"mda_partner", "mda_purchaseorderline", "mda_masterversion"} <= tables
     assert FAKE_KEY not in json.dumps(rows, default=str)
     captured = capfd.readouterr()
     assert FAKE_KEY not in captured.out

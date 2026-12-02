@@ -502,8 +502,12 @@ real code.
 exactly that path (letter case included), at least 200 bytes, mentioning
 PDFium. While it contains `pillow`, `THIRD_PARTY_LICENSES/pillow/LICENSE` must
 be such a file mentioning Pillow, libjpeg, libpng and zlib (the libraries the
-wheels bundle). Status: runs on real code since WI-007 (both packages are
-locked; the texts come from the wheels).
+wheels bundle). While it contains `pyyaml`, `THIRD_PARTY_LICENSES/pyyaml/LICENSE`
+must be such a file mentioning PyYAML and libyaml (the wheels compile libyaml
+into `yaml/_yaml`; added by WI-010b, planted test `tests/test_bundled_pyyaml.py`).
+Status: runs on real code since WI-007 (pypdfium2 and Pillow) and WI-010b
+(PyYAML); the texts come from the wheels, and libyaml's from its 0.2.5 release
+(`THIRD_PARTY_LICENSES/README.md`).
 
 ## Settings
 

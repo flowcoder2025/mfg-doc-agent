@@ -1,9 +1,11 @@
-"""Document and processing tables (plan 4, "문서와 처리").
+"""Document and processing tables (plan 4, "문서와 처리"), and the master data
+tables (plan 4, "기준 데이터").
 
-This work item creates ``Document``, ``Page``, ``Job``, ``Extraction``,
-``FieldEdit``, ``Choice``, ``ConfirmedQty``, ``Event`` and ``EventText``. The
-master data tables, ``Allocation``, ``DecisionSnapshot``, ``CostLedger`` and the
-triggers come with later work items.
+WI-007 created ``Document``, ``Page``, ``Job``, ``Extraction``, ``FieldEdit``,
+``Choice``, ``ConfirmedQty``, ``Event`` and ``EventText``. WI-010b adds the master
+data tables and ``MasterVersion`` (``mda/master.py`` loads and reads them).
+``Allocation``, ``DecisionSnapshot``, ``CostLedger`` and the triggers come with
+later work items.
 
 Status, kind and failure values are the contract's enums (``mdcontract.enums``)
 stored as their text values. Quantities are decimal text (``docs/CONVENTIONS.md``).
@@ -13,7 +15,7 @@ from enum import StrEnum
 
 from django.db import models
 from django.utils import timezone
-from mdcontract.enums import ChoiceKind, DocStatus, FailureKind, Flow
+from mdcontract.enums import ChoiceKind, DocStatus, FailureKind, Flow, ToleranceKind
 
 
 class JobStatus(StrEnum):
@@ -176,3 +178,123 @@ class EventText(models.Model):
 
     event = models.OneToOneField(Event, on_delete=models.PROTECT, related_name="text")
     text = models.TextField()
+
+
+# --- master data (plan 4 "기준 데이터"; RULES.md 4) ----------------------------------
+#
+# One table per ``mdcontract.world`` shape, with the contract's natural keys as text
+# (a partner by ``biz_no``, an item by ``code``), so the tables read back into the same
+# ``WorldFile``. Rows are written once, by ``mda.master.load_master`` into an empty
+# database, and not changed afterwards; ``MasterVersion`` holds the content hash, which
+# ``mda.master.master_snapshot`` checks on every read. The unique constraints are the
+# K29 keys that hold no null (``Tolerance`` keys may be null; ``WorldFile`` checks those).
+# Numbers are decimal text.
+
+
+class MasterVersion(models.Model):
+    """The loaded master data's content hash (plan 4 ``master_version``): the SHA-256 of
+    the canonical content of ``MasterSnapshot`` (``mda.reconcile_inputs``), the same value
+    as ``input_hashes.master`` of every reconciliation over it. One row."""
+
+    sha256 = models.CharField(max_length=64)
+    loaded_at = models.DateTimeField(default=timezone.now)
+
+
+class Company(models.Model):
+    """Our company. One row."""
+
+    biz_no = models.CharField(max_length=10)
+    name = models.TextField()
+
+
+class Partner(models.Model):
+    biz_no = models.CharField(max_length=10, unique=True)
+    name = models.TextField()
+    is_customer = models.BooleanField()
+    is_supplier = models.BooleanField()
+
+
+class Item(models.Model):
+    code = models.TextField(unique=True)
+    name = models.TextField()
+    spec = models.TextField(blank=True)
+    base_unit = models.TextField()
+
+
+class PackConversion(models.Model):
+    """``per_base``: base units in one ``unit`` of ``item``."""
+
+    item = models.TextField()
+    unit = models.TextField()
+    per_base = models.TextField()
+
+    class Meta:
+        constraints = (
+            models.UniqueConstraint(fields=("item", "unit"), name="pack_conversion_unique"),
+        )
+
+
+class UnitAlias(models.Model):
+    """Written unit (``raw``) to unit."""
+
+    raw = models.TextField(unique=True)
+    unit = models.TextField()
+
+
+class ItemAlias(models.Model):
+    """A partner's item code and our item code."""
+
+    partner = models.CharField(max_length=10)
+    partner_code = models.TextField()
+    item = models.TextField()
+
+    class Meta:
+        constraints = (
+            models.UniqueConstraint(fields=("partner", "partner_code"), name="item_alias_unique"),
+        )
+
+
+class PriceList(models.Model):
+    """A customer price list row; both ends of the period are included."""
+
+    partner = models.CharField(max_length=10)
+    item = models.TextField()
+    unit = models.TextField()
+    unit_price = models.TextField()
+    valid_from = models.DateField()
+    valid_to = models.DateField()
+
+
+class PurchaseOrder(models.Model):
+    number = models.TextField(unique=True)
+    partner = models.CharField(max_length=10)
+    order_date = models.DateField()
+    closed = models.BooleanField()
+
+
+class PurchaseOrderLine(models.Model):
+    """``initial_received_qty`` is in the line's ``unit`` (K39)."""
+
+    order = models.ForeignKey(PurchaseOrder, on_delete=models.PROTECT, related_name="lines")
+    line_no = models.PositiveIntegerField()
+    item = models.TextField()
+    unit = models.TextField()
+    qty = models.TextField()
+    unit_price = models.TextField()
+    due_date = models.DateField(null=True, blank=True)
+    initial_received_qty = models.TextField()
+
+    class Meta:
+        constraints = (
+            models.UniqueConstraint(fields=("order", "line_no"), name="po_line_unique_no"),
+        )
+
+
+class Tolerance(models.Model):
+    """``partner`` and ``item`` may be null; one of ``pct`` and ``abs`` may be."""
+
+    kind = models.CharField(max_length=8, choices=_choices(ToleranceKind))
+    partner = models.CharField(max_length=10, null=True, blank=True)
+    item = models.TextField(null=True, blank=True)
+    pct = models.TextField(null=True, blank=True)
+    abs = models.TextField(null=True, blank=True)

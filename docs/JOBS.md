@@ -247,7 +247,12 @@ mda extract-batch <batch folder> --config <file> --out <folder>
 * The published folder keeps the hidden folder's mode, 0700. No mode is
   changed, before or after the rename.
 * The hidden folder is removed on every exit that does not publish, an
-  interrupt included; it is made writable again first if needed. If it still
+  interrupt included; it is made writable again first if needed. SIGTERM
+  counts as an interrupt: the command turns it into `SystemExit` (exit code
+  143), so the hidden folder and the temporary folder are removed and nothing
+  is published (`mda.cli._exit_on_sigterm`, `tests/test_sigterm.py`). Once a
+  removal begins, SIGTERM is ignored (`mda.cli.hold_off_sigterm`), so it cannot
+  cut the removal short. If it still
   cannot be removed, the error names its path and the reason. Only a process
   killed outright (SIGKILL, power loss) can
   leave a `.<name>.mda-*` folder in the parent of `--out`; it is not part of any
