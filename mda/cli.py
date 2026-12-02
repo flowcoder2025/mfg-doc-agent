@@ -12,6 +12,14 @@ temporary folder (under ``TMPDIR``), ignores ``MDA_DATA_DIR`` and removes the
 temporary folder when it ends. ``--out`` must be a path that does not exist (its
 parent must be a folder); anything else is refused with exit code 2 before
 anything is written.
+
+The external extractor (``"extractor": "external"``) also needs
+``ANTHROPIC_API_KEY`` and ``MDA_COST_LEDGER`` from the environment. Without the
+key, with ``ANTHROPIC_CUSTOM_HEADERS`` or ``ANTHROPIC_LOG`` set, or with a ledger
+that is not set, not absolute, not an existing file, or cannot be opened and read,
+the command calls nothing, writes nothing and exits with 2
+(``mda.config.require_environment``). The replay and
+fake extractors need neither.
 """
 
 import argparse
@@ -117,12 +125,14 @@ def _setup_django(folder: Path) -> None:
 
 
 def extract_batch(batch_dir: Path, config_path: Path, out_dir: Path) -> int:
-    from mda.config import ConfigError, build_extractor, load_config
+    from mda.config import ConfigError, build_extractor, load_config, require_environment
 
     try:
         config = load_config(config_path)
+        require_environment(config)
+        extractor = build_extractor(config)
     except ConfigError as error:
-        print(f"mda extract-batch: {error}", file=sys.stderr)
+        print(f"mda extract-batch: {error}; nothing called or written", file=sys.stderr)
         return EXIT_USAGE
     with tempfile.TemporaryDirectory(prefix="mda-extract-batch-") as tmp:
         _setup_django(Path(tmp))
@@ -131,9 +141,7 @@ def extract_batch(batch_dir: Path, config_path: Path, out_dir: Path) -> int:
         from mda.batch import BatchError, app_commit, run_extract_batch
 
         try:
-            outputs = run_extract_batch(
-                batch_dir, config, out_dir, build_extractor(config), app_commit()
-            )
+            outputs = run_extract_batch(batch_dir, config, out_dir, extractor, app_commit())
         except BatchError as error:
             print(f"mda extract-batch: {error}", file=sys.stderr)
             return EXIT_FAILED

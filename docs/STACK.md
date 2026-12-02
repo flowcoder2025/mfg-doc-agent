@@ -15,6 +15,7 @@ commit the lock file in the same change.
 | pydantic | via mdcontract | 2.14.3 | the contract's models |
 | pypdfium2 | `>=5.15,<6` | 5.15.2 | PDF pages to images (bundles PDFium; license texts in `THIRD_PARTY_LICENSES/pdfium/`). No type information: one `type: ignore[import-untyped]` in `mda/pages.py` |
 | Pillow | `>=13,<14` | 13.0.0 | reading, checking and scaling page images (bundles image libraries; license text in `THIRD_PARTY_LICENSES/pillow/`) |
+| anthropic | `>=2.12,<3` | 2.15.0 | the external extractor's SDK (Apache-2.0). Brings httpx2 and httpcore2 2.17.0, anyio, h11, idna, jiter, sniffio, `opentelemetry-api` (its spans are switched off), `truststore` and `docstring-parser`, all MIT, BSD or Apache-2.0 (`scripts/check_licenses.py`); `httpx2-jsfetch` is locked for Emscripten only and listed under `[[not_installed]]`. The configuration's `sdk_version` must equal the locked version (docs/EXTERNAL.md) |
 | ruff | unbounded | 0.17.5 | lint and format |
 | pytest | unbounded | 9.2.0 | |
 | Hypothesis | unbounded | 6.170.27 | property-based tests (T-REC 15), MPL-2.0; pulls in sortedcontainers 2.4.0 (Apache-2.0). Settings live in the tests (derandomized, no example database); its cache is kept in the temporary folder (`tests/conftest.py`) |

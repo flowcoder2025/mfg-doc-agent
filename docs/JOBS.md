@@ -3,8 +3,10 @@
 Plan 5.9 and the transitions of plan 4 that reading makes. Code:
 `mda/pages.py` (upload checks, page images), `mda/jobs.py` (uploads, jobs,
 re-read, the worker), `mda/management/commands/worker.py`, `mda/batch.py` and
-`mda/cli.py` (`extract-batch`), `mda/config.py`, `mda/extract/`. The replay store
-and the shared post-processing are in `docs/REPLAY.md`.
+`mda/cli.py` (`extract-batch`), `mda/rawfiles.py`, `mda/config.py`, `mda/cost.py`,
+`mda/extract/`. The replay store and the shared post-processing are in
+`docs/REPLAY.md`; the external extractor in `docs/EXTERNAL.md`; the cost ledger
+in `docs/cost.md`.
 
 ## Upload
 
@@ -99,7 +101,9 @@ version, and `doc_type` choices of any version. The worker passes the last
 
 `python manage.py worker --config <file> [--once] [--poll SECONDS]`. As a
 management command it runs the system checks, so `MDA_SECRET_KEY` (or
-`MDA_DEBUG=1`) must be set.
+`MDA_DEBUG=1`) must be set. A configuration that does not load, or the external
+extractor without its key or cost ledger, ends it before any call with one line
+(`CommandError: not started: ...`) and exit code 1.
 
 1. It takes an exclusive `flock` on `<data folder>/worker.lock` without waiting.
    The folder is always the database's data folder (`settings.DATA_DIR`); the
@@ -112,7 +116,11 @@ management command it runs the system checks, so `MDA_SECRET_KEY` (or
 3. It claims the oldest queued job in one short transaction (job running,
    document reading, event) and commits.
 4. It reads the page files and calls `extractor.extract(pages, opts)` outside
-   any transaction (it refuses to run inside one). An exception from the
+   any transaction (it refuses to run inside one). For a billable configuration
+   (the external extractor) the cost ledger is checked just before the call and
+   charged just after it (`mda.jobs.cost_gate` and `charge`, docs/cost.md): at or
+   over the cap, or with a ledger that cannot be read, the extractor is not
+   called and the job fails as `provider_error` ("cost cap", "cost ledger"). An exception from the
    extractor becomes a `provider_error` failure, as does a return value that is
    not an outcome or an outcome with a field of the wrong type (a `kind` that is
    not a `FailureKind`, a raw response that is not bytes, usage that is not
@@ -159,9 +167,9 @@ One JSON object (`mdcontract.layout.read_config`).
 
 | Key | Value |
 |---|---|
-| `extractor` | required: `replay` or `fake` |
+| `extractor` | required: `replay`, `fake` or `external` (the external extractor's keys, all required: docs/EXTERNAL.md) |
 | `max_long_edge` | optional positive integer, default 2296; passed on as `ExtractOptions.max_long_edge` |
-| `prompt` | optional text, recorded only |
+| `prompt` | optional text, recorded only (`replay` and `fake`) |
 | `replay_dir` | `replay` only: the store folder, absolute or relative to the repository root; default `tests/replay` |
 | `fake_default` | `fake` only: outcome name, default `success` |
 | `fake_outcomes` | `fake` only: object from page-list hash (`replay_key`, exactly 64 lowercase hex digits) to outcome name. Any other key (a file name, a path, a short text) is refused before an extractor is made; `FakeExtractor` refuses it too |
@@ -175,8 +183,9 @@ is an error: `ConfigError`, exit code 2 for `extract-batch`.
 canonical JSON: `json.dumps(content, sort_keys=True, separators=(",", ":"),
 ensure_ascii=False, allow_nan=False)` encoded as UTF-8. The same content in
 another key order or layout gives the same ID; any changed value gives another.
-WI-008 makes the keys of plan 5.1 ("구성 ID에 드는 것") required for the external
-extractor.
+For the external extractor every item of plan 5.1 ("구성 ID에 드는 것") is a
+required key, and the runner and contract versions must equal the installed ones
+(docs/EXTERNAL.md), so the ID describes what runs.
 
 ## `mda extract-batch`
 
@@ -197,7 +206,13 @@ mda extract-batch <batch folder> --config <file> --out <folder>
   `<link to a folder>/../x` is `x` next to the link's target). The output path
   is that parent joined with the last name. A configuration that does not parse
   also exits with 2 before anything is written.
-* It needs no secret and no application variable. It sets up Django itself on a
+* With the replay or fake extractor it needs no secret and no application
+  variable. With the external extractor it needs `ANTHROPIC_API_KEY` and
+  `MDA_COST_LEDGER` from its environment (plan 12 K51): without the key, with
+  `ANTHROPIC_CUSTOM_HEADERS` or `ANTHROPIC_LOG` set, or with a ledger that is not
+  set, not absolute, not an existing file, or does not open and read, it calls
+  nothing, writes nothing and exits with 2
+  (`mda extract-batch: <what is wrong>; nothing called or written`). It sets up Django itself on a
   new temporary folder (from `TMPDIR`) for the database and the data folder,
   ignoring `MDA_DATA_DIR`, `MDA_DEBUG` and `DJANGO_SETTINGS_MODULE` from its
   environment, with a random secret key for the process; the system checks run
@@ -208,6 +223,11 @@ mda extract-batch <batch folder> --config <file> --out <folder>
   folder. A document the upload refuses (not a PNG, more than 8 pages) ends the
   command with exit code 1 before anything is written: the batch folder is the
   bench's input, and there is no failure kind for it.
+* `raw-<id>.json` (contract `RawResponses`, `mda/rawfiles.py`) holds, for every
+  document, the provider's responses of its newest job: every call in order for
+  the external extractor (docs/EXTERNAL.md), one attempt with the job's outcome
+  for the fake and replay extractors, none when no raw response was stored. No
+  request, header or key. `mdcontract.layout.load_raw_responses` reads them.
 * `doc-<id>.json` comes from the stored state: review or not_target gives the
   newest extraction; read_failed gives the newest job's failure kind and detail.
   A bad answer for one document is that document's failure; it does not stop the

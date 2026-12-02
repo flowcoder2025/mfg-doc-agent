@@ -24,6 +24,14 @@ os.environ.pop("MDA_DEBUG", None)
 os.environ["MDA_DATA_DIR"] = str(
     Path(tempfile.gettempdir()) / f"mda-tests-no-default-db-{os.getpid()}" / "missing"
 )
+# Likewise the cost ledger: a path whose folder does not exist, so no test writes
+# the real ledger; tests that need one point MDA_COST_LEDGER under tmp_path. No
+# test sees a real key or another ANTHROPIC_* setting of the developer's shell.
+os.environ["MDA_COST_LEDGER"] = str(
+    Path(tempfile.gettempdir()) / f"mda-tests-no-ledger-{os.getpid()}" / "missing" / "ledger.jsonl"
+)
+for _name in [name for name in os.environ if name.startswith("ANTHROPIC_")]:
+    del os.environ[_name]
 django.setup()
 # Hypothesis keeps a cache (``.hypothesis/``, which records absolute source paths) in the
 # current folder, and its pytest plugin fills it while collecting. Keep it in the temporary

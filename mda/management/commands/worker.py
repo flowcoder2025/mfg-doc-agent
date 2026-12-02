@@ -3,7 +3,9 @@
 It takes the lock file in the data folder and ends at once (exit code 1) when
 another worker holds it. Holding the lock, it turns jobs left running by a dead
 worker into ``interrupted`` failures, then runs queued jobs one at a time with
-the extractor named by ``--config``.
+the extractor named by ``--config``. A configuration that does not load, or an
+external extractor without its key or cost ledger (``mda.config.require_environment``),
+ends it before it calls anything: ``CommandError``, one line, exit code 1.
 """
 
 import argparse
@@ -32,9 +34,11 @@ class Command(BaseCommand):
             raise CommandError("bad arguments")
         try:
             config = load_config(Path(config_path))
+            # The external extractor needs its key and cost ledger; without them
+            # nothing is called (a one-line message, exit code 1, no traceback).
+            extractor = build_extractor(config)
         except ConfigError as error:
-            raise CommandError(str(error)) from error
-        extractor = build_extractor(config)
+            raise CommandError(f"not started: {error}") from error
         try:
             results = run_worker(extractor, config, once=bool(options["once"]), poll_seconds=poll)
         except WorkerLockHeld as error:

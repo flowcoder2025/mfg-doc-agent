@@ -5,6 +5,7 @@ description = "Manufacturing document processing agent (synthetic documents only
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "anthropic>=2.12,<3",
     "django>=5.2,<5.3",
     "mdcontract",
     "pillow>=13,<14",

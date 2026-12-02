@@ -8,11 +8,13 @@ decided without running a job (the signature, the shape of ``ExtractOptions``,
 identity words in names, imports); the job tests (T-JOB 6) check what actually
 arrives.
 
-The extractors are ``replay`` (stored real responses, looked up by the hash of
-the page images; ``mda/extract/replay.py``) and ``fake`` (test outcomes chosen
-in advance; ``mda/extract/fake.py``). The external and local extractors arrive
-with WI-008 and WI-017A. Every extractor that receives model text turns it into a
-result with ``mda.extract.finish`` (shape check, semantic check, line ids).
+The extractors are ``external`` (a provider's model; ``mda/extract/external.py``
+with the Anthropic layer ``mda/extract/provider_anthropic.py``, docs/EXTERNAL.md),
+``replay`` (stored real responses, looked up by the hash of the page images;
+``mda/extract/replay.py``) and ``fake`` (test outcomes chosen in advance;
+``mda/extract/fake.py``). The local extractor arrives with WI-017A. Every
+extractor that receives model text turns it into a result with
+``mda.extract.finish`` (shape check, semantic check, line ids).
 """
 
 from dataclasses import dataclass

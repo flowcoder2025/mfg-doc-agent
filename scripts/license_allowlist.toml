@@ -26,3 +26,9 @@ name = "tzdata"
 version = "2026.6"
 license = "Apache-2.0"
 reason = "Windows-only dependency of Django (sys_platform == 'win32'). PyPI metadata License: Apache-2.0."
+
+[[not_installed]]
+name = "httpx2-jsfetch"
+version = "1.0"
+license = "BSD-3-Clause"
+reason = "Emscripten-only dependency of httpx2 (sys_platform == 'emscripten'), which anthropic uses. Wheel METADATA (hash as in uv.lock): License-Expression BSD-3-Clause; LICENSE.md is the BSD 3-clause text."

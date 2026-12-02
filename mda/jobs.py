@@ -17,16 +17,32 @@ The extractor is called outside any database transaction. On success the raw
 response file is written first, then the ``Extraction``, the job's success and
 the document's status in one transaction. A failure is stored on the job (with
 its raw response file when the provider answered) and creates no ``Extraction``.
+
+For a billable configuration (the external extractor) the cost ceiling is kept
+here, the one layer every reader goes through (``extract-batch``, ``run-case``
+and the web worker), right around the extractor call (``_call``, plan 12 K51): just
+before the call the ledger named by ``MDA_COST_LEDGER`` is read, and at or above
+``mda.cost.COST_CAP_USD`` the provider is not called and the job fails as
+``provider_error`` ("cost cap"); a ledger that is missing or cannot be read fails
+the same way ("cost ledger"). Just after the call, whatever its outcome, one line
+with the tokens the extractor reports (all its calls, retries included) and their
+cost is appended (also when the call is interrupted, with the tokens reported so
+far). A line that cannot be written is printed to standard error for a person to
+add, and the process makes no further billable call. Over 80 % of the cap, one
+notice line goes to standard error.
 """
 
 import fcntl
 import os
 import shutil
+import sys
 import time
 import uuid
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
+from datetime import UTC, datetime
+from fractions import Fraction
 from pathlib import Path
 from typing import assert_never
 
@@ -37,10 +53,13 @@ from django.utils import timezone
 from mdcontract.enums import ChoiceKind, DocStatus, DocType, FailureKind, Flow
 from mdcontract.extraction import ExtractionResult
 from mdcontract.semantic import semantic_errors
+from pydantic import JsonValue
 
+from mda import cost
 from mda.config import AppConfig
 from mda.digest import sha256_hex
 from mda.extract import Extractor, ExtractOutcome, Failure, ProviderMeta, Success
+from mda.extract.external import ExternalExtractor
 from mda.models import (
     Choice,
     ConfirmedQty,
@@ -436,6 +455,129 @@ def _read_pages(claimed: ClaimedJob) -> list[bytes]:
     return pages
 
 
+COST_CAP_DETAIL = "cost cap"
+COST_LEDGER_DETAIL = "cost ledger"
+COST_WARNINGS_SHOWN: set[str] = set()
+"""Ledger paths whose 80 % notice this process has printed (one line per run)."""
+LEDGER_WRITE_FAILURES: list[str] = []
+"""Ledger lines this process could not write. Once one is here, ``cost_gate``
+refuses every further billable call of the process."""
+
+
+def _provider_of(config: AppConfig) -> ProviderMeta | None:
+    external = config.external
+    if external is None:
+        return None
+    return ProviderMeta(external.provider_host, external.model_id, None)
+
+
+def _cost_notice(ledger: cost.CostLedger, total: Fraction) -> None:
+    """One line on standard error, once per ledger and process, when the total is
+    over ``WARN_SHARE`` of the cap."""
+    key = str(ledger.path)
+    if total > cost.COST_CAP_USD * cost.WARN_SHARE and key not in COST_WARNINGS_SHOWN:
+        COST_WARNINGS_SHOWN.add(key)
+        share = cost.WARN_SHARE * 100
+        print(
+            f"mda: cost notice: the external cost ledger total is {cost.usd_text(total)} USD,"
+            f" over {share} % of the {cost.usd_text(cost.COST_CAP_USD)} USD cap",
+            file=sys.stderr,
+        )
+
+
+def cost_gate(config: AppConfig) -> tuple[cost.CostLedger | None, Failure | None]:
+    """Before calling a billable extractor: the ledger to charge, or the failure
+    to record instead of calling (no ledger, a ledger that cannot be read, or a
+    total at or above the cap). A configuration that is not billable passes."""
+    if not config.billable:
+        return None, None
+    meta = _provider_of(config)
+    if LEDGER_WRITE_FAILURES:
+        detail = (
+            f"{COST_LEDGER_DETAIL}: an earlier cost of this process could not be recorded"
+            f" ({len(LEDGER_WRITE_FAILURES)} line(s) on standard error); the provider was"
+            " not called"
+        )
+        return None, Failure(FailureKind.PROVIDER_ERROR, detail, None, None, meta)
+    try:
+        ledger = cost.CostLedger.from_env()
+        total = ledger.total()
+    except cost.LedgerError as error:
+        detail = f"{COST_LEDGER_DETAIL}: {error}; the provider was not called"
+        return None, Failure(FailureKind.PROVIDER_ERROR, detail, None, None, meta)
+    _cost_notice(ledger, total)
+    if total >= cost.COST_CAP_USD:
+        detail = (
+            f"{COST_CAP_DETAIL}: the cost ledger total {cost.usd_text(total)} USD is at or over"
+            f" the {cost.usd_text(cost.COST_CAP_USD)} USD cap; the provider was not called"
+        )
+        return None, Failure(FailureKind.PROVIDER_ERROR, detail, None, None, meta)
+    return ledger, None
+
+
+def charge(ledger: cost.CostLedger, config: AppConfig, outcome: ExtractOutcome) -> ExtractOutcome:
+    """After calling a billable extractor: append one ledger line when the outcome
+    reports billed tokens, success or failure. A line that cannot be written turns
+    the outcome into a ``provider_error`` failure (the raw response, usage and
+    metadata are kept), so a call is never kept without its cost on record."""
+    usage = outcome.usage
+    external = config.external
+    if external is None or not cost.billed_tokens(usage) or usage is None:
+        return outcome
+    usd = cost.usd_for(external.model_id, usage)
+    meta = outcome.provider_meta
+    request_id = None if meta is None or meta.request_id is None else storable(meta.request_id)
+    entry: dict[str, JsonValue] = {
+        "ts": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "source": "mda",
+        "config_id": config.config_id,
+        "provider_host": external.provider_host if meta is None else storable(meta.provider_host),
+        "model_id": external.model_id if meta is None else storable(meta.model_id),
+        "request_id": request_id,
+        **{key: usage.get(key, 0) for key in cost.BILLED_KEYS},
+        "usd": cost.usd_text(usd),
+    }
+    try:
+        total = ledger.append(entry)
+    except cost.LedgerTotalUnknown:
+        # The line is on record; the next cost_gate refuses the unreadable ledger.
+        return outcome
+    except cost.LedgerError as error:
+        line = cost.ledger_line(entry)
+        LEDGER_WRITE_FAILURES.append(line)
+        if isinstance(error, cost.LedgerWriteUncertain):
+            # The line may be in the ledger already: adding it blindly could count
+            # the call twice.
+            advice = (
+                f"this line may already be in the ledger ({error}); look for its ts"
+                f" {entry['ts']} and request_id {entry['request_id']} there and add it by"
+                f" hand only if it is missing: {line}"
+            )
+        else:
+            advice = f"this line could not be written ({error}); add it by hand: {line}"
+        print(f"mda: cost ledger: {advice}", file=sys.stderr)
+        detail = (
+            f"{COST_LEDGER_DETAIL}: the cost of this call ({cost.usd_text(usd)} USD) could not"
+            f" be recorded: {error}"
+        )
+        return Failure(
+            FailureKind.PROVIDER_ERROR,
+            detail,
+            outcome.raw_response or None,
+            usage,
+            outcome.provider_meta,
+        )
+    _cost_notice(ledger, total)
+    return outcome
+
+
+def _spent(extractor: Extractor) -> dict[str, int] | None:
+    """The tokens an external extractor has reported in its current ``extract``."""
+    if isinstance(extractor, ExternalExtractor):
+        return dict(extractor.spent) or None
+    return None
+
+
 def _call(extractor: Extractor, claimed: ClaimedJob, config: AppConfig) -> ExtractOutcome:
     if connection.in_atomic_block:
         raise RuntimeError("an extractor must not be called inside a database transaction")
@@ -443,15 +585,37 @@ def _call(extractor: Extractor, claimed: ClaimedJob, config: AppConfig) -> Extra
         pages = _read_pages(claimed)
     except OSError as error:
         return Failure(FailureKind.INTERRUPTED, f"page images unavailable: {error}", None)
+    ledger, refused = cost_gate(config)
+    if refused is not None:
+        return refused
     try:
         returned: object = extractor.extract(pages, config.options(claimed.doc_type_hint))
     except Exception as error:
-        return Failure(
+        outcome: ExtractOutcome = Failure(
             FailureKind.PROVIDER_ERROR,
             f"the extractor raised {type(error).__name__}: {error}",
             None,
+            _spent(extractor),
+            _provider_of(config),
         )
-    return checked_outcome(returned)
+    except BaseException:
+        # Interrupted (Ctrl-C) during the call: what the provider reported so far
+        # still goes on the ledger before the interruption goes on.
+        if ledger is not None:
+            stopped = Failure(
+                FailureKind.INTERRUPTED,
+                "interrupted during the call",
+                None,
+                _spent(extractor),
+                _provider_of(config),
+            )
+            charge(ledger, config, stopped)
+        raise
+    else:
+        outcome = checked_outcome(returned)
+    if ledger is not None:
+        outcome = charge(ledger, config, outcome)
+    return outcome
 
 
 def _usage_ok(usage: object) -> bool:

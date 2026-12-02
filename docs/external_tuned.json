@@ -1,0 +1,12 @@
+{
+  "extractor": "external",
+  "provider": "anthropic",
+  "base_url": "https://api.anthropic.com",
+  "model_id": "claude-opus-5-5",
+  "sdk_version": "2.15.0",
+  "prompt_version": "v1",
+  "max_long_edge": 1624,
+  "effort": "medium",
+  "max_tokens": 16000,
+  "contract_version": "0.2.0"
+}

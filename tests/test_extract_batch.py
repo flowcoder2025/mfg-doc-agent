@@ -18,7 +18,7 @@ from pathlib import Path
 import mdcontract
 import pytest
 from mdcontract.enums import DocStatus, FailureKind, OracleMode, RunCommand
-from mdcontract.layout import load_run_dir, page_files
+from mdcontract.layout import load_raw_responses, load_run_dir, page_files
 from mdcontract.run import RunOutput
 from pydantic import JsonValue
 
@@ -75,8 +75,31 @@ def check_run(out: Path, pages: dict[str, list[bytes]], config: dict[str, JsonVa
         for n, data in enumerate(pages[ident], start=1)
     ]
     assert sorted(p.name for p in out.iterdir()) == sorted(
-        ["run.json", *(f"doc-{ident}.json" for ident in pages)]
+        [
+            "run.json",
+            *(f"doc-{ident}.json" for ident in pages),
+            *(f"raw-{ident}.json" for ident in pages),
+        ]
     )
+    # Every document has its raw response file, and it reads back as the contract's
+    # RawResponses naming its own document.
+    raws = load_raw_responses(out)
+    assert sorted(r.doc for r in raws) == sorted(pages)
+    # The last call of a document agrees with its doc file: success for an
+    # extraction, the failure's kind for a failed read, except that a complete
+    # answer stays success when the job failed after it for its own reasons (its
+    # cost or result could not be recorded).
+    last = {r.doc: r.attempts[-1].outcome for r in raws if r.attempts}
+    after_the_call = {FailureKind.PROVIDER_ERROR, FailureKind.INTERRUPTED}
+    for doc in run.docs:
+        if doc.doc not in last:
+            continue
+        if doc.failure is None:
+            assert last[doc.doc] == "success"
+        elif last[doc.doc] == "success":
+            assert doc.failure.kind in after_the_call
+        else:
+            assert last[doc.doc] == doc.failure.kind
     return run
 
 

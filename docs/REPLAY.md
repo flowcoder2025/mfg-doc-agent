@@ -66,6 +66,51 @@ model_output_text, raw_response, usage, provider_meta, detail=None)` and
 `write_record` build and write a file (WI-008 uses them; the classification is an
 argument, made by the provider layer).
 
+## Building records from an external run
+
+`mda/replay_build.py` writes the store from an `extract-batch` run of the
+external extractor (the demonstration scenes' documents, plan 5.2):
+
+```sh
+source <work folder>/env.sh   # outside a Claude Code session
+uv run python -m mda.replay_build <batch folder> <run folder> [--store tests/replay] [--replace]
+```
+
+`<batch folder>` is the input given to `mda extract-batch` and `<run folder>` its
+`--out`. For each document whose `raw-<doc_id>.json` records a provider call,
+the last call (the one whose answer the extractor kept) becomes one record:
+
+* `key` and `page_sha256` from the batch's page bytes, which must have the
+  SHA-256 that `run.json` lists for that document (the bytes the extractor
+  received; an image scaled for the request does not change them);
+* `outcome` the provider layer's classification of that call: for a call it took
+  (the raw file says `success`, or `malformed` when the run's shared checks then
+  refused the text) with a complete message (its `stop_reason` is set),
+  `mda.extract.provider_anthropic.classify` on that message, so a refused text is
+  recorded as `success` and replaying runs the checks again; a document whose cost
+  could not be recorded is `success` in the raw file and recorded as `success`.
+  Every other call keeps the raw file's outcome: a timeout, an HTTP or transport
+  error, and a stream that ended without `message_stop` (`provider_error`, even
+  after a complete `message_delta`), so none of them is replayed as a success;
+* `model_output_text` the text of the message's text blocks, `raw_response` the
+  message (or the error body), `usage` its whole token counts;
+* `provider_meta`: the host of the run's `base_url`, the model the message names,
+  and `request_id` null (the request ID is a response header, not in the body);
+* `detail` the run's failure detail when the document failed with the same kind,
+  otherwise null.
+
+A document without a recorded call (a cost cap, for example) is listed as skipped.
+
+The key does not see the document kind a person chose before a re-read: the
+external extractor sends it as a sentence in `system` (docs/EXTERNAL.md), but the
+key is made from the page bytes alone, so the store cannot hold a hinted and an
+unhinted answer for the same pages, and a replay answers both alike. The records
+are built from `extract-batch` runs, which carry no hint.
+An existing record is kept, and the command stops with exit code 1, unless
+`--replace` is given. Records are written with `make_record` and `write_record`.
+`tests/test_external_process.py` builds records from a fake provider's answers
+and checks that replaying them gives the same results.
+
 ## What the replay extractor returns
 
 * no file for the key: `Failure(provider_error, "no stored response for key ...")`;

@@ -12,6 +12,9 @@ The caller provides an empty database and data folder (``mda.cli`` makes a
 temporary one). A document the upload refuses ends the command with an error
 before anything is written to the output folder: the batch folder is the bench's
 input and every page there is a PNG that fits the box.
+
+Each document also gets ``raw-<doc_id>.json`` (``mda.rawfiles``): the provider's
+responses of its newest job, every call in order, with no request, header or key.
 """
 
 import contextlib
@@ -28,14 +31,24 @@ import mdcontract
 from mdcontract.enums import DocStatus, FailureKind, OracleMode, RunCommand
 from mdcontract.extraction import ExtractionResult
 from mdcontract.layout import batch_doc_dir, batch_docs, page_files
-from mdcontract.run import RUN_FILE, DocOutput, Failure, PageHash, RunInfo, doc_file_name
+from mdcontract.run import (
+    RUN_FILE,
+    DocOutput,
+    Failure,
+    PageHash,
+    RawResponses,
+    RunInfo,
+    doc_file_name,
+    raw_file_name,
+)
 
 from mda.cli import OutputPathError, output_problem, output_target
 from mda.config import REPO_ROOT, AppConfig
 from mda.extract import Extractor
-from mda.jobs import run_pending, upload, worker_lock
+from mda.jobs import data_dir, run_pending, upload, worker_lock
 from mda.models import Document, Extraction, Job, JobStatus, Page
 from mda.pages import UploadFile, UploadRejected
+from mda.rawfiles import raw_responses, raw_text
 
 BATCH_ACTOR = "extract-batch"
 UNKNOWN_COMMIT = "unknown"
@@ -111,6 +124,17 @@ def doc_output(ident: str, document: Document) -> DocOutput:
         failure = Failure(kind=FailureKind(job.failure_kind), detail=job.failure_detail)
         return DocOutput(doc=ident, extraction=None, failure=failure)
     raise BatchError(f"{ident}: status {status.value} after the batch ran")
+
+
+def doc_raw_responses(ident: str, document: Document) -> RawResponses:
+    """``raw-<doc_id>.json`` for the document's newest job."""
+    job = Job.objects.filter(document=document).order_by("-id").first()
+    if job is None:
+        raise BatchError(f"{ident}: no read job")
+    try:
+        return raw_responses(ident, job, data_dir())
+    except (OSError, ValueError) as error:
+        raise BatchError(f"{ident}: raw response file: {error}") from error
 
 
 def _remove_staging(staging: Path) -> str | None:
@@ -190,10 +214,12 @@ def run_extract_batch(
                 raise BatchError(f"{doc.ident}: upload refused: {error}") from error
         run_pending(lock, extractor, config)
     outputs: list[DocOutput] = []
+    raws: list[RawResponses] = []
     hashes: list[PageHash] = []
     for doc in docs:
         document = Document.objects.get(pk=documents[doc.ident].pk)
         outputs.append(doc_output(doc.ident, document))
+        raws.append(doc_raw_responses(doc.ident, document))
         for page in Page.objects.filter(document=document).order_by("no"):
             hashes.append(PageHash(doc=doc.ident, page=page.no, sha256=page.sha256))
     run = RunInfo(
@@ -208,6 +234,7 @@ def run_extract_batch(
         pages=hashes,
     )
     contents = {doc_file_name(o.doc): o.model_dump_json(indent=2) + "\n" for o in outputs}
+    contents.update({raw_file_name(r.doc): raw_text(r) for r in raws})
     contents[RUN_FILE] = run.model_dump_json(indent=2) + "\n"
     publish(contents, out_dir)
     return outputs

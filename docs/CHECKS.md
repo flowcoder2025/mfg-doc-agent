@@ -323,6 +323,40 @@ class pattern; `:=` in a lambda's body (not the class's) passing; and
 Status: runs on real code since WI-007 (`ExtractOptions`, the replay and fake
 extractors, the shared post-processing in `mda/extract/`).
 
+## Extractor call sites and the provider SDK (WI-008)
+
+`tools/repo_rules/extract_call_sites.py`, `tests/structure/test_extract_call_sites.py`.
+The cost ceiling and ledger are kept by the read job layer around each extractor
+call (docs/cost.md); this check keeps calls and the SDK where that holds. It reads
+the application's Python files only: `mda/`, `scripts/` and `manage.py` (tests,
+`tools/` and `vendor/` are not the application).
+
+* C1: an attribute named `extract` is read (called, passed on, stored) only in
+  `mda/jobs.py`; so is `getattr(x, "extract")` with that constant name. A `def
+  extract` is not a read, and the package path `mda.extract` (an import and its
+  use through the import's name) is not an attribute of an extractor.
+* C2: `anthropic`, `httpx2` and `httpx` (and their submodules) are imported only
+  in `mda/extract/provider_anthropic.py`, by `import`, `from ... import`, or
+  `importlib.import_module` / `__import__` with a constant name. A dynamic import
+  whose target is not a constant is refused, since it cannot be checked.
+* Honest code that must pass (tested first): the job layer's call, the provider
+  layer's imports, `def extract` methods, `import mda.extract.fake` and its use,
+  `from mda import extract`, `importlib.metadata.version("anthropic")` (a string,
+  not an import), the words in docstrings, comments and other names, and tests
+  and tools that call `extract` or import `httpx2`. Planted failures: calls,
+  bound-method values, `getattr`, `functools.partial` of `extract` in other
+  modules (also in the extractor package, `scripts/` and `manage.py`), and each
+  import form of the three packages elsewhere, inside a function too.
+* Not seen (code written to hide a call gets past it; the reviews look for that):
+  an `extract` reached by a name built at run time, through `getattr` or
+  `import_module` under another name, `operator.attrgetter`,
+  `operator.methodcaller`, `__getattribute__` or `vars()`; the provider layer
+  called directly (`AnthropicLayer(...).call`, an extractor's `_layer` or
+  `_one_call`); the SDK's names re-exported by an allowed module; the SDK reached
+  through an object handed over; a library method of the same name
+  (`zipfile.ZipFile.extract` would be refused; none is used).
+* Status: runs on real code (one call site, one SDK module).
+
 ## Answer, case and form files (T-CON 5)
 
 `tools/repo_rules/forbidden_files.py`. Data suffixes are `.yaml`, `.yml` and
