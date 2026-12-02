@@ -1,0 +1,27 @@
+case_id: scene-1
+initial_state:
+  purchase_orders:
+  - number: PO-2611-1639
+    partner: '4158173048'
+    order_date: '2026-11-04'
+    closed: false
+    lines:
+    - line_no: 1
+      item: EL-3103
+      unit: EA
+      qty: '100'
+      unit_price: '4600'
+      due_date: '2026-11-25'
+      initial_received_qty: '0'
+  price_lists: []
+steps:
+- op: process
+  doc: 3fzwt
+- op: approve
+  doc: 3fzwt
+  reason: null
+- op: process
+  doc: 7tr8v
+- op: approve
+  doc: 7tr8v
+  reason: null

@@ -1,0 +1,34 @@
+case_id: scene-4
+initial_state:
+  purchase_orders:
+  - number: PO-2611-5062
+    partner: '2128140633'
+    order_date: '2026-11-19'
+    closed: false
+    lines:
+    - line_no: 1
+      item: SM-1201
+      unit: EA
+      qty: '120'
+      unit_price: '3300'
+      due_date: '2026-12-03'
+      initial_received_qty: '0'
+    - line_no: 2
+      item: FS-1103
+      unit: EA
+      qty: '2000'
+      unit_price: '19'
+      due_date: '2026-12-03'
+      initial_received_qty: '0'
+  price_lists: []
+steps:
+- op: process
+  doc: hhfkg
+- op: approve
+  doc: hhfkg
+  reason: null
+- op: process
+  doc: qfv73
+- op: hold
+  doc: qfv73
+  reason: 같은 명세서 파일이 다시 올라왔다

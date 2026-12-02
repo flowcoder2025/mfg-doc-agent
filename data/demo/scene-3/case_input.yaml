@@ -1,0 +1,33 @@
+case_id: scene-3
+initial_state:
+  purchase_orders:
+  - number: PO-2610-4077
+    partner: '2128140633'
+    order_date: '2026-10-15'
+    closed: false
+    lines:
+    - line_no: 1
+      item: FS-1101
+      unit: EA
+      qty: '3000'
+      unit_price: '48'
+      due_date: '2026-10-29'
+      initial_received_qty: '0'
+    - line_no: 2
+      item: SM-1203
+      unit: EA
+      qty: '60'
+      unit_price: '7600'
+      due_date: '2026-10-29'
+      initial_received_qty: '0'
+  price_lists: []
+steps:
+- op: process
+  doc: sh3rf
+- op: edit
+  doc: sh3rf
+  path: line:p1-2.amount
+  value: '456000'
+- op: approve
+  doc: sh3rf
+  reason: null

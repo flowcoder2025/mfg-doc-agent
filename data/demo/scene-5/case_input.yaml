@@ -1,0 +1,34 @@
+case_id: scene-5
+initial_state:
+  purchase_orders:
+  - number: PO-2611-2703
+    partner: '4158173048'
+    order_date: '2026-11-12'
+    closed: false
+    lines:
+    - line_no: 1
+      item: EL-3101
+      unit: BOX
+      qty: '6'
+      unit_price: '14000'
+      due_date: '2026-11-26'
+      initial_received_qty: '0'
+    - line_no: 2
+      item: EL-3102
+      unit: EA
+      qty: '300'
+      unit_price: '330'
+      due_date: '2026-11-26'
+      initial_received_qty: '0'
+  price_lists: []
+steps:
+- op: process
+  doc: 6m8tb
+- op: choose
+  doc: 6m8tb
+  kind: po
+  target: doc
+  value: PO-2611-2703
+- op: approve
+  doc: 6m8tb
+  reason: null

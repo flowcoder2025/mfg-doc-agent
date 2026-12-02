@@ -1,0 +1,55 @@
+{
+  "format_version": 2,
+  "key": "9ad1ee288ff0f9a85341c7ed31b00a7e0261c46593a8c3452dd697c2417aab63",
+  "page_sha256": [
+    "7adb56357d4fa4bf1b595761a4425c634270e7004a66708231498d9738dcf51e"
+  ],
+  "outcome": "success",
+  "detail": null,
+  "model_output_text": "{\"doc_type\":\"delivery_note\",\"header\":{\"buyer_biz_no\":{\"evidence_text\":null,\"page\":null,\"status\":\"absent\",\"value\":null},\"buyer_name\":{\"evidence_text\":\"토끼별정밀 주식회사\",\"page\":1,\"status\":\"read\",\"value\":\"토끼별정밀 주식회사\"},\"delivery_place\":{\"evidence_text\":null,\"page\":null,\"status\":\"absent\",\"value\":null},\"doc_number\":{\"evidence_text\":\"TS-2611-8350\",\"page\":1,\"status\":\"read\",\"value\":\"TS-2611-8350\"},\"due_date\":{\"evidence_text\":null,\"page\":null,\"status\":\"absent\",\"value\":null},\"issue_date\":{\"evidence_text\":\"26.11.26\",\"page\":1,\"status\":\"read\",\"value\":\"2026-11-26\"},\"po_number\":{\"evidence_text\":\"발주 PO-2611-5062\",\"page\":1,\"status\":\"read\",\"value\":\"PO-2611-5062\"},\"supplier_biz_no\":{\"evidence_text\":\"2128140633\",\"page\":1,\"status\":\"read\",\"value\":\"2128140633\"},\"supplier_name\":{\"evidence_text\":\"고래섬상사\",\"page\":1,\"status\":\"read\",\"value\":\"고래섬상사\"},\"supply_amount\":{\"evidence_text\":null,\"page\":null,\"status\":\"absent\",\"value\":null},\"tax_amount\":{\"evidence_text\":null,\"page\":null,\"status\":\"absent\",\"value\":null},\"total_amount\":{\"evidence_text\":\"434000\",\"page\":1,\"status\":\"read\",\"value\":\"434000\"}},\"lines\":[{\"amount\":{\"evidence_text\":\"396,000\",\"page\":1,\"status\":\"read\",\"value\":\"396000\"},\"item_code\":{\"evidence_text\":\"SM-1201\",\"page\":1,\"status\":\"read\",\"value\":\"SM-1201\"},\"item_name\":{\"evidence_text\":\"L형 브래킷\",\"page\":1,\"status\":\"read\",\"value\":\"L형 브래킷\"},\"note\":{\"evidence_text\":\"발주 PO-2611-5062\",\"page\":1,\"status\":\"read\",\"value\":\"발주 PO-2611-5062\"},\"page\":1,\"qty\":{\"evidence_text\":\"120\",\"page\":1,\"status\":\"read\",\"value\":\"120\"},\"spec\":{\"evidence_text\":\"SPCC 2T 60x40\",\"page\":1,\"status\":\"read\",\"value\":\"SPCC 2T 60x40\"},\"unit\":{\"evidence_text\":\"EA\",\"page\":1,\"status\":\"read\",\"value\":\"EA\"},\"unit_price\":{\"evidence_text\":\"3,300\",\"page\":1,\"status\":\"read\",\"value\":\"3300\"}},{\"amount\":{\"evidence_text\":\"38,000\",\"page\":1,\"status\":\"read\",\"value\":\"38000\"},\"item_code\":{\"evidence_text\":\"FS-1103\",\"page\":1,\"status\":\"read\",\"value\":\"FS-1103\"},\"item_name\":{\"evidence_text\":\"평와셔\",\"page\":1,\"status\":\"read\",\"value\":\"평와셔\"},\"note\":{\"evidence_text\":null,\"page\":null,\"status\":\"absent\",\"value\":null},\"page\":1,\"qty\":{\"evidence_text\":\"2,000\",\"page\":1,\"status\":\"read\",\"value\":\"2000\"},\"spec\":{\"evidence_text\":\"M8\",\"page\":1,\"status\":\"read\",\"value\":\"M8\"},\"unit\":{\"evidence_text\":\"EA\",\"page\":1,\"status\":\"read\",\"value\":\"EA\"},\"unit_price\":{\"evidence_text\":\"19\",\"page\":1,\"status\":\"read\",\"value\":\"19\"}}],\"schema_version\":\"1\"}",
+  "raw_response": {
+    "id": "msg_011ChdG7rAaZA4DPEqCVLYw5",
+    "container": null,
+    "content": [
+      {
+        "text": "{\"doc_type\":\"delivery_note\",\"header\":{\"buyer_biz_no\":{\"evidence_text\":null,\"page\":null,\"status\":\"absent\",\"value\":null},\"buyer_name\":{\"evidence_text\":\"토끼별정밀 주식회사\",\"page\":1,\"status\":\"read\",\"value\":\"토끼별정밀 주식회사\"},\"delivery_place\":{\"evidence_text\":null,\"page\":null,\"status\":\"absent\",\"value\":null},\"doc_number\":{\"evidence_text\":\"TS-2611-8350\",\"page\":1,\"status\":\"read\",\"value\":\"TS-2611-8350\"},\"due_date\":{\"evidence_text\":null,\"page\":null,\"status\":\"absent\",\"value\":null},\"issue_date\":{\"evidence_text\":\"26.11.26\",\"page\":1,\"status\":\"read\",\"value\":\"2026-11-26\"},\"po_number\":{\"evidence_text\":\"발주 PO-2611-5062\",\"page\":1,\"status\":\"read\",\"value\":\"PO-2611-5062\"},\"supplier_biz_no\":{\"evidence_text\":\"2128140633\",\"page\":1,\"status\":\"read\",\"value\":\"2128140633\"},\"supplier_name\":{\"evidence_text\":\"고래섬상사\",\"page\":1,\"status\":\"read\",\"value\":\"고래섬상사\"},\"supply_amount\":{\"evidence_text\":null,\"page\":null,\"status\":\"absent\",\"value\":null},\"tax_amount\":{\"evidence_text\":null,\"page\":null,\"status\":\"absent\",\"value\":null},\"total_amount\":{\"evidence_text\":\"434000\",\"page\":1,\"status\":\"read\",\"value\":\"434000\"}},\"lines\":[{\"amount\":{\"evidence_text\":\"396,000\",\"page\":1,\"status\":\"read\",\"value\":\"396000\"},\"item_code\":{\"evidence_text\":\"SM-1201\",\"page\":1,\"status\":\"read\",\"value\":\"SM-1201\"},\"item_name\":{\"evidence_text\":\"L형 브래킷\",\"page\":1,\"status\":\"read\",\"value\":\"L형 브래킷\"},\"note\":{\"evidence_text\":\"발주 PO-2611-5062\",\"page\":1,\"status\":\"read\",\"value\":\"발주 PO-2611-5062\"},\"page\":1,\"qty\":{\"evidence_text\":\"120\",\"page\":1,\"status\":\"read\",\"value\":\"120\"},\"spec\":{\"evidence_text\":\"SPCC 2T 60x40\",\"page\":1,\"status\":\"read\",\"value\":\"SPCC 2T 60x40\"},\"unit\":{\"evidence_text\":\"EA\",\"page\":1,\"status\":\"read\",\"value\":\"EA\"},\"unit_price\":{\"evidence_text\":\"3,300\",\"page\":1,\"status\":\"read\",\"value\":\"3300\"}},{\"amount\":{\"evidence_text\":\"38,000\",\"page\":1,\"status\":\"read\",\"value\":\"38000\"},\"item_code\":{\"evidence_text\":\"FS-1103\",\"page\":1,\"status\":\"read\",\"value\":\"FS-1103\"},\"item_name\":{\"evidence_text\":\"평와셔\",\"page\":1,\"status\":\"read\",\"value\":\"평와셔\"},\"note\":{\"evidence_text\":null,\"page\":null,\"status\":\"absent\",\"value\":null},\"page\":1,\"qty\":{\"evidence_text\":\"2,000\",\"page\":1,\"status\":\"read\",\"value\":\"2000\"},\"spec\":{\"evidence_text\":\"M8\",\"page\":1,\"status\":\"read\",\"value\":\"M8\"},\"unit\":{\"evidence_text\":\"EA\",\"page\":1,\"status\":\"read\",\"value\":\"EA\"},\"unit_price\":{\"evidence_text\":\"19\",\"page\":1,\"status\":\"read\",\"value\":\"19\"}}],\"schema_version\":\"1\"}",
+        "type": "text"
+      }
+    ],
+    "diagnostics": null,
+    "model": "claude-opus-5-5",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "inference_geo": "global",
+      "input_tokens": 5981,
+      "output_tokens": 1125,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard",
+      "speed": "standard"
+    }
+  },
+  "usage": {
+    "input_tokens": 5981,
+    "output_tokens": 1125,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0,
+    "thinking_tokens": 0
+  },
+  "provider_meta": {
+    "provider_host": "api.anthropic.com",
+    "model_id": "claude-opus-5-5",
+    "request_id": null
+  }
+}

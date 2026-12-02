@@ -1,0 +1,29 @@
+case_id: scene-2
+initial_state:
+  purchase_orders:
+  - number: PO-2609-8002
+    partner: '3078625196'
+    order_date: '2026-09-28'
+    closed: false
+    lines:
+    - line_no: 1
+      item: PK-2101
+      unit: EA
+      qty: '200'
+      unit_price: '1150'
+      due_date: '2026-10-12'
+      initial_received_qty: '0'
+    - line_no: 2
+      item: PK-2104
+      unit: EA
+      qty: '300'
+      unit_price: '850'
+      due_date: '2026-10-12'
+      initial_received_qty: '0'
+  price_lists: []
+steps:
+- op: process
+  doc: ccvtv
+- op: approve
+  doc: ccvtv
+  reason: null
