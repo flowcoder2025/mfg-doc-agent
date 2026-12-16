@@ -22,8 +22,9 @@ fake extractors need neither.
 
 ``mda run-case <case input folder> --level clean|scan --config <file> --out
 <folder> [--oracle <folder>] [--oracle-before-last]``: the same conventions, plus
-exit code 3 for a case with an approve or hold step (WI-011) and 4 for a case
-input that cannot run; both write nothing (docs/RUN_CASE.md has the table). When
+exit code 4 for a case input that cannot run, which writes nothing
+(docs/RUN_CASE.md has the table). Every step runs, approve and hold included
+(``mda.ledger``, WI-011). When
 a document is to be read by the external extractor (no ``--oracle``, or the
 last document with ``--oracle-before-last``), the environment above is checked
 first, with the same exit code 2. ``--oracle`` alone needs neither variable: a
@@ -39,21 +40,30 @@ is not a usable world.
 import argparse
 import os
 import secrets
-import signal
 import stat
 import sys
 import tempfile
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
-from types import FrameType
 
 from mdcontract.enums import Level
 
 from mda import __version__
+from mda.sigterm import SIGTERM_EXIT, exit_on_sigterm, hold_off_sigterm
+
+# Re-exported: mda.batch imports ``hold_off_sigterm`` from here. The handler itself lives in
+# mda/sigterm.py, one module whether the command runs as ``mda`` or ``python -m mda.cli``.
+__all__ = [
+    "SIGTERM_EXIT",
+    "OutputPathError",
+    "hold_off_sigterm",
+    "main",
+    "output_problem",
+    "output_target",
+]
 
 EXIT_BAD_INPUT = 4
-EXIT_NOT_IMPLEMENTED = 3
 EXIT_USAGE = 2
 EXIT_FAILED = 1
 
@@ -134,44 +144,6 @@ def output_problem(out_dir: str | Path) -> str | None:
     except OSError as error:
         return f"{target.name}: {error}"
     return f"{target.name} already exists (--out must be a path that does not exist)"
-
-
-SIGTERM_EXIT = 128 + signal.SIGTERM
-
-
-def _stop(signum: int, frame: FrameType | None) -> None:
-    """The SIGTERM handler while a command runs: ignore any further SIGTERM (the cleanup
-    that follows must not be cut short), then end like an interrupt."""
-    del frame
-    signal.signal(signal.SIGTERM, signal.SIG_IGN)
-    raise SystemExit(128 + signum)
-
-
-@contextmanager
-def _exit_on_sigterm() -> Iterator[None]:
-    """SIGTERM ends the command the way an interrupt does: ``SystemExit(143)`` unwinds
-    the stack, so the temporary folder (its database and data folder) and a hidden staging
-    folder next to ``--out`` are removed on the way out, and nothing is published. Once
-    the cleanup has begun (``hold_off_sigterm``), SIGTERM is ignored, so it cannot stop a
-    removal half way. The previous handler is restored afterwards."""
-    try:
-        previous = signal.signal(signal.SIGTERM, _stop)
-    except ValueError:  # pragma: no cover - not the main thread: leave signals alone
-        yield
-        return
-    try:
-        yield
-    finally:
-        signal.signal(signal.SIGTERM, previous)
-
-
-def hold_off_sigterm() -> None:
-    """Called where a removal of the temporary or staging folder begins: while a command's
-    SIGTERM handler is set (``_exit_on_sigterm``), SIGTERM is ignored from here on, so the
-    removal is not cut short. The command ends right after; ``_exit_on_sigterm`` puts the
-    previous handler back. Outside a command (a test calling ``publish``) nothing changes."""
-    if signal.getsignal(signal.SIGTERM) is _stop:
-        signal.signal(signal.SIGTERM, signal.SIG_IGN)
 
 
 @contextmanager
@@ -273,12 +245,11 @@ def load_master_command(world_file: Path) -> int:
 
 
 def run_case_command(args: argparse.Namespace) -> int:
-    """``mda run-case``: every check that needs no database first (the exit codes 2, 3
-    and 4 write nothing), then a new database in a temporary folder for the run."""
+    """``mda run-case``: every check that needs no database first (the exit codes 2 and 4
+    write nothing), then a new database in a temporary folder for the run."""
     from mda.case_files import (
         WORLD_FILE,
         CaseInputError,
-        StepsNotImplemented,
         master_data_problems,
         oracle_mode,
         read_case,
@@ -310,9 +281,6 @@ def run_case_command(args: argparse.Namespace) -> int:
     mode = oracle_mode(oracle_dir is not None, bool(args.oracle_before_last))
     try:
         files = read_case(case_dir, oracle_dir, mode)
-    except StepsNotImplemented as error:
-        print(f"{name}: {error}; nothing written", file=sys.stderr)
-        return EXIT_NOT_IMPLEMENTED
     except CaseInputError as error:
         print(f"{name}: {error}; nothing written", file=sys.stderr)
         return EXIT_BAD_INPUT
@@ -381,14 +349,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         if not batch_dir.is_dir():
             print(f"mda extract-batch: {batch_dir.name} is not a folder", file=sys.stderr)
             return EXIT_USAGE
-        with _exit_on_sigterm():
+        with exit_on_sigterm():
             return extract_batch(batch_dir, Path(args.config), out_dir)
     if unknown:
         parser.error(f"unrecognized arguments: {' '.join(unknown)}")
     if command == "load-master":
         return load_master_command(Path(args.world_file))
     if command == "run-case":
-        with _exit_on_sigterm():
+        with exit_on_sigterm():
             return run_case_command(args)
     print(f"mda {command}: unknown command", file=sys.stderr)
     return EXIT_USAGE

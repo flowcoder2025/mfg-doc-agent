@@ -9,7 +9,8 @@ the result), `mda/reconcile_inputs.py` (the input values and their canonical con
 WI-010a built the function and its inputs. WI-010b fills the inputs from the database
 (master data tables, `load-master`, `run-case`, the functions that write edits, choices and
 confirmed quantities). WI-011 reads `DecisionSnapshot` instead of reconciling approved and
-held documents. WI-015 adds the outbound rules.
+held documents, and approval writes the allocations (`docs/LEDGER.md`). WI-015 adds the
+outbound rules.
 
 ## The function
 
@@ -151,5 +152,6 @@ status, so "a read that failed" and "a copy uploaded later" do not reach `prior`
 It reads all of them in one read transaction (`read_snapshot`, one point in time); WI-011's
 approve calls it inside its own `BEGIN IMMEDIATE` write transaction, which is then the
 snapshot. `docs/RUN_CASE.md` has the details, the functions that write edits, choices and
-confirmed quantities, and `mda run-case`. Still to come: reading a `DecisionSnapshot` for approved and
-held documents and writing what approval allocates (`links[].qty_base`), both WI-011.
+confirmed quantities, and `mda run-case`. An approved or held document's result is read from
+its `DecisionSnapshot`, and approval writes what it allocates (`links[].qty_base`) as
+`Allocation` rows (`docs/LEDGER.md`).

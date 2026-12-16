@@ -15,10 +15,14 @@ state (``mda.master.load_master``), runs the steps in order and publishes the ru
   write those functions refuse (a line the read did not give, a document whose read
   failed) leaves the document as it was; the step's output shows that state and the
   refusal is reported on standard error. The run goes on.
+* approve, hold: ``mda.ledger.approve`` and ``hold`` (the functions the screen calls), with
+  the ``row_version`` and digest of the document's review screen opened right before the
+  step (``mda.review_inputs.review_view``, K27). Their result is the step's ``outcome``.
 * After every step, ``step-<n>.json`` (``StepOutput``): the acted-on document's status, its
   newest extraction or its read failure, its reconciliation
-  (``mda.review_inputs.reconcile_document``; none for a failed read, K26) and every
-  purchase order line's remaining and over quantities (K15).
+  (``mda.review_inputs.reconcile_document``: the decision snapshot of an approved or held
+  document; none for a failed read, K26), the outcome of an approve or hold step, and every
+  purchase order line's remaining and over quantities from the ledger now (K15).
 * ``raw-<doc_id>.json`` (``RawResponses``, ``mda.rawfiles``, as ``extract-batch`` writes
   it) for every document the configured extractor read; none for a document given with
   ``--oracle``.
@@ -44,11 +48,12 @@ from mdcontract.case import (
     HoldStep,
     ProcessStep,
 )
-from mdcontract.enums import DocStatus, FailureKind, Level, RunCommand
+from mdcontract.enums import ActionOutcome, DocStatus, FailureKind, Level, RunCommand
 from mdcontract.extraction import ExtractionResult
 from mdcontract.layout import load_run_dir
 from mdcontract.run import (
     RUN_FILE,
+    DocOutput,
     PageHash,
     RunInfo,
     RunOutput,
@@ -56,6 +61,7 @@ from mdcontract.run import (
     raw_file_name,
     step_file_name,
 )
+from mdcontract.run import Failure as ReadFailure
 from mdcontract.world import WorldFile
 
 from mda.batch import BatchError, doc_output, doc_raw_responses, publish
@@ -64,11 +70,12 @@ from mda.config import AppConfig, ExtractorKind
 from mda.digest import page_list_sha256
 from mda.extract import ExtractOptions, Extractor, ExtractOutcome, Failure, Success
 from mda.jobs import WorkerLock, data_dir, latest_version, run_pending, upload, worker_lock
+from mda.ledger import approve, hold, outcome_of
 from mda.master import MasterLoadError, load_master, master_snapshot
-from mda.models import Document, Page
+from mda.models import DecisionSnapshot, Document, Extraction, Job, JobStatus, Page
 from mda.pages import UploadFile, UploadRejected
 from mda.rawfiles import raw_text
-from mda.review_inputs import allocated_sums, po_line_states, reconcile_document
+from mda.review_inputs import allocated_sums, po_line_states, reconcile_document, review_view
 from mda.review_writes import (
     WriteRefused,
     qty_from_text,
@@ -206,14 +213,60 @@ def _write(run: _Run, number: int, step: ChooseStep | EditStep | ConfirmQtyStep)
         print(f"mda run-case: {note}", file=sys.stderr)
 
 
+def _decide(run: _Run, step: ApproveStep | HoldStep) -> ActionOutcome:
+    """An approve or hold step: K27, the screen opened right before the step gives the
+    ``row_version`` and digest, so a step meets no stale-screen conflict (a hold on a
+    document whose status allows none is still a conflict, K25)."""
+    screen = review_view(run.documents[step.doc])
+    match step:
+        case ApproveStep():
+            # A document without a result (a failed read) has no digest; approve refuses it
+            # for its status before the digest is looked at.
+            digest = "" if screen.digest is None else screen.digest
+            return outcome_of(
+                approve(screen.document_id, screen.row_version, digest, step.reason, RUN_CASE_ACTOR)
+            )
+        case HoldStep():
+            return outcome_of(
+                hold(screen.document_id, screen.row_version, step.reason, RUN_CASE_ACTOR)
+            )
+        case _:
+            assert_never(step)
+
+
+def _read_output(doc: str, document: Document) -> DocOutput:
+    """The document's newest extraction or its read failure, as ``extract-batch`` gives it,
+    also for an approved or held document: an approved document and one held with a result
+    show the newest extraction; one held after a failed read (its snapshot has no result,
+    K26) shows the failure of its newest job."""
+    status = DocStatus(document.status)
+    if status not in {DocStatus.APPROVED, DocStatus.HELD}:
+        return doc_output(doc, document)
+    snapshot = DecisionSnapshot.objects.filter(document=document).first()
+    if snapshot is None:
+        raise BatchError(f"{doc}: {status.value} without a decision snapshot")
+    if snapshot.result_json is not None:
+        extraction = Extraction.objects.filter(document=document).order_by("-version").first()
+        if extraction is None:
+            raise BatchError(f"{doc}: {status.value} with a result but no extraction")
+        result = ExtractionResult.model_validate_json(extraction.result_json)
+        return DocOutput(doc=doc, extraction=result, failure=None)
+    job = Job.objects.filter(document=document).order_by("-id").first()
+    if job is None or job.status != JobStatus.FAILED.value or job.failure_kind is None:
+        raise BatchError(f"{doc}: held without a result and without a failed read")
+    failure = ReadFailure(kind=FailureKind(job.failure_kind), detail=job.failure_detail)
+    return DocOutput(doc=doc, extraction=None, failure=failure)
+
+
 def _step_output(
     run: _Run,
     number: int,
-    step: ProcessStep | ChooseStep | EditStep | ConfirmQtyStep,
+    step: ProcessStep | ChooseStep | EditStep | ConfirmQtyStep | ApproveStep | HoldStep,
+    outcome: ActionOutcome | None,
 ) -> StepOutput:
     document = Document.objects.get(pk=run.documents[step.doc])
     try:
-        read = doc_output(step.doc, document)
+        read = _read_output(step.doc, document)
     except BatchError as error:
         raise RunCaseError(f"step {number}: {error}") from error
     master = master_snapshot()
@@ -228,7 +281,7 @@ def _step_output(
             extraction=read.extraction,
             failure=read.failure,
             reconcile=reconciled,
-            outcome=None,
+            outcome=outcome,
             po_lines=po_line_states(master, allocated_sums(numbers)),
         )
     except ValueError as error:  # the contract's checks of a step (K26 and the rest)
@@ -293,12 +346,13 @@ def run_case(
             match step:
                 case ProcessStep():
                     _process(run, step.doc)
-                    steps.append(_step_output(run, number, step))
+                    steps.append(_step_output(run, number, step, None))
                 case ChooseStep() | EditStep() | ConfirmQtyStep():
                     _write(run, number, step)
-                    steps.append(_step_output(run, number, step))
-                case ApproveStep() | HoldStep():  # pragma: no cover - read_case refuses them
-                    raise RunCaseError(f"step {number}: {step.op.value} is not implemented")
+                    steps.append(_step_output(run, number, step, None))
+                case ApproveStep() | HoldStep():
+                    outcome = _decide(run, step)
+                    steps.append(_step_output(run, number, step, outcome))
                 case _:
                     assert_never(step)
     info = RunInfo(

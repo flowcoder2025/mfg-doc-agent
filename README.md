@@ -6,12 +6,12 @@
 
 ## 지금 들어 있는 것
 
-뼈대와 도구, 구조 검사, 읽기 작업의 수명(올리기, 쪽 그림, 읽기 작업과 일꾼, 재생 추출기와 가짜 추출기, `mda extract-batch`), 값 다듬기와 검산, 대조 규칙(입고 규칙과 요약, `reconcile.py`는 순수 함수), 외부 추출기(Anthropic API, 구성 키와 지시문 v1, 그림 크기 손잡이, 제한 시간)와 비용 장부(읽기 작업 층의 상한 검사, 저장소 밖의 JSONL 파일 하나), 기준 데이터 적재(`mda load-master`), 고친 값·고른 것·확정 수량을 쓰는 함수, 사례 실행(`mda run-case`의 process·choose·edit·confirm_qty 걸음)까지다. 로컬 추출기, 수주 규칙, 승인과 보류, 화면, 내보내기 기능은 아직 없다.
+뼈대와 도구, 구조 검사, 읽기 작업의 수명(올리기, 쪽 그림, 읽기 작업과 일꾼, 재생 추출기와 가짜 추출기, `mda extract-batch`), 값 다듬기와 검산, 대조 규칙(입고 규칙과 요약, `reconcile.py`는 순수 함수), 외부 추출기(Anthropic API, 구성 키와 지시문 v1, 그림 크기 손잡이, 제한 시간)와 비용 장부(읽기 작업 층의 상한 검사, 저장소 밖의 JSONL 파일 하나), 기준 데이터 적재(`mda load-master`), 고친 값·고른 것·확정 수량을 쓰는 함수, 승인과 보류(`ledger.py`: 배분 기록, 결정 스냅샷, DB 트리거), 사례 실행(`mda run-case`의 모든 걸음)까지다. 로컬 추출기, 수주 규칙, 화면, 내보내기 기능은 아직 없다.
 
 | 자리 | 내용 |
 |---|---|
-| `mda/` | Django 프로젝트(설정 `mda/settings.py`). 문서와 처리, 기준 데이터 테이블 `models.py`, 올리기와 쪽 그림 `pages.py`, 읽기 작업과 일꾼 `jobs.py`(관리 명령 `manage.py worker`, 비용 상한 검사와 장부 쓰기), 구성 파일 `config.py`, 비용 장부 `cost.py`, 일괄 읽기 `batch.py`와 원래 응답 파일 `rawfiles.py`, 재생 기록 짓기 `replay_build.py`, 추출기 `extract/`(외부, 재생, 가짜, 공통 뒤처리, 지시문 `prompts/`), 값 다듬기 `normalize.py`, 검산 `checks.py`, 대조 규칙 `reconcile.py`(입력 값 형 `reconcile_inputs.py`, 직렬화 `canonical.py`), 기준 데이터 `master.py`, 값 쓰기 `review_writes.py`, DB에서 대조 입력 짓기 `review_inputs.py`, 사례 실행 `run_case.py`와 `case_files.py`. `web/`, `ledger.py`는 아직 설명만 든 빈 모듈이다 |
-| `mda/cli.py` | `mda` 명령. `--version`, `extract-batch`(`docs/JOBS.md`), `load-master`, `run-case`(`docs/RUN_CASE.md`). `run-case`는 승인·보류 걸음이 든 사례에 종료 코드 3을 낸다(WI-011 전) |
+| `mda/` | Django 프로젝트(설정 `mda/settings.py`). 문서와 처리, 기준 데이터 테이블 `models.py`, 올리기와 쪽 그림 `pages.py`, 읽기 작업과 일꾼 `jobs.py`(관리 명령 `manage.py worker`, 비용 상한 검사와 장부 쓰기), 구성 파일 `config.py`, 비용 장부 `cost.py`, 일괄 읽기 `batch.py`와 원래 응답 파일 `rawfiles.py`, 재생 기록 짓기 `replay_build.py`, 추출기 `extract/`(외부, 재생, 가짜, 공통 뒤처리, 지시문 `prompts/`), 값 다듬기 `normalize.py`, 검산 `checks.py`, 대조 규칙 `reconcile.py`(입력 값 형 `reconcile_inputs.py`, 직렬화 `canonical.py`), 기준 데이터 `master.py`, 값 쓰기 `review_writes.py`, DB에서 대조 입력 짓기 `review_inputs.py`, 승인과 보류 `ledger.py`, 사례 실행 `run_case.py`와 `case_files.py`, `mda` 명령의 SIGTERM 처리 `sigterm.py`. `web/`은 아직 설명만 든 빈 모듈이다 |
+| `mda/cli.py` | `mda` 명령. `--version`, `extract-batch`(`docs/JOBS.md`), `load-master`, `run-case`(`docs/RUN_CASE.md`) |
 | `tools/sync_contract.py` | 묶음 저장소의 계약 폴더를 `vendor/contract/`로 복사하고 해시를 `vendor/contract.lock.json`에 적는 명령. `--check`는 비교만 한다 |
 | `tools/repo_rules/` | 구조 검사 함수들. 기준은 `docs/CHECKS.md` |
 | `mda/apps.py` | 앱 설정과 시스템 검사(`mda.E001`: 개발용 비밀 키는 디버그 모드에서만) |
@@ -55,6 +55,7 @@ sh scripts/ci_docker.sh --worktree   # 같은 것을 ubuntu:24.04 컨테이너�
 - `docs/cost.md`: 단가, 비용 장부의 꼴과 상한 검사, 비용 추정과 쓴 돈
 - `docs/extract_tuning.md`: 손잡이 셋(그림 크기, 생각 깊이, 지시문)을 조정용 표본으로 고르는 절차와 결과
 - `docs/RUN_CASE.md`: 기준 데이터 테이블과 `mda load-master`, 고친 값·고른 것·확정 수량을 쓰는 함수, DB에서 짓는 `ledger`와 `prior`, `mda run-case`(종료 코드, 걸음, `--oracle`을 넣는 길)
+- `docs/LEDGER.md`: 승인과 보류(`approve`, `hold`의 순서와 결과), 배분 기록과 결정 스냅샷, 사건과 사유, DB 트리거, 두 프로세스 경쟁 시험과 그 요청 꼴
 
 ## 라이선스
 

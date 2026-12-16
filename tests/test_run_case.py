@@ -19,6 +19,7 @@ import mdcontract
 import pytest
 from mdcontract.case import PoLineState
 from mdcontract.enums import (
+    ActionOutcome,
     Basis,
     BlockingCode,
     DocStatus,
@@ -43,7 +44,6 @@ from mda.canonical import sha256_json
 from mda.case_files import (
     WORLD_FILE,
     CaseInputError,
-    StepsNotImplemented,
     read_case,
     read_world_file,
     read_yaml,
@@ -209,6 +209,142 @@ def test_not_target_and_a_line_on_page_two(app_db: Path, tmp_path: Path) -> None
     assert [b.code for b in result.summary.blocking] == [BlockingCode.NOT_TARGET]
     assert note.extraction == two_pages
     assert [r.line_id for r in reconciled(note).line_rules][:1] == ["p2-1"]
+
+
+# --- approve and hold steps (WI-011) ---------------------------------------------------------
+
+
+def _po_line(step: StepOutput, ref: str = "PO-1001#1") -> PoLineState:
+    (found,) = [state for state in step.po_lines if state.po_line == ref]
+    return found
+
+
+def test_approve_and_hold_steps(app_db: Path, tmp_path: Path) -> None:
+    # K27: each approve and hold step opens a fresh screen, so none meets a stale-screen
+    # conflict; K25's status conflict still comes.
+    forty = extraction(
+        header(
+            doc_number=read("TS-RC-40"),
+            supply_amount=read("40000"),
+            tax_amount=read("4000"),
+            total_amount=read("44000"),
+        ),
+        [line(qty=read("40"), amount=read("40000"))],
+    )
+    steps: list[Mapping[str, JsonValue]] = [
+        {"op": "process", "doc": "d1"},
+        {"op": "approve", "doc": "d1", "reason": None},
+        {"op": "process", "doc": "d2"},
+        {"op": "approve", "doc": "d2", "reason": None},
+        {"op": "approve", "doc": "d1", "reason": "다시"},
+        {"op": "hold", "doc": "d1", "reason": "보류"},
+        {"op": "process", "doc": "d3"},
+        {"op": "approve", "doc": "d3", "reason": None},
+        {"op": "hold", "doc": "d3", "reason": "초과"},
+    ]
+    over = extraction(
+        header(
+            doc_number=read("TS-RC-OV"),
+            supply_amount=read("20000"),
+            tax_amount=read("2000"),
+            total_amount=read("22000"),
+        ),
+        [line(qty=read("20"), amount=read("20000"))],
+    )
+    run = run_in_process(
+        tmp_path,
+        steps,
+        {"d1": [page(11)], "d2": [page(12)], "d3": [page(13)]},
+        oracle={"d1": extraction(), "d2": forty, "d3": over},
+    )
+    (p1, a1, p2, a2, again, held_after, p3, a3, h3) = run.steps
+    assert [s.outcome for s in run.steps] == [
+        None,
+        ActionOutcome.APPROVED,
+        None,
+        ActionOutcome.APPROVED,
+        ActionOutcome.ALREADY_APPROVED,
+        ActionOutcome.CONFLICT,
+        None,
+        ActionOutcome.NOT_APPROVABLE,
+        ActionOutcome.HELD,
+    ]
+    assert [s.status for s in run.steps] == [
+        DocStatus.REVIEW,
+        DocStatus.APPROVED,
+        DocStatus.REVIEW,
+        DocStatus.APPROVED,
+        DocStatus.APPROVED,
+        DocStatus.APPROVED,
+        DocStatus.REVIEW,
+        DocStatus.REVIEW,
+        DocStatus.HELD,
+    ]
+    # The approved document's result is its snapshot: the one its screen showed, unchanged
+    # by the later approval of the same order line (T-APR 13).
+    assert reconciled(a1) == reconciled(p1) == reconciled(again) == reconciled(held_after)
+    assert reconciled(p1).summary.state is SummaryState.CLEAN
+    # po_lines: the ledger after the step (K15). 60, then 40 more against the 100 ordered.
+    assert _po_line(p1) == PoLineState(po_line="PO-1001#1", remaining="100", over_qty="0")
+    assert _po_line(a1) == PoLineState(po_line="PO-1001#1", remaining="40", over_qty="0")
+    r8 = line_rule(reconciled(p2), RuleId.R8)
+    assert (r8.result, r8.detail.remaining_before, r8.detail.remaining_after) == (
+        RuleResult.MATCH,
+        "40",
+        "0",
+    )
+    assert _po_line(a2) == PoLineState(po_line="PO-1001#1", remaining="0", over_qty="0")
+    assert reconciled(a2) == reconciled(p2)
+    # 20 more against nothing remaining: over the 10 % tolerance (10), needs a reason; the
+    # approve step without one is not_approvable and writes nothing, the hold allocates none.
+    assert reconciled(p3).summary.state is SummaryState.NEEDS_REVIEW
+    assert reconciled(a3) == reconciled(p3)
+    assert reconciled(h3) == reconciled(p3)
+    assert _po_line(h3) == PoLineState(po_line="PO-1001#1", remaining="0", over_qty="0")
+
+
+def test_approve_and_hold_of_a_failed_read(app_db: Path, tmp_path: Path) -> None:
+    steps: list[Mapping[str, JsonValue]] = [
+        {"op": "process", "doc": "d1"},
+        {"op": "approve", "doc": "d1", "reason": "읽기 실패"},
+        {"op": "hold", "doc": "d1", "reason": "읽기 실패"},
+    ]
+    run = run_in_process(
+        tmp_path,
+        steps,
+        {"d1": [page(14)]},
+        mode=OracleMode.NONE,
+        extractor=FakeExtractor(FakeOutcome.TIMEOUT),
+    )
+    _process, refused, held = run.steps
+    assert (refused.outcome, refused.status) == (
+        ActionOutcome.NOT_APPROVABLE,
+        DocStatus.READ_FAILED,
+    )
+    # K26: held after a failed read, the step shows the failure and no result.
+    assert (held.outcome, held.status) == (ActionOutcome.HELD, DocStatus.HELD)
+    assert held.failure is not None
+    assert held.failure.kind is FailureKind.TIMEOUT
+    assert (held.extraction, held.reconcile) == (None, None)
+
+
+def test_approve_and_hold_of_a_not_target_document(app_db: Path, tmp_path: Path) -> None:
+    run = run_in_process(
+        tmp_path,
+        [
+            {"op": "process", "doc": "q1"},
+            {"op": "approve", "doc": "q1", "reason": "대상 아님"},
+            {"op": "hold", "doc": "q1", "reason": "대상 아님"},
+        ],
+        {"q1": [page(15)]},
+        oracle={"q1": other_doc()},
+    )
+    _process, refused, held = run.steps
+    assert (refused.outcome, refused.status) == (ActionOutcome.NOT_APPROVABLE, DocStatus.NOT_TARGET)
+    assert (held.outcome, held.status) == (ActionOutcome.HELD, DocStatus.HELD)
+    assert held.extraction == other_doc()
+    assert reconciled(held).route is Route.NOT_TARGET
+    assert [b.code for b in reconciled(held).summary.blocking] == [BlockingCode.NOT_TARGET]
 
 
 # --- --oracle-before-last and reading with the configured extractor ------------------------
@@ -489,10 +625,11 @@ def test_a_case_input_with_an_anchor_is_refused(tmp_path: Path) -> None:
         read_case(folder, oracle_dir, OracleMode.ALL)
 
 
-def test_approve_and_hold_steps_are_not_implemented() -> None:
+def test_approve_and_hold_steps_are_read() -> None:
+    # WI-011: a case with approve and hold steps is no longer refused (exit 3 is gone).
     folder = EXAMPLE_LAYOUT / "case_input"
-    with pytest.raises(StepsNotImplemented, match=r"step 3 \(approve\), step 5 \(hold\)"):
-        read_case(folder, EXAMPLE_LAYOUT / "oracle", OracleMode.ALL)
+    files = read_case(folder, EXAMPLE_LAYOUT / "oracle", OracleMode.ALL)
+    assert [step.op.value for step in files.case.steps][2:5] == ["approve", "process", "hold"]
 
 
 def test_the_last_documents_oracle_file_is_not_needed(tmp_path: Path) -> None:
@@ -668,10 +805,11 @@ def test_run_case_command_refusals_write_nothing(tmp_path: Path) -> None:
     base = ["--level", "clean", "--config", str(config), "--out", str(out)]
     layout = str(EXAMPLE_LAYOUT / "case_input")
     oracle = ["--oracle", str(EXAMPLE_LAYOUT / "oracle")]
-    # approve and hold steps: 3.
+    # The example's initial state (approve and hold steps included, no longer exit 3) does
+    # not fit the application's world: 4.
     done = run_mda([layout, *base, *oracle], env)
-    assert done.returncode == 3, done.stderr
-    assert "not implemented" in done.stderr
+    assert done.returncode == 4, done.stderr
+    assert "initial_state" in done.stderr
     # --oracle-before-last without --oracle: 2.
     assert run_mda([layout, *base, "--oracle-before-last"], env).returncode == 2
     # A configuration that does not parse: 2.

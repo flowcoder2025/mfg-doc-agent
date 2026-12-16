@@ -70,9 +70,12 @@ the hash again before calling the extractor.
 | reading | review or not_target | the worker (job succeeded, new `Extraction` version) | `read_succeeded` |
 | reading | read_failed | the worker (job failed with its kind) | `read_failed` |
 | read_failed, not_target, review | queued | a person, `mda.jobs.reread` | `reread` |
+| review | approved | a person, `mda.ledger.approve` (`docs/LEDGER.md`) | `approved` |
+| review, not_target, read_failed | held | a person, `mda.ledger.hold`, reason required | `held` |
 
 Every transition writes an `Event` (no text) and raises `row_version`. A reason
-given to `reread` goes to `EventText`.
+given to `reread`, `approve` or `hold` goes to `EventText`. approved and held are end
+states: no transition leaves them (a database trigger refuses it too).
 
 After a successful read the status is not_target when the document kind is
 `other`, and review otherwise. The kind is the last `doc_type` choice of the
@@ -250,8 +253,8 @@ mda extract-batch <batch folder> --config <file> --out <folder>
   interrupt included; it is made writable again first if needed. SIGTERM
   counts as an interrupt: the command turns it into `SystemExit` (exit code
   143), so the hidden folder and the temporary folder are removed and nothing
-  is published (`mda.cli._exit_on_sigterm`, `tests/test_sigterm.py`). Once a
-  removal begins, SIGTERM is ignored (`mda.cli.hold_off_sigterm`), so it cannot
+  is published (`mda.sigterm.exit_on_sigterm`, `tests/test_sigterm.py`). Once a
+  removal begins, SIGTERM is ignored (`mda.sigterm.hold_off_sigterm`), so it cannot
   cut the removal short. If it still
   cannot be removed, the error names its path and the reason. Only a process
   killed outright (SIGKILL, power loss) can

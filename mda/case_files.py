@@ -66,10 +66,6 @@ class CaseInputError(ValueError):
     """The case input (or its oracle folder) cannot be run. Nothing has run."""
 
 
-class StepsNotImplemented(ValueError):
-    """The case has an approve or hold step: WI-011 adds them. Nothing has run."""
-
-
 _MERGE_TAG = "tag:yaml.org,2002:merge"
 
 
@@ -295,10 +291,9 @@ def _given_problems(
 def read_case(folder: Path, oracle_dir: Path | None, mode: OracleMode) -> CaseFiles:
     """Read and check a case input folder, and the oracle folder when ``mode`` uses it.
 
-    Raises ``StepsNotImplemented`` for a case with an approve or hold step (checked right
-    after the case input reads) and ``CaseInputError`` for anything else that keeps the
-    case from running: ``case_input.yaml`` missing or not of the ``CaseInput`` shape, a
-    folder that does not hold exactly the steps' documents with their pages
+    Raises ``CaseInputError`` for anything that keeps the case from running:
+    ``case_input.yaml`` missing or not of the ``CaseInput`` shape, a folder that does not
+    hold exactly the steps' documents with their pages
     (``case_input_layout_errors``), a document processed twice or named before it is
     processed, an oracle folder with an entry that is not ``<doc_id>.json`` or without a
     document the mode needs, an oracle file that is not an ``ExtractionResult``, or a given
@@ -312,15 +307,6 @@ def read_case(folder: Path, oracle_dir: Path | None, mode: OracleMode) -> CaseFi
         case = CaseInput.model_validate(read_yaml(case_input_file(folder)))
     except (OSError, ValueError) as error:
         raise CaseInputError(f"case_input.yaml: {error}") from error
-    held = [
-        f"step {number} ({step.op.value})"
-        for number, step in enumerate(case.steps, start=1)
-        if isinstance(step, ApproveStep | HoldStep)
-    ]
-    if held:
-        raise StepsNotImplemented(
-            "approve and hold steps are not implemented yet (WI-011): " + ", ".join(held)
-        )
     problems = case_input_layout_errors(folder, [step.doc for step in case.steps])
     problems += _step_order_problems(case)
     if problems:

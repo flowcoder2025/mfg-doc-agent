@@ -3,9 +3,11 @@ tables (plan 4, "기준 데이터").
 
 WI-007 created ``Document``, ``Page``, ``Job``, ``Extraction``, ``FieldEdit``,
 ``Choice``, ``ConfirmedQty``, ``Event`` and ``EventText``. WI-010b adds the master
-data tables and ``MasterVersion`` (``mda/master.py`` loads and reads them).
-``Allocation``, ``DecisionSnapshot``, ``CostLedger`` and the triggers come with
-later work items.
+data tables and ``MasterVersion`` (``mda/master.py`` loads and reads them). WI-011 adds
+``Allocation`` and ``DecisionSnapshot`` (written by ``mda/ledger.py``), the link from an
+``Event`` to the snapshot its approval or hold wrote, and the 4장 triggers
+(``mda/migrations/0003_approve_ledger.py``, ``0004_replace_keys.py``; ``docs/LEDGER.md``).
+The cost ledger is a file outside the database (K51, ``docs/cost.md``).
 
 Status, kind and failure values are the contract's enums (``mdcontract.enums``)
 stored as their text values. Quantities are decimal text (``docs/CONVENTIONS.md``).
@@ -33,6 +35,8 @@ class EventType(StrEnum):
     READ_SUCCEEDED = "read_succeeded"
     READ_FAILED = "read_failed"
     REREAD = "reread"
+    APPROVED = "approved"
+    HELD = "held"
 
 
 def _choices(values: type[StrEnum]) -> list[tuple[str, str]]:
@@ -160,8 +164,40 @@ class ConfirmedQty(models.Model):
     at = models.DateTimeField(default=timezone.now)
 
 
+class Allocation(models.Model):
+    """What an approval allocated (5.8 step 5): one row per ``links`` entry of the approved
+    inbound document, ``qty_base`` in the item's base unit (decimal text, K39). Never
+    updated or deleted (a trigger), and ``UNIQUE(document, line_id)``."""
+
+    document = models.ForeignKey(Document, on_delete=models.PROTECT, related_name="allocations")
+    line_id = models.CharField(max_length=32)
+    po_line = models.CharField(max_length=255)
+    qty_base = models.TextField()
+
+    class Meta:
+        constraints = (
+            models.UniqueConstraint(fields=("document", "line_id"), name="allocation_unique_line"),
+        )
+
+
+class DecisionSnapshot(models.Model):
+    """The reconciliation an approval or a hold computed in its transaction (5.8): the
+    contract's ``ReconcileResult`` as JSON and its digest. Both are null for a document
+    held after a failed read (K26: no result). An approved or held document is read from
+    here and never reconciled again. One per document; never updated or deleted."""
+
+    document = models.OneToOneField(Document, on_delete=models.PROTECT, related_name="decision")
+    result_json = models.TextField(null=True, blank=True)
+    digest = models.CharField(max_length=64, null=True, blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+
+
 class Event(models.Model):
-    """A status transition or action. Holds no text (that is ``EventText``)."""
+    """A status transition or action. Holds no text (that is ``EventText``).
+
+    ``snapshot``: for an approval or a hold, the ``DecisionSnapshot`` written in the same
+    transaction (5.7: "사건에는 승인 때의 review_reasons 목록이 함께 남는다"; the list is the
+    snapshot's ``summary.review_reasons``)."""
 
     ts = models.DateTimeField(default=timezone.now)
     actor = models.CharField(max_length=150)
@@ -171,6 +207,13 @@ class Event(models.Model):
         max_length=16, choices=_choices(DocStatus), null=True, blank=True
     )
     to_status = models.CharField(max_length=16, choices=_choices(DocStatus))
+    snapshot = models.ForeignKey(
+        DecisionSnapshot,
+        on_delete=models.PROTECT,
+        related_name="events",
+        null=True,
+        blank=True,
+    )
 
 
 class EventText(models.Model):

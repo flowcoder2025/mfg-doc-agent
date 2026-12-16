@@ -21,14 +21,11 @@ names, and calls ``mda.reconcile.reconcile``:
   or reading document is not there, whatever its file hash). A document under review is
   given by ``prior_doc`` with its route from ``route_of`` (its own choices).
 
-What is not here yet:
-
-* Allocation sums. There is no ``Allocation`` table before WI-011 (approval writes it), so
-  nothing is allocated: ``allocated_sums`` is the one place WI-011 fills.
-* Approved and held documents. 5.6 reads their ``DecisionSnapshot`` instead of
-  reconciling them, and an approved or held earlier document's route comes from its
-  snapshot (K17: one held after a failed read or as not_target has its file hash only).
-  WI-011 adds the snapshot; until then both raise ``SnapshotNotAvailable``.
+Approved and held documents (WI-011) are never reconciled again: 5.6 reads their
+``DecisionSnapshot`` (``decision_result``). ``reconcile_document`` returns it for such a
+document, and ``prior_for`` takes an earlier approved or held document's route from it (K17:
+one held after a failed read or as not_target has its file hash only). ``allocated_sums``
+adds up ``Allocation`` rows.
 
 All of these are read in one read transaction (``read_snapshot``), so they come from one
 point in time. WI-011's approve calls ``reconcile_document`` inside its own write
@@ -54,10 +51,10 @@ from mdcontract.enums import ChoiceKind, DocStatus
 from mdcontract.extraction import ExtractionResult
 from mdcontract.reconcile_result import ReconcileResult
 
-from mda.canonical import decimal_fraction, decimal_text, digits_to_int, int_text
-from mda.jobs import DOC_TARGET, current_inputs
+from mda.canonical import Json, decimal_fraction, decimal_text, digits_to_int, int_text, sha256_json
+from mda.jobs import DOC_TARGET, current_inputs, latest_version
 from mda.master import master_snapshot
-from mda.models import Document
+from mda.models import Allocation, DecisionSnapshot, Document, Event, EventType
 from mda.normalize import FieldEdit as EditValue
 from mda.normalize import NormalizedDoc, normalize
 from mda.reconcile import prior_doc, reconcile, route_of
@@ -70,19 +67,25 @@ from mda.reconcile_inputs import (
     PriorDoc,
     RuleConfig,
     effective_choices,
+    parse_po_line,
 )
 
 __all__ = [
     "PRIOR_STATUSES",
+    "DecisionMissing",
     "DocInputs",
-    "SnapshotNotAvailable",
+    "ReviewView",
     "allocated_sums",
+    "decision_result",
     "doc_inputs",
     "ledger_for",
     "po_line_states",
     "prior_for",
     "read_snapshot",
     "reconcile_document",
+    "result_digest",
+    "review_view",
+    "sqlite_in_transaction",
 ]
 
 PRIOR_STATUSES: Final = frozenset({DocStatus.REVIEW, DocStatus.APPROVED, DocStatus.HELD})
@@ -93,9 +96,10 @@ _DECIDED: Final = frozenset({DocStatus.APPROVED, DocStatus.HELD})
 _STORED_INT: Final = re.compile("0|[1-9][0-9]*")
 
 
-class SnapshotNotAvailable(NotImplementedError):
-    """An approved or held document is read from its ``DecisionSnapshot`` (5.6), which
-    WI-011 adds. It is never reconciled again."""
+class DecisionMissing(RuntimeError):
+    """An approved or held document without a readable ``DecisionSnapshot``: the database
+    was changed outside ``mda.ledger`` (approval and hold write the snapshot in the same
+    transaction as the status). Such a document is not reconciled instead."""
 
 
 @dataclass(frozen=True)
@@ -139,10 +143,54 @@ def doc_inputs(document: Document, master: MasterSnapshot) -> DocInputs:
 
 def allocated_sums(po_numbers: Collection[str]) -> dict[str, Fraction]:
     """``Allocation.qty_base`` summed per purchase order line (``<number>#<line_no>``, base
-    units) of these orders, added in Python (``docs/CONVENTIONS.md``). WI-011 creates the
-    ``Allocation`` table and fills this in; before it nothing is allocated."""
-    del po_numbers
-    return {}
+    units) of these orders, added in Python with ``Fraction`` (``docs/CONVENTIONS.md``: no
+    SQL sum over a text column). Lines with nothing allocated are not listed."""
+    wanted = set(po_numbers)
+    sums: dict[str, Fraction] = {}
+    for po_line, qty_base in Allocation.objects.order_by("id").values_list("po_line", "qty_base"):
+        parsed = parse_po_line(po_line)
+        if parsed is None:
+            raise DecisionMissing(f"an allocation names {po_line!r}, not a purchase order line")
+        if parsed[0] in wanted:
+            sums[po_line] = sums.get(po_line, Fraction(0)) + decimal_fraction(qty_base)
+    return sums
+
+
+def result_digest(result: ReconcileResult) -> str:
+    """The digest of a result computed again from its content, as ``reconcile`` computes it
+    (the SHA-256 of the canonical serialization of every key but ``digest``)."""
+    payload: dict[str, Json] = {
+        key: value for key, value in result.model_dump(mode="json").items() if key != "digest"
+    }
+    return sha256_json(payload)
+
+
+def decision_result(document: Document) -> ReconcileResult | None:
+    """The reconciliation an approved or held document was decided on, from its
+    ``DecisionSnapshot`` (5.6, 5.8): never computed again. None for a document held after a
+    failed read (K26). Raises ``DecisionMissing`` when the snapshot is missing, or its
+    stored digest, the result's digest and the digest of the result's content disagree."""
+    snapshot = DecisionSnapshot.objects.filter(document=document).first()
+    if snapshot is None:
+        raise DecisionMissing(f"document {document.pk} is {document.status} without a snapshot")
+    if snapshot.result_json is None:
+        if snapshot.digest is not None:
+            raise DecisionMissing(f"document {document.pk}: a digest without a result")
+        return None
+    result = ReconcileResult.model_validate_json(snapshot.result_json)
+    if not snapshot.digest == result.digest == result_digest(result):
+        raise DecisionMissing(f"document {document.pk}: the snapshot's digest does not match")
+    return result
+
+
+def _held_from_no_result(snapshot: DecisionSnapshot) -> bool:
+    """K17: held after a failed read or as not_target (the status the hold moved from)."""
+    held_from = (
+        Event.objects.filter(snapshot=snapshot, type=EventType.HELD.value)
+        .values_list("from_status", flat=True)
+        .first()
+    )
+    return held_from in {DocStatus.READ_FAILED.value, DocStatus.NOT_TARGET.value}
 
 
 def ledger_for(
@@ -175,12 +223,17 @@ def prior_for(document: Document, master: MasterSnapshot) -> list[PriorDoc]:
     for row in earlier:
         status = DocStatus(row.status)
         if status in _DECIDED:
-            raise SnapshotNotAvailable(
-                f"earlier document {row.pk} is {status.value}: its route comes from its "
-                "decision snapshot (WI-011)"
-            )
-        inputs = doc_inputs(row, master)
-        route = route_of(inputs.doc, inputs.choices)
+            # The route comes from the snapshot; the values from the document's inputs,
+            # which the triggers keep as they were at the decision.
+            decided = decision_result(row)
+            if decided is None or _held_from_no_result(DecisionSnapshot.objects.get(document=row)):
+                found.append(PriorDoc(sha256=row.sha256))  # K17
+                continue
+            route = decided.route
+            inputs = doc_inputs(row, master)
+        else:
+            inputs = doc_inputs(row, master)
+            route = route_of(inputs.doc, inputs.choices)
         found.append(prior_doc(row.sha256, route, inputs.doc))
     return found
 
@@ -204,24 +257,25 @@ def read_snapshot() -> Iterator[None]:
     ``atomic`` block while this one is open (the reads here do not).
     """
     connection.ensure_connection()
-    if _sqlite_in_transaction():
+    if sqlite_in_transaction():
         yield
         return
     with connection.cursor() as cursor:
         cursor.execute("BEGIN DEFERRED")
     try:
         yield
-    except BaseException:
-        if _sqlite_in_transaction():
+        if sqlite_in_transaction():
+            with connection.cursor() as cursor:
+                cursor.execute("COMMIT")
+    finally:
+        # The body raised, or the COMMIT did (an interrupt, a database error): the
+        # transaction this function began is not left open.
+        if sqlite_in_transaction():
             with connection.cursor() as cursor:
                 cursor.execute("ROLLBACK")
-        raise
-    if _sqlite_in_transaction():
-        with connection.cursor() as cursor:
-            cursor.execute("COMMIT")
 
 
-def _sqlite_in_transaction() -> bool:
+def sqlite_in_transaction() -> bool:
     """Whether the SQLite connection has a transaction open (``sqlite3.Connection``)."""
     raw: object = connection.connection
     if not isinstance(raw, sqlite3.Connection):  # pragma: no cover - SQLite only
@@ -235,17 +289,15 @@ def reconcile_document(
     """The reconciliation of a document as it is now in the database, or None when its
     status has no result (K26: queued, reading, read_failed). A not_target document gets
     its result too (the minimal blocked one, or the full one after a ``doc_type`` choice;
-    K26, K28). Raises ``SnapshotNotAvailable`` for an approved or held document, and when
-    an earlier approved or held document would be in ``prior`` (WI-011)."""
+    K26, K28). An approved or held document gives its ``DecisionSnapshot`` result
+    (``decision_result``; None after a failed read), never a new reconciliation (5.6)."""
     with read_snapshot():
         document = Document.objects.get(pk=document_id)
         status = DocStatus(document.status)
         if status in _NO_RESULT:
             return None
         if status in _DECIDED:
-            raise SnapshotNotAvailable(
-                f"document {document.pk} is {status.value}: read its decision snapshot (WI-011)"
-            )
+            return decision_result(document)
         snapshot = master_snapshot() if master is None else master
         inputs = doc_inputs(document, snapshot)
         ledger = ledger_for(inputs.doc, inputs.choices, snapshot)
@@ -291,3 +343,37 @@ def po_line_states(master: MasterSnapshot, allocated: Mapping[str, Fraction]) ->
                 )
             )
     return states
+
+
+@dataclass(frozen=True)
+class ReviewView:
+    """A document as a review screen opened now shows it: its status, ``row_version``,
+    newest extraction version and reconciliation (the snapshot for an approved or held
+    document; None for a failed read), all read in one read transaction. ``approve`` and
+    ``hold`` take the ``row_version`` and ``digest`` from here (K27: ``run-case`` opens one
+    right before each approve and hold step; WI-012's screen uses the same function)."""
+
+    document_id: int
+    status: DocStatus
+    row_version: int
+    extraction_version: int
+    reconcile: ReconcileResult | None
+
+    @property
+    def digest(self) -> str | None:
+        return None if self.reconcile is None else self.reconcile.digest
+
+
+def review_view(document_id: int) -> ReviewView:
+    """Open a document's review screen (``ReviewView``)."""
+    with read_snapshot():
+        document = Document.objects.get(pk=document_id)
+        result = reconcile_document(document.pk)
+        version = latest_version(document)
+    return ReviewView(
+        document_id=document.pk,
+        status=DocStatus(document.status),
+        row_version=document.row_version,
+        extraction_version=version,
+        reconcile=result,
+    )

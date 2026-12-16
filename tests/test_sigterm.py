@@ -154,3 +154,80 @@ def test_sigterm_leaves_nothing_behind(tmp_path: Path, point: str) -> None:
     assert process.returncode == 128 + signal.SIGTERM, stderr
     assert list(tmpdir.iterdir()) == []
     assert list(out.parent.iterdir()) == []
+
+
+AS_MAIN = """
+import runpy
+import shutil
+import sys
+import time
+from pathlib import Path
+
+import django
+
+real_setup = django.setup
+
+
+def setup(*args, **kwargs):
+    real_setup(*args, **kwargs)
+    import mda.run_case as module
+
+    def refuse(folder):
+        raise ValueError("the folder does not read back (test)")
+
+    module._check_folder = refuse
+
+
+django.setup = setup
+real_rmtree = shutil.rmtree
+
+
+def slow_rmtree(path, *args, **kwargs):
+    # The removal of the hidden staging folder next to --out, after the read-back failed.
+    if Path(path).name.startswith(".out.mda-"):
+        print("PAUSED", flush=True)
+        time.sleep(2)
+    return real_rmtree(path, *args, **kwargs)
+
+
+shutil.rmtree = slow_rmtree
+sys.argv = ["mda", *sys.argv[1:]]
+runpy.run_module("mda.cli", run_name="__main__", alter_sys=True)
+"""
+
+
+def test_sigterm_is_held_off_under_python_m(tmp_path: Path) -> None:
+    # ``python -m mda.cli`` runs the module as ``__main__``, a second copy of mda/cli.py;
+    # mda.batch removes the staging folder with ``hold_off_sigterm`` imported from mda.cli.
+    # The handler lives in one shared module (mda/sigterm.py), so the removal of the
+    # staging folder after a failed read-back is not cut short there either: the run ends
+    # with 1 (not published), nothing left behind.
+    config = tmp_path / "config.json"
+    config.write_text('{"extractor": "fake"}', encoding="utf-8")
+    out = tmp_path / "work" / "out"
+    out.parent.mkdir()
+    folder, oracle_dir, _initial = app_world_case(tmp_path / "case")
+    args = ["run-case", str(folder), "--level", "clean", "--config", str(config)]
+    args += ["--out", str(out), "--oracle", str(oracle_dir)]
+    process = subprocess.Popen(
+        [sys.executable, "-c", AS_MAIN, *args],
+        env=clean_env(tmp_path),
+        cwd=tmp_path,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        assert process.stdout is not None
+        line = process.stdout.readline()
+        assert line.strip() == "PAUSED", process.communicate(timeout=60)
+        process.send_signal(signal.SIGTERM)
+        _stdout, stderr = process.communicate(timeout=60)
+    finally:
+        if process.poll() is None:
+            process.kill()
+            process.wait()
+    assert process.returncode == 1, stderr
+    assert "does not read back" in stderr
+    assert list(out.parent.iterdir()) == []
+    assert list((tmp_path / "tmpdir").iterdir()) == []

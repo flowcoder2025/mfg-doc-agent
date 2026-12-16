@@ -9,11 +9,12 @@ Expected results are read from RULES.md by hand. The default delivery note
 
 import sqlite3
 import threading
+from collections.abc import Callable
 from fractions import Fraction
 from pathlib import Path
 
 import pytest
-from django.db import connection, connections, transaction
+from django.db import OperationalError, connection, connections, transaction
 from mdcontract.case import InitialState, PoLineState
 from mdcontract.enums import ChoiceKind, DocStatus, FailureKind, Route, RuleResult
 
@@ -27,7 +28,7 @@ from mda.models import Document, ItemAlias
 from mda.pages import UploadFile
 from mda.reconcile_inputs import LedgerView, MasterSnapshot
 from mda.review_inputs import (
-    SnapshotNotAvailable,
+    DecisionMissing,
     doc_inputs,
     ledger_for,
     po_line_states,
@@ -367,17 +368,41 @@ def test_no_result_while_unread(app_db: Path) -> None:
 
 
 @pytest.mark.parametrize("status", [DocStatus.APPROVED, DocStatus.HELD])
-def test_approved_and_held_documents_wait_for_their_snapshot(
+def test_a_decided_document_without_its_snapshot_is_not_reconciled(
     app_db: Path, status: DocStatus
 ) -> None:
+    # Only mda.ledger makes a document approved or held, with its snapshot in the same
+    # transaction. A status set around it is refused rather than reconciled again (5.6).
     load_master(world(), INITIAL)
     decided = read_given(extraction(), shade=1)
     later = read_given(extraction(), shade=2)
     Document.objects.filter(pk=decided.pk).update(status=status.value)
-    with pytest.raises(SnapshotNotAvailable):
+    with pytest.raises(DecisionMissing):
         reconcile_document(decided.pk)
-    with pytest.raises(SnapshotNotAvailable):
+    with pytest.raises(DecisionMissing):
         reconcile_document(later.pk)
+
+
+def test_read_snapshot_leaves_no_transaction_open_when_commit_fails(app_db: Path) -> None:
+    # 3.5 (가): the COMMIT of a read transaction fails (here injected; an interrupt or a
+    # database error in life). The transaction read_snapshot began is rolled back, not
+    # left open on the connection.
+    load_master(world(), INITIAL)
+    document = read_given(extraction())
+
+    def failing_commit(
+        execute: Callable[..., object], sql: str, params: object, many: bool, context: object
+    ) -> object:
+        if sql == "COMMIT":
+            raise OperationalError("injected: COMMIT failed")
+        return execute(sql, params, many, context)
+
+    with connection.execute_wrapper(failing_commit), pytest.raises(OperationalError):
+        reconcile_document(document.pk)
+    assert not _in_transaction()
+    # The connection works on: a later read and a write go through.
+    assert reconcile_document(document.pk) is not None
+    write_choice(document.pk, ChoiceKind.PO, "doc", "PO-1001", extraction_version=1, actor=ACTOR)
 
 
 def test_a_failed_read_keeps_its_kind(app_db: Path) -> None:

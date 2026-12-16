@@ -666,21 +666,34 @@ def test_the_key_is_nowhere_after_a_run(
         "ConfirmedQty",
         "Event",
         "EventText",
+        "Allocation",
+        "DecisionSnapshot",
     }
     with CaptureQueriesContext(connection) as scanned:
         rows = [row for model in models for row in QuerySet(model).values()]
     assert len(rows) > 0
     # Every table of the application was read, the empty ones (here the master data
-    # tables) included: a scan narrowed to some tables fails here.
-    tables = {QuerySet(model).query.get_meta().db_table for model in models}
+    # tables) included: a scan narrowed to some tables fails here. The tables expected are
+    # taken from the database file itself (SQLite's schema, not the model registry the scan
+    # walks), so a table the registry missed would be missed by the scan and found here.
+    in_database = {
+        table for table in connection.introspection.table_names() if table.startswith("mda_")
+    }
     read = {
         table
-        for table in tables
+        for table in in_database
         for query in scanned.captured_queries
         if query["sql"].startswith("SELECT") and f'FROM "{table}"' in query["sql"]
     }
-    assert read == tables
-    assert {"mda_partner", "mda_purchaseorderline", "mda_masterversion"} <= tables
+    assert read == in_database
+    assert {QuerySet(model).query.get_meta().db_table for model in models} == in_database
+    assert {
+        "mda_partner",
+        "mda_purchaseorderline",
+        "mda_masterversion",
+        "mda_allocation",
+        "mda_decisionsnapshot",
+    } <= in_database
     assert FAKE_KEY not in json.dumps(rows, default=str)
     captured = capfd.readouterr()
     assert FAKE_KEY not in captured.out

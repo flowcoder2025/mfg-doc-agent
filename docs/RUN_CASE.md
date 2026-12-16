@@ -150,18 +150,19 @@ rule's result: every order whose partner's number is the normalized `supplier_bi
 (when it is read), the order whose number is the normalized `po_number` (when one exists),
 and the order the `po` choice in effect names (the last one, valid or not, when one
 exists). Narrowing to these is what keeps a digest unchanged when another partner's
-document is approved (5.8). The sums come from `allocated_sums`, which returns nothing
-until WI-011 creates `Allocation`.
+document is approved (5.8). The sums come from `allocated_sums`: `Allocation.qty_base` per
+order line, added in Python with `Fraction` (`docs/LEDGER.md`).
 
 `prior_for` takes the documents with a smaller `seq` whose status is review, approved or
 held, by seq and status only (K17: read_failed, not_target, queued and reading documents are
 not there, whatever their file hash). A document under review is
 `prior_doc(sha256, route_of(doc, choices), doc)` with its own inputs.
 
-Approved and held documents are WI-011: 5.6 reads their `DecisionSnapshot` instead of
-reconciling them, and an earlier approved or held document's route comes from that snapshot
-(K17: one held after a failed read or as not_target has its file hash only). Until then both
-places raise `SnapshotNotAvailable`.
+Approved and held documents are never reconciled again (5.6): `reconcile_document` returns
+their `DecisionSnapshot` result, and an earlier approved or held document's route in `prior`
+comes from that snapshot (K17: one held after a failed read or as not_target has its file
+hash only). A decided document without a readable snapshot raises `DecisionMissing`
+(`docs/LEDGER.md`).
 
 `po_line_states(master, allocated)`: every purchase order line of the master data, by order
 number (code point order) and line number, with `remaining` = max(ordered - initially
@@ -194,7 +195,6 @@ In this order; each refusal writes nothing and makes no database.
 | 2 | the case input folder or the `--oracle` folder is not a folder |
 | 2 | the configuration does not parse (`mda.config.load_config`) |
 | 4 | `case_input.yaml` is missing, not YAML (a key repeated in one mapping included) or not a `CaseInput` |
-| 3 | the case has an approve or hold step (WI-011); the message names the steps |
 | 4 | the folder does not hold exactly the steps' documents with pages `p1.png`..`pN.png` (`case_input_layout_errors`); a document is processed twice, or named by a step before its process step |
 | 4 | the oracle folder has an entry that is not `<doc_id>.json`, lacks a document the mode reads from it, or holds a file that is not an `ExtractionResult` (only the files the mode reads are opened) |
 | 4 | a given result (a document read from the oracle folder) fails the semantic checks for the document's page count (`mdcontract.semantic.semantic_errors`, as the worker applies them), or lacks a line a step for that document names (a choice's line target, an edit path's line, a confirmed quantity's line). A document the configured extractor reads (the last one with `--oracle-before-last`, every one without `--oracle`) is not checked: its lines are the model's, and a write to a line it did not give is refused at run time |
@@ -211,7 +211,7 @@ folder, ignoring `MDA_DATA_DIR`, `MDA_DEBUG` and `DJANGO_SETTINGS_MODULE`, exact
 |---|---|
 | 0 | every step ran and the folder was published; prints `mda run-case: <n> steps` |
 | 1 | the run stopped: an upload refused (more than 8 pages, a page that is not an image), the master data not loaded, a step's output that does not fit the contract, or the folder not published (`--out` appeared meanwhile, the folder does not read back). Nothing is published. An unexpected exception also ends with 1, with nothing published |
-| 143 | SIGTERM (128 + 15) while the run works. The handler turns it into `SystemExit`, so the temporary folder and a hidden staging folder next to `--out` are removed on the way out and nothing is published. From the moment either removal begins, SIGTERM is ignored (`mda.cli.hold_off_sigterm`), so a removal is not cut short: a second SIGTERM, or a first one that comes while a finished run removes its temporary folder, changes nothing, and that run keeps its exit code 0. `extract-batch` does the same. Left behind only by SIGKILL, a power loss, or a removal that fails (its error names the path) |
+| 143 | SIGTERM (128 + 15) while the run works. The handler turns it into `SystemExit`, so the temporary folder and a hidden staging folder next to `--out` are removed on the way out and nothing is published. From the moment either removal begins, SIGTERM is ignored (`mda.sigterm.hold_off_sigterm`, one module whether the command runs as `mda` or `python -m mda.cli`), so a removal is not cut short: a second SIGTERM, or a first one that comes while a finished run removes its temporary folder, changes nothing, and that run keeps its exit code 0. `extract-batch` does the same. Left behind only by SIGKILL, a power loss, or a removal that fails (its error names the path) |
 
 ### The run
 
@@ -230,12 +230,22 @@ folder, ignoring `MDA_DATA_DIR`, `MDA_DEBUG` and `DJANGO_SETTINGS_MODULE`, exact
      confirmed quantity is written to a document whose route is not inbound; with
      `--oracle` the given results are checked against the steps before the run. Stopping the run instead would leave the
      whole case without a result for a deterministic consequence of the reading.
+   * **approve**, **hold**: `mda.ledger.approve` and `hold` (`docs/LEDGER.md`) with the
+     `row_version` and digest of the document's review screen opened right before the
+     step (`mda.review_inputs.review_view`, K27), the step's reason, and the actor
+     `run-case`. A step therefore meets no stale-screen conflict; a hold on a document
+     whose status allows none is still a conflict (K25), and an approve of a document that
+     is not under review is not_approvable (or already_approved). The result is the step's
+     `outcome`; a refusal writes nothing and the run goes on.
 3. After each step, `step-<n>.json` (`StepOutput`): the step, the document's status, its
    newest extraction or its read failure (kind and detail of its newest job), its
-   reconciliation (`reconcile_document`; none for a failed read, K26; the minimal blocked
-   result for a not_target document), `outcome` null, and `po_lines` for every purchase
-   order line of the world and the initial state (`po_line_states`; nothing is allocated
-   before WI-011).
+   reconciliation (`reconcile_document`: the decision snapshot of an approved or held
+   document; none for a failed read, K26, also after a hold; the minimal blocked result
+   for a not_target document), `outcome` (the approve or hold result, null for the other
+   steps), and `po_lines` for every purchase order line of the world and the initial state
+   from the ledger after the step (`po_line_states`, K15). An approved or held document
+   shows its newest extraction, or the failure of its newest job when it was held after a
+   failed read.
 4. `run.json` (`RunInfo`): command `run_case`, the configuration's content and its
    `config_id`, `app_commit`, the contract version, `--level`, the case's `case_id`, the
    oracle mode (`none`, `all`, `before_last`) and every stored page's SHA-256 in document
