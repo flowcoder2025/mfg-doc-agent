@@ -1,0 +1,22 @@
+case_id: scene-6
+initial_state:
+  purchase_orders: []
+  price_lists:
+  - partner: '6178126587'
+    item: AS-5301
+    unit: SET
+    unit_price: '55643'
+    valid_from: '2027-01-01'
+    valid_to: '2027-06-30'
+  - partner: '6178126587'
+    item: AS-5501
+    unit: SET
+    unit_price: '26800'
+    valid_from: '2027-01-01'
+    valid_to: '2027-06-30'
+steps:
+- op: process
+  doc: h8jzv
+- op: approve
+  doc: h8jzv
+  reason: null
