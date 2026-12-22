@@ -28,7 +28,7 @@
 
 - 종료 코드 0은 `--out` 폴더가 완성되어 `mdcontract.layout.load_run_dir`로 읽힌다는 뜻이다
 - `--out`은 없는 경로여야 한다. 무엇이든 있으면 종료 2이고 아무것도 쓰지 않는다(사용자 결정 2026-11-24)
-- `mda`는 앱 전용 환경 변수 없이 돈다. 측정 명령은 부모의 환경을 그대로 넘긴다
+- 재생·가짜 구성은 앱 전용 환경 변수 없이 돈다. 외부 제공사를 부르는 구성은 부모 환경에서 둘을 받는다: 비용 장부의 자리 `MDA_COST_LEDGER`(절대 경로)와 제공사의 키 `ANTHROPIC_API_KEY`. 둘 다 구성 파일에 넣지 않는다(구성 내용은 `run.json`에 남는다). 외부 구성인데 하나라도 없으면 제공사를 부르지 않고 실패한다. 측정 명령은 부모의 환경을 그대로 넘기고 아무것도 더하지 않는다 (K51)
 - 구성 파일은 풀이하지 않고 그대로 넘긴다
 - git 밖에서는 `app_commit`이 `unknown`이다
 
@@ -68,6 +68,6 @@ python -m mdcontract.schemas write contract/schemas
 python -m mdcontract.schemas check contract/schemas
 ```
 
-JSON Schema의 `pattern`은 끝의 `$`를 `$(?![\s\S])`로 적는다(ECMA-262와 Python `jsonschema`의 `re.search` 둘 다에서 글의 진짜 끝만 맞게. `model_output.schema.json`에는 패턴이 없고 고쳐 쓰지 않는다). 패턴은 `\s`, `\d`, `\w` 같은 엔진마다 다른 글자 묶음을 쓰지 않고 공백은 `WHITE_SPACE`를 글자마다 적는다. 내보낸 스키마 패턴은 lookahead를 지원하는 엔진(ECMA-262, Python `re`)을 전제한다. 그 패턴의 발주번호 글자 클래스는 짝 없는 서로게이트(U+D800~U+DFFF)도 거절한다(pydantic이 그런 글을 패턴 전에 거절하므로 맞춘다). ECMA-262는 Unicode 모드(`u` 플래그)를 전제한다. `u` 없이 돌리는 검증기는 보충 평면 글자(U+10000 이상)가 든 발주번호를 거절한다. Rust `regex`·RE2 기반 검증기에는 `build_schema(..., true_end=False)`의 `$` 판을 쓴다(lookahead와 서로게이트 구간이 없는 pydantic의 패턴 그대로다). JSON Schema는 칸의 꼴만 담는다. 칸 사이의 검사(규칙의 범위, 상태와 대조 결과의 짝, 줄 ID의 일관성, 세계의 유일성, 목록의 순서)는 `mdcontract`의 pydantic 꼴에만 있다. 다른 언어로 계약을 읽을 때는 이 검사들을 따로 옮겨야 한다.
+JSON Schema의 `pattern`은 끝의 `$`를 `$(?![\s\S])`로 적는다(ECMA-262와 Python `jsonschema`의 `re.search` 둘 다에서 글의 진짜 끝만 맞게. `model_output.schema.json`에는 패턴이 없고 고쳐 쓰지 않는다). 패턴은 `\s`, `\d`, `\w` 같은 엔진마다 다른 글자 묶음을 쓰지 않고 공백은 `WHITE_SPACE`를 글자마다 적는다. 내보낸 스키마 패턴은 lookahead를 지원하는 엔진(ECMA-262, Python `re`)을 전제한다. 그 패턴의 발주번호 글자 클래스는 짝 없는 서로게이트(U+D800~U+DFFF)도 거절한다(pydantic이 그런 글을 패턴 전에 거절하므로 맞춘다). 사유(`NonBlankText`)의 패턴은 pydantic에서는 "공백 아닌 글자 하나"를 찾는 한 글자 클래스이고, 내보낸 스키마에서는 글 전체를 보는 꼴(`NON_BLANK_TEXT_PATTERN`: 앞의 공백, 공백 아닌 글자 하나, 나머지. 줄바꿈은 받는다)이다. 짝 없는 서로게이트가 글 어디에 있든 거절해 pydantic과 같은 답을 낸다. ECMA-262는 Unicode 모드(`u` 플래그)를 전제한다. `u` 없이 돌리는 검증기는 보충 평면 글자(U+10000 이상)가 든 발주번호를 거절하고, 그런 글자가 든 사유도 거절한다. Rust `regex`·RE2 기반 검증기에는 `build_schema(..., true_end=False)`의 `$` 판을 쓴다(lookahead와 서로게이트 구간이 없는 pydantic의 패턴 그대로다). JSON Schema는 칸의 꼴만 담는다. 칸 사이의 검사(규칙의 범위, 상태와 대조 결과의 짝, 줄 ID의 일관성, 세계의 유일성, 목록의 순서)는 `mdcontract`의 pydantic 꼴에만 있다. 다른 언어로 계약을 읽을 때는 이 검사들을 따로 옮겨야 한다.
 
 `model_output.schema.json`이 제공사에 보내는 꼴이다. `mdcontract.model_output_violations`로 제약(모든 키 필수, 재귀 없음, 수 범위와 글자 길이 제약 없음, 모든 객체 `additionalProperties: false`)을 검사한다.

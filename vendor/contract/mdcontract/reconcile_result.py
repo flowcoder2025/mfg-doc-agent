@@ -137,7 +137,8 @@ class Rational(BaseModel):
 
     @model_validator(mode="after")
     def _den_positive(self) -> Rational:
-        if int(self.den) == 0:
+        # As text: ``IntText`` writes zero only as "0", and ``int()`` has a digit limit.
+        if self.den == "0":
             raise ValueError("den must be positive")
         return self
 

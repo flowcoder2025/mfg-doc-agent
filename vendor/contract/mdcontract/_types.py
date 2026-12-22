@@ -62,8 +62,8 @@ Schema) all read the same way."""
 def is_blank_reason(text: str) -> bool:
     """A reason that is empty or only ``WHITE_SPACE`` characters is blank (K36, K50).
 
-    ``approve`` and ``hold`` treat a blank reason as no reason. ``NonBlankText`` refuses
-    exactly the texts this function calls blank.
+    ``approve`` and ``hold`` treat a blank reason as no reason. The pattern of
+    ``NonBlankText`` refuses exactly the texts this function calls blank.
     """
     return all(char in WHITE_SPACE for char in text)
 
@@ -88,10 +88,23 @@ out, and ``refuse_surrogates`` adds it for the engines that see it."""
 _PO_CLASS = "[^#" + WHITE_SPACE_CLASS + "]"
 
 
+NON_BLANK_TEXT_PATTERN = (
+    f"^[{WHITE_SPACE_CLASS}]*[^{WHITE_SPACE_CLASS}{SURROGATE_CLASS}][^{SURROGATE_CLASS}]*$"
+)
+"""``NON_BLANK_PATTERN`` for the engines that see surrogates (the written schemas only).
+
+pydantic refuses a text with a lone surrogate anywhere, before the pattern. A pattern that
+looks for one character cannot say that, so this one reads the whole text: white space, the
+first character that is not, then anything (line breaks too), with no surrogate. The leading
+white space and the character after it share no character, so a refusal takes time linear in
+the length."""
+
+
 def refuse_surrogates(pattern: str) -> str:
     """The pattern for Python ``re`` and ECMA-262: the purchase order class
     ``[^#<WHITE_SPACE>]`` also refuses the surrogates, as pydantic does. Other patterns
-    (ASCII classes, ``NON_BLANK_PATTERN``) are returned as they are."""
+    are returned as they are: the ASCII classes hold no surrogate, and ``NON_BLANK_PATTERN``
+    is written as ``NON_BLANK_TEXT_PATTERN`` instead (``mdcontract.schemas``)."""
     return pattern.replace(_PO_CLASS, "[^#" + WHITE_SPACE_CLASS + SURROGATE_CLASS + "]")
 
 
@@ -124,4 +137,5 @@ NonEmptyText = Annotated[str, StringConstraints(min_length=1)]
 
 NonBlankText = Annotated[str, StringConstraints(pattern=NON_BLANK_PATTERN)]
 """Text with at least one character outside ``WHITE_SPACE`` (a reason, RULES.md K36, K50).
-The texts it refuses are exactly those ``is_blank_reason`` calls blank."""
+The texts its pattern refuses are exactly those ``is_blank_reason`` calls blank; pydantic
+also refuses any text with a lone surrogate, and so does the written schema."""

@@ -56,7 +56,7 @@ the contract is made in the bench repository and synced again.
 |---|---|
 | Same contract content, a different bench commit | `vendor/contract.lock.json` (`source_commit` only) |
 | Contract files changed, same version | the changed files under `vendor/contract/`, and in the lock `files` and `tree_sha256` (plus `source_commit`) |
-| Version bumped | additionally `contract_version` in the lock, and `uv.lock` (after `uv lock`) |
+| Version bumped | additionally `contract_version` in the lock, `uv.lock` (after `uv lock`), `contract_version` in `docs/external_start.json` and `docs/external_tuned.json`, and with it their configuration IDs `START_ID` and `TUNED_ID` in `tests/test_config_external.py` (the measured IDs stay) and in `docs/extract_tuning.md` |
 | Dependencies of the contract changed | additionally `uv.lock`, and possibly `scripts/license_allowlist.toml` if a new dependency is not installed on every platform |
 
 Importing the package writes `__pycache__/` folders under `vendor/contract/`.

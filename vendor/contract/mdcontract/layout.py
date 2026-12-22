@@ -36,8 +36,13 @@ points here). It holds for both commands:
   ``mdcontract.layout.load_run_dir``.
 * ``--out`` must be a path that does not exist. If anything is there, ``mda`` exits with
   code 2 and writes nothing (user decision 2026-11-24).
-* ``mda`` runs without any environment variable of its own. The measurement command
-  passes its parent's environment on unchanged.
+* A replay or fake configuration runs without any environment variable of the app's own. A
+  configuration that calls an external provider takes two from its parent's environment:
+  the place of the cost ledger, ``MDA_COST_LEDGER`` (an absolute path), and the provider's
+  key, ``ANTHROPIC_API_KEY``. Neither goes into the config file (its content stays in
+  ``run.json``). If either is missing, an external configuration fails without calling the
+  provider. The measurement command passes its parent's environment on unchanged and adds
+  nothing (RULINGS.md K51).
 * The config file is passed on as it is, not interpreted.
 * Outside git, ``app_commit`` is ``unknown``.
 

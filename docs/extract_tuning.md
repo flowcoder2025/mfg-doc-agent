@@ -62,7 +62,10 @@ Choices (plan 5.10 rules):
 
 The chosen configuration is `docs/external_tuned.json`: `docs/external_start.json`
 with `max_long_edge` 1624 (configuration ID `fbc754f848d8...`, the one run (b)
-recorded; `tests/test_config_external.py` pins both IDs).
+recorded). The IDs of this page are those of contract 0.2.0. The contract version
+is part of the content, so the sync of contract 0.3.0 (2026-12-23) gave both
+files new IDs: start `f7b188a409d0...`, tuned `db92851941fb...`. Nothing else in
+them changed; `tests/test_config_external.py` pins the measured and the present IDs.
 
 Output limit and time limit, from the main session's real calls (33 calls in
 all): at most 6,086 output tokens (the limit is 16,000), and the longest

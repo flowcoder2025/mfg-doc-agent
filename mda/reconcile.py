@@ -331,12 +331,13 @@ def _within(limit: _Limit, *, share: Fraction, of: Fraction, against_abs: Fracti
 RATIONAL_MAX_DIGITS: Final = 500
 """The most digits of a numerator or denominator written into R9's ``detail``.
 
-The contract's ``Rational`` validator converts the denominator text to an integer, which
-Python refuses beyond the interpreter's integer string limit (4,300 digits by default, 640 at
-the lowest a process can set, ``PYTHONINTMAXSTRDIGITS``). Whether a detail key is written must
-not depend on that setting (5.6: the same input content gives the same bytes), so the bound is
-fixed here, well below 640. A longer unit price per base unit (a very long decimal part) is
-left out of the detail; the rule result does not change."""
+Python refuses to turn longer text into an integer beyond the interpreter's integer string
+limit (4,300 digits by default, 640 at the lowest a process can set,
+``PYTHONINTMAXSTRDIGITS``); the contract's ``Rational`` validator did so before 0.3.0.
+Whether a detail key is written must not depend on that setting (5.6: the same input content
+gives the same bytes), so the bound is fixed here, well below 640. A longer unit price per
+base unit (a very long decimal part) is left out of the detail; the rule result does not
+change."""
 _RATIONAL_LIMIT: Final = 10**RATIONAL_MAX_DIGITS
 
 

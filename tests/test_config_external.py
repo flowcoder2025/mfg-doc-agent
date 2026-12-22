@@ -14,6 +14,7 @@ from mda.config import (
     ConfigError,
     ExtractorKind,
     build_extractor,
+    compute_config_id,
     installed_sdk_version,
     load_config,
     parse_config,
@@ -27,9 +28,13 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 URL = "https://api.anthropic.com"
 START = REPO_ROOT / "docs" / "external_start.json"
 TUNED = REPO_ROOT / "docs" / "external_tuned.json"
-# The configuration IDs of the tuning runs (a) and (b) (docs/extract_tuning.md).
-START_ID = "54bc306ea9d7ef5fbf27d33c5bde1db1cf9b5523c6e7990d8f1406b6274c9c26"
-TUNED_ID = "fbc754f848d8bba41ffd9622658d8a2096d3f0dd80b95c83df71f935c2b71a39"
+# The configuration IDs of the tuning runs (a) and (b) (docs/extract_tuning.md), made with
+# contract 0.2.0, and the IDs of the same two files with the present contract version.
+MEASURED_CONTRACT = "0.2.0"
+MEASURED_START_ID = "54bc306ea9d7ef5fbf27d33c5bde1db1cf9b5523c6e7990d8f1406b6274c9c26"
+MEASURED_TUNED_ID = "fbc754f848d8bba41ffd9622658d8a2096d3f0dd80b95c83df71f935c2b71a39"
+START_ID = "f7b188a409d01bab7f31d0aa7c956ce59b193b5c887516de99e68d4f1cc57d95"
+TUNED_ID = "db92851941fbee36b58297cc96a4de66f6be95ed0b8f17be96b3ce34f566a35f"
 # Each prompt version is frozen once written (a new version is a new file). The
 # hash pins the bytes that the configuration ID's "prompt_version" stands for.
 FROZEN_PROMPTS = {
@@ -135,9 +140,20 @@ def test_the_tuned_configuration_in_docs_parses() -> None:
     assert config.config_id == TUNED_ID
 
 
-def test_the_starting_configuration_has_the_measured_id() -> None:
-    """The configuration ID the tuning's run (a) recorded for the starting file."""
+def test_the_starting_configuration_has_the_pinned_id() -> None:
     assert load_config(START).config_id == START_ID
+
+
+@pytest.mark.parametrize(
+    ("path", "measured"), [(START, MEASURED_START_ID), (TUNED, MEASURED_TUNED_ID)]
+)
+def test_only_the_contract_version_differs_from_the_measured_files(
+    path: Path, measured: str
+) -> None:
+    """With the contract version of the tuning runs put back, each file gives the ID its
+    run recorded: a contract sync changed nothing else in it."""
+    content = json.loads(path.read_text(encoding="utf-8"))
+    assert compute_config_id(content | {"contract_version": MEASURED_CONTRACT}) == measured
 
 
 def test_the_environment_is_checked_only_for_the_external_extractor(tmp_path: Path) -> None:

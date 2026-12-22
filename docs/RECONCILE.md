@@ -92,11 +92,11 @@ do not raise.
 
 R9's `unit_price_base` and `ref_unit_price_base` are each left out when the numerator or the
 denominator of that unit price per base unit has more than `RATIONAL_MAX_DIGITS` = 500
-digits (`mda.reconcile`). Why a fixed bound: the contract's `Rational` validator converts the
-denominator text with `int()`, which fails beyond the interpreter's integer string limit
-(4,300 by default, 640 at the lowest, set by `PYTHONINTMAXSTRDIGITS` or
-`sys.set_int_max_str_digits`). Deciding by whether the validator raises would make the result
-and the digest depend on that setting; 500 is below every limit a process can set, so the
+digits (`mda.reconcile`). Why a fixed bound: whoever turns the text back into a number with
+`int()` fails beyond the interpreter's integer string limit (4,300 by default, 640 at the
+lowest, set by `PYTHONINTMAXSTRDIGITS` or `sys.set_int_max_str_digits`), as the contract's own
+`Rational` validator did before contract 0.3.0. Deciding by whether such a conversion raises
+would make the result and the digest depend on that setting; 500 is below every limit a process can set, so the
 same input gives the same bytes under any setting
 (`tests/test_reconcile_digest.py::test_same_result_under_any_integer_digit_limit`). Only the
 detail is left out; the rule result is the same. Such numbers come only from very long

@@ -15,7 +15,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, TypeAdapter
 
-from ._types import refuse_surrogates
+from ._types import NON_BLANK_PATTERN, NON_BLANK_TEXT_PATTERN, refuse_surrogates
 from .case import Case, CaseInput, Expected, Manifest, SourceRecord
 from .extraction import ExtractionResult, ModelExtraction
 from .reconcile_result import ReconcileResult
@@ -54,6 +54,8 @@ that it stays byte for byte the shape the real provider calls were checked with.
 
 
 def _true_end(pattern: str) -> str:
+    if pattern == NON_BLANK_PATTERN:
+        pattern = NON_BLANK_TEXT_PATTERN
     pattern = refuse_surrogates(pattern)
     if pattern.endswith("$") and not pattern.endswith("\\$"):
         return pattern[:-1] + TEXT_END
@@ -77,8 +79,9 @@ def build_schema(model: type[BaseModel], *, true_end: bool = True) -> dict[str, 
     """The JSON Schema of one shape.
 
     With ``true_end`` (the written files) the patterns are for engines with lookahead
-    (ECMA-262, Python ``re``): every final ``$`` is ``TEXT_END`` and the purchase order
-    class also refuses lone surrogates (``refuse_surrogates``). With ``true_end=False`` the
+    (ECMA-262, Python ``re``): every final ``$`` is ``TEXT_END``, the purchase order class
+    also refuses lone surrogates (``refuse_surrogates``), and a reason's pattern reads the
+    whole text to refuse them anywhere (``NON_BLANK_TEXT_PATTERN``). With ``true_end=False`` the
     patterns are pydantic's own, for Rust ``regex`` or RE2 based validators (no lookahead,
     no surrogates)."""
     schema: dict[str, object] = TypeAdapter(model).json_schema(mode="validation")

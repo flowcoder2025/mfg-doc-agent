@@ -512,6 +512,13 @@ def test_r10_total_falls_through_absent_only() -> None:
         supply_amount=absent(),
     )
     assert r10_total(doc_of(no_amounts)) is None
+    # K52: one absent line amount leaves the sum undetermined, whatever the others say.
+    one_absent = delivery(
+        [priced_line("60", "1000"), priced_line("60", "1000", index=2, amount=absent())],
+        total_amount=absent(),
+        supply_amount=absent(),
+    )
+    assert r10_total(doc_of(one_absent)) is None
     assert r10_total(doc_of(delivery([], total_amount=absent(), supply_amount=absent()))) == 0
 
 
