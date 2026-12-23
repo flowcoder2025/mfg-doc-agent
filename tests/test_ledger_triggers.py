@@ -546,7 +546,9 @@ def test_tapr2_no_replace_through_any_unique_key(decided: Decided) -> None:
 
 
 ROWID_NAMES = ("rowid", "_rowid_", "oid")
-"""The names SQLite always takes for a table's rowid, whatever its columns are called."""
+"""The names SQLite takes for a table's rowid where the table has no column of that name.
+No guarded table has one (``test_no_guarded_trigger_lists_the_rowid_in_update_of`` checks),
+so here they mean the rowid."""
 
 
 def test_tapr2_a_decided_document_keeps_its_id_and_seq(decided: Decided) -> None:
@@ -595,7 +597,12 @@ def test_tapr2_a_decided_document_keeps_its_id_and_seq(decided: Decided) -> None
     assert fresh(other).seq == free_seq
 
 
-_UPDATE_OF = re.compile(r"\bUPDATE\s+OF\s+(.+?)\s+ON\s+\"?(\w+)\"?", re.IGNORECASE | re.DOTALL)
+_COLUMN = r"""(?:"[^"]+"|\[[^\]]+\]|`[^`]+`|\w+)"""
+_UPDATE_OF = re.compile(
+    rf"\bUPDATE\s+OF\s*({_COLUMN}(?:\s*,\s*{_COLUMN})*)\s*\bON\b", re.IGNORECASE
+)
+"""The column list of a trigger's ``UPDATE OF``; which table it is on is not read from here
+but from ``sqlite_master.tbl_name``."""
 
 
 def rowid_alias(table: str) -> str | None:
@@ -609,26 +616,25 @@ def rowid_alias(table: str) -> str | None:
 
 
 def update_of_rowid(statement: str, alias: str) -> list[str]:
-    """The names in the ``UPDATE OF`` column list of ``statement`` that are the rowid."""
+    """The names in the ``UPDATE OF`` column list of ``statement`` that are the rowid,
+    without their identifier quotes (``"x"``, ``[x]``, `` `x` ``)."""
     match = _UPDATE_OF.search(statement)
     if match is None:
+        # A list this does not read must not pass as a trigger without one.
+        assert re.search(r"\bUPDATE\s+OF\b", statement, re.IGNORECASE) is None, statement
         return []
     names = [part.strip().strip('"`[]').lower() for part in match.group(1).split(",")]
     rowid = {alias.lower(), *ROWID_NAMES}
     return [name for name in names if name in rowid]
 
 
-def test_no_guarded_trigger_lists_the_rowid_in_update_of(app_db: Path) -> None:
-    # A trigger ``BEFORE UPDATE OF id`` does not fire for ``SET rowid = ...`` (nor
-    # ``_rowid_``, ``oid``), which changes the same column: a guard on the row's key must
-    # name no columns. The check itself catches the shape 0004 had before.
-    assert update_of_rowid(
-        "CREATE TRIGGER t BEFORE UPDATE OF id, seq ON mda_document WHEN 1 BEGIN SELECT 1; END",
-        "id",
-    ) == ["id"]
+def rowid_listed() -> tuple[int, list[str]]:
+    """How many triggers of the database are on guarded tables, and the rowid names their
+    ``UPDATE OF`` lists hold. ``tbl_name`` is spelled as the CREATE TRIGGER spelled it, and
+    SQLite's names ignore case."""
     with connection.cursor() as cursor:
         cursor.execute("SELECT name, tbl_name, sql FROM sqlite_master WHERE type = 'trigger'")
-        triggers = [(str(row[0]), str(row[1]), str(row[2])) for row in cursor.fetchall()]
+        triggers = [(str(row[0]), str(row[1]).lower(), str(row[2])) for row in cursor.fetchall()]
     checked = 0
     found: list[str] = []
     for name, table, statement in triggers:
@@ -636,10 +642,36 @@ def test_no_guarded_trigger_lists_the_rowid_in_update_of(app_db: Path) -> None:
             continue
         alias = rowid_alias(table)
         assert alias is not None, table
+        assert not {column.lower() for column in _columns(table)} & set(ROWID_NAMES), table
         checked += 1
         found += [f"{name}: {column}" for column in update_of_rowid(statement, alias)]
+    return checked, found
+
+
+def test_no_guarded_trigger_lists_the_rowid_in_update_of(app_db: Path) -> None:
+    # A trigger ``BEFORE UPDATE OF id`` does not fire for ``SET rowid = ...`` (nor
+    # ``_rowid_``, ``oid``), which changes the same column: a guard on the row's key must
+    # name no columns. The check itself catches the shape 0004 had before, however the
+    # column and the table are quoted.
+    for event, names in {
+        "UPDATE OF id, seq ON mda_document": ["id"],
+        "UPDATE OF id ON [mda_document]": ["id"],
+        "UPDATE OF id ON `mda_document`": ["id"],
+        'UPDATE OF "id" ON "mda_document"': ["id"],
+        'UPDATE OF"id"ON[mda_document]': ["id"],
+        "UPDATE OF seq, [id], `rowid` ON mda_document": ["id", "rowid"],
+        "update of\n  seq,\n  ID\non mda_document": ["id"],
+        'UPDATE OF status, "seq" ON mda_document': [],
+        "UPDATE ON mda_document": [],
+    }.items():
+        statement = f"CREATE TRIGGER t BEFORE {event} WHEN 1 BEGIN SELECT 1; END"
+        assert update_of_rowid(statement, "id") == names, event
+    checked, found = rowid_listed()
     assert checked > 0
     assert found == []
+    # A trigger that has the shape is found in the database however it spells the table.
+    sql("CREATE TRIGGER planted BEFORE UPDATE OF id ON MDA_DOCUMENT WHEN 0 BEGIN SELECT 1; END")
+    assert rowid_listed() == (checked + 1, ["planted: id"])
 
 
 def test_append_only_rows_change_for_no_document(app_db: Path) -> None:

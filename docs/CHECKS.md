@@ -357,6 +357,83 @@ the application's Python files only: `mda/`, `scripts/` and `manage.py` (tests,
   (`zipfile.ZipFile.extract` would be refused; none is used).
 * Status: runs on real code (one call site, one SDK module).
 
+## Where the status and the decision rows are written (WI-012)
+
+`tools/repo_rules/write_sites.py`, `tests/structure/test_write_sites.py`. No
+trigger refuses a write that makes a document approved or held without its
+event, snapshot and allocations (docs/LEDGER.md); this check holds the places
+that write them. It reads the application's Python files (`mda/`, `scripts/`,
+`manage.py`) without `mda/migrations/`, judges names and grammar, and infers no
+types. The message says which function to call instead.
+
+* W1: a document's status is written only in `mda/ledger.py` and `mda/jobs.py`.
+  Refused elsewhere: `x.status` as any assignment target, and
+  `setattr(x, "status", ...)`; `update(status=...)`; `Document(status=...)`;
+  `create`, `get_or_create` and `update_or_create` on `Document.objects` with
+  `status=`, also in `defaults` and `create_defaults` (by name or by
+  position); `"status"` in a list, tuple or set given as `update_fields=` or to
+  `bulk_update`; SQL strings that
+  insert into or replace into `mda_document` or set its `status`. Also
+  `**{"status": ...}`, `**dict(status=...)` and the async method names.
+* W2: `Allocation` and `DecisionSnapshot` rows are written only in
+  `mda/ledger.py`. Refused elsewhere: the constructors; `create`,
+  `bulk_create`, `get_or_create`, `update_or_create`, `update`, `bulk_update`,
+  `delete` and `save` reached from their managers through any chain of calls,
+  called or passed on; the create methods on `x.allocations`, and any write
+  method after a call on it; SQL strings that insert into, replace into, update
+  or delete from their tables. Import and module aliases are followed; in
+  `mda/models.py` a bare name is a model only when it is a class at the top of
+  the file (`cls` and `model` are not).
+* Honest code that must pass (tested first): reading (`filter(status=...)`,
+  `document.status`, `values_list("status")`, `Allocation.objects.order_by`,
+  annotations); another model named in the call (`Job.objects.update(status=...)`,
+  `Job.objects.get(...).save(update_fields=["status"])`: a job's status is
+  written in `mda/jobs.py`); HTTP answers
+  (`HttpResponse(status=403)`, `render(..., status=409)`,
+  `JsonResponse(..., status=400)`, `response.status_code`); a dataclass field, a
+  dict key, a local name; a class's own `self.status` (refused only in
+  `mda/models.py`, where `self` is a row); a class named `Document` or
+  `Allocation` that does not come from `mda.models`; docstrings.
+* Refused although it may be honest, and what to write then:
+  `d.update(status=...)` on a dict, which looks like a queryset's (write
+  `d["status"] = ...`); an assignment to `.status` of an object that is not a
+  document (give the value to its constructor); `.update()` on a dict right
+  after a call that starts at `x.allocations` or at one of the two managers
+  (`x.allocations.copy().update(...)`: keep the dict in a name first); a string
+  of prose that reads like one of the SQL statements with a table's name, and
+  several SQL statements joined with `;` in one string (split or reword the
+  string).
+* Not seen (the reviews look for that): an object under another name, that is a
+  queryset, manager, row or class kept in a variable or a parameter (`rows =
+  Allocation.objects.all(); rows.delete()`, `snapshot.save()`, `map(Allocation,
+  ...)`); a model taken from a re-export, `import *` or `apps.get_model`;
+  `self.status` in a proxy or subclass of `Document` outside `mda/models.py`; a
+  `Document` created without naming `status`; a name imported again as
+  something else in another function of the same file (one name has one meaning
+  per file, that of the import read last); SQL with a comment between its
+  words, or a column in parentheses of its own (`SET (a, (status)) = ...`);
+  names and values built at run time (`setattr(x, name, ...)`, `**values`, a
+  field list or `defaults` in a variable, a table name put into SQL);
+  `x.__dict__`, `object.__setattr__`; a `ModelForm`, fixture or deserializer
+  that saves rows; `update`, `add` and `set` directly on `x.allocations`. A
+  test holds examples of these as they are.
+* Status: runs on real code (the ledger and the job layer are what it finds when
+  their names are not exempt).
+
+## Development page paths (WI-012)
+
+`tools/repo_rules/dev_page_paths.py`, `tests/structure/test_dev_page_paths.py`.
+
+* Every file under `data/dev/` is
+  `data/dev/<5 lowercase letters or digits>/<clean|scan>/p<1-8>.png`. Anything
+  else is a violation: `.gitkeep`, another suffix, a shallower or deeper file,
+  a symbolic link to a file or a folder (`data/dev` itself included).
+* The folder is walked on disk and nothing is skipped, so files git ignores
+  (`.DS_Store`) and cache folders are seen too. A folder that cannot be read is
+  a violation. Not seen: an empty folder, and
+  what an image holds.
+* Status: runs on the real tree.
+
 ## Answer, case and form files (T-CON 5)
 
 `tools/repo_rules/forbidden_files.py`. Data suffixes are `.yaml`, `.yml` and

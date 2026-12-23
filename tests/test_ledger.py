@@ -900,9 +900,13 @@ def test_g4_a_judgment_that_stays_na_still_conflicts(app_db: Path) -> None:
 def test_another_partners_approval_leaves_the_digest(
     app_db: Path, theirs_first: bool, decide: str
 ) -> None:
-    # 5.8: the ledger is narrowed to the orders 5.6 names and prior to the same partner, so
-    # B's approval or hold does not reach A's digest, whether B's document comes after A's
-    # (the ledger side) or before it (the prior side, seq earlier).
+    # 5.8: B's approval or hold does not reach A's digest. The ledger is narrowed to the
+    # orders 5.6 names for A's document, so B's allocation is not in it. prior is not narrowed
+    # by partner: ``prior_for`` selects by seq and status only, so B's document, when it comes
+    # first (seq earlier), is in A's prior before its decision (review) and after it (approved
+    # or held) alike, with the same content: the route now comes from its snapshot, which is
+    # the route it had under review, and the values from its inputs, which the decision does
+    # not change. A document that comes later is not in prior at all.
     from mdcontract.case import InitialState
 
     from tests.reconcile_builders import order_row, po_line_row

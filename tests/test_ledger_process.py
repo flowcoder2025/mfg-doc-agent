@@ -21,8 +21,9 @@ import queue
 import subprocess
 import sys
 import threading
-from collections.abc import Iterator
-from contextlib import contextmanager
+import time
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 from fractions import Fraction
 from pathlib import Path
@@ -53,41 +54,95 @@ def _env(data: Path) -> dict[str, str]:
 
 @dataclass
 class Probe:
-    """A started probe. Its stdout is read by a thread of its own, so a read that waits
-    longer than ``timeout`` seconds fails the test instead of hanging CI."""
+    """A started probe. Its stdout and stderr are each read by a thread of its own from the
+    start, so a read that waits longer than ``timeout`` seconds fails the test instead of
+    hanging CI, and a probe that writes much to stderr does not block on a full pipe.
+    ``close`` ends it, on every path."""
 
     process: subprocess.Popen[str]
     timeout: float = TIMEOUT
     lines: "queue.Queue[str | None]" = field(default_factory=queue.Queue)
+    errors: list[str] = field(default_factory=list)
+    readers: list[threading.Thread] = field(default_factory=list)
 
     def __post_init__(self) -> None:
-        stdout = self.process.stdout
+        stdout, stderr = self.process.stdout, self.process.stderr
         assert stdout is not None
+        assert stderr is not None
 
-        def pump() -> None:
-            for text in stdout:
-                self.lines.put(text)
-            self.lines.put(None)
+        def pump_lines() -> None:
+            try:
+                for text in stdout:
+                    self.lines.put(text)
+            finally:
+                self.lines.put(None)
 
-        threading.Thread(target=pump, daemon=True).start()
+        def pump_errors() -> None:
+            self.errors.extend(stderr)
+
+        try:
+            for pump in (pump_lines, pump_errors):
+                reader = threading.Thread(target=pump, daemon=True)
+                reader.start()
+                self.readers.append(reader)
+        except BaseException:  # nobody gets this probe, so nobody else would end it
+            self.process.kill()
+            self.close()
+            raise
+
+    def _end(self, timeout: float) -> None:
+        """Wait for the process (killed when it is not over in ``timeout`` seconds), then
+        for the threads: they read to the end of its output, which has come by then."""
+        try:
+            self.process.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            self.process.kill()
+            self.process.wait()
+        for reader in self.readers:
+            reader.join(timeout=TIMEOUT)
+            assert not reader.is_alive(), "a reader of an ended probe's output did not end"
+
+    def _said(self) -> str:
+        """The end of what an ended probe wrote to stderr."""
+        return "".join(self.errors)[-4000:]
+
+    def close(self) -> None:
+        """Close stdin (a probe ends there), wait for the process and the reading threads,
+        and only then close the streams they read."""
+        assert self.process.stdin is not None
+        with suppress(BrokenPipeError):  # a request a dead probe never took
+            self.process.stdin.close()
+        self._end(TIMEOUT)
+        for stream in (self.process.stdout, self.process.stderr):
+            assert stream is not None
+            stream.close()
 
     def line(self) -> str:
         try:
             text = self.lines.get(timeout=self.timeout)
         except queue.Empty:
-            self.process.kill()
-            self.process.wait()
-            raise AssertionError(f"probe gave no line within {self.timeout} s (killed)") from None
+            self._end(0)
+            raise AssertionError(
+                f"probe gave no line within {self.timeout} s (killed): {self._said()}"
+            ) from None
         if text is None:
-            self.process.wait(timeout=TIMEOUT)
-            err = "" if self.process.stderr is None else self.process.stderr.read()
-            raise AssertionError(f"probe ended ({self.process.returncode}): {err}")
+            self._end(TIMEOUT)
+            raise AssertionError(f"probe ended ({self.process.returncode}): {self._said()}")
         return text.strip()
 
     def send(self, request: dict[str, object]) -> None:
         assert self.process.stdin is not None
         self.process.stdin.write(json.dumps(request) + "\n")
         self.process.stdin.flush()
+
+
+def close_all(probes: Sequence[Probe]) -> None:
+    """Close every probe, also when closing one of them fails (that error goes on)."""
+    if probes:
+        try:
+            probes[0].close()
+        finally:
+            close_all(probes[1:])
 
 
 class Race:
@@ -144,19 +199,7 @@ def race(data: Path) -> Iterator[Race]:
     finally:
         os.close(write_end)
         os.close(read_end)
-        for probe in started:
-            if probe.process.stdin is not None:
-                probe.process.stdin.close()
-            try:
-                probe.process.wait(timeout=TIMEOUT)
-            except subprocess.TimeoutExpired:  # pragma: no cover - a hung probe
-                probe.process.kill()
-                probe.process.wait()
-        for probe in started:
-            if probe.process.stdout is not None:
-                probe.process.stdout.close()
-            if probe.process.stderr is not None:
-                probe.process.stderr.close()
+        close_all(started)
 
 
 def _orders(count: int, received: str = "0") -> InitialState:
@@ -333,24 +376,85 @@ def test_the_probe_answers_like_the_function(app_db: Path, action: str) -> None:
     assert _rows(document) == (0, 0, 0, 0)
 
 
-def test_a_probe_that_gives_no_line_fails_the_test_in_time() -> None:
-    # A probe that hangs (here: one that sleeps and prints nothing) must fail the read
-    # within its timeout, not stop CI.
-    process = subprocess.Popen(
-        [sys.executable, "-c", "import time; time.sleep(600)"],
+def _started(code: str) -> subprocess.Popen[str]:
+    return subprocess.Popen(
+        [sys.executable, "-c", code],
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
     )
+
+
+def _child(code: str) -> Probe:
+    return Probe(_started(code))
+
+
+def test_a_probe_that_gives_no_line_fails_the_test_in_time() -> None:
+    # A probe that hangs (here: one that sleeps) must fail the read within its timeout, not
+    # stop CI, and the failure says what the probe wrote to stderr: here more than a pipe
+    # holds, all of it before the line "up", so the timed read starts when it is written.
+    # The sleep is longer than the bound below and ends by itself if the timeout is broken.
+    probe = _child(
+        "import sys, time\n"
+        "sys.stderr.write('x' * 300_000 + ' stuck on the lock')\n"
+        "sys.stderr.flush()\n"
+        "print('up', flush=True)\n"
+        "time.sleep(30)\n"
+    )
     try:
-        with pytest.raises(AssertionError, match=r"no line within 0\.5 s"):
-            Probe(process, timeout=0.5).line()
-        assert process.poll() is not None
+        assert probe.line() == "up"
+        probe.timeout = 0.5
+        started = time.monotonic()
+        with pytest.raises(AssertionError, match=r"no line within 0\.5 s .*stuck on the lock"):
+            probe.line()
+        assert 0.5 <= time.monotonic() - started < 10
+        assert probe.process.poll() is not None
     finally:
-        if process.poll() is None:  # pragma: no cover - only when the check above failed
-            process.kill()
-            process.wait()
-        for stream in (process.stdin, process.stdout, process.stderr):
-            if stream is not None:
-                stream.close()
+        probe.close()
+    assert not any(reader.is_alive() for reader in probe.readers)
+
+
+def test_a_probe_that_fails_to_close_leaves_no_other_open() -> None:
+    class Stuck(Probe):
+        def close(self) -> None:
+            super().close()
+            raise AssertionError("stuck")
+
+    wait = "import sys; sys.stdin.read()"
+    probes = [Stuck(_started(wait)), _child(wait)]
+    with pytest.raises(AssertionError, match="stuck"):
+        close_all(probes)
+    assert [probe.process.returncode for probe in probes] == [0, 0]
+
+
+@pytest.mark.parametrize("failing", [0, 1])
+def test_a_probe_that_cannot_be_made_leaves_no_process(
+    monkeypatch: pytest.MonkeyPatch, failing: int
+) -> None:
+    process = _started("import time; time.sleep(30)")
+    start = threading.Thread.start
+    calls: list[threading.Thread] = []
+
+    def refuse(thread: threading.Thread) -> None:
+        calls.append(thread)
+        if len(calls) == failing + 1:
+            raise RuntimeError("can't start new thread")
+        start(thread)
+
+    monkeypatch.setattr(threading.Thread, "start", refuse)
+    with pytest.raises(RuntimeError, match="new thread"):
+        Probe(process)
+    assert process.poll() is not None
+    for stream in (process.stdin, process.stdout, process.stderr):
+        assert stream is not None
+        assert stream.closed
+
+
+def test_a_probe_that_ends_early_fails_the_test_with_its_stderr() -> None:
+    probe = _child("import sys; sys.exit('no database')")
+    try:
+        with pytest.raises(AssertionError, match=r"probe ended \(1\): no database"):
+            probe.line()
+    finally:
+        probe.close()

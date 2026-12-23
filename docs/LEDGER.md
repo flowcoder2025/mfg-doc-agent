@@ -137,15 +137,18 @@ from SQL:
 |---|---|
 | INSERT, UPDATE, DELETE of a decided document's rows; its status changed; rows moved in from another document; UPDATE and DELETE of events, allocations, snapshots | `test_tapr2_the_triggers_refuse`, `test_append_only_rows_change_for_no_document` |
 | `INSERT OR REPLACE` and `UPDATE OR REPLACE` through every UNIQUE key of the document, the five frozen and the three append-only tables (read from the schema with `PRAGMA index_list` and `index_info`; `mda_eventtext` is left out by name, it is neither frozen nor append-only) | `test_tapr2_no_replace_through_any_unique_key`, `test_tapr2_a_replace_goes_around_no_trigger` |
-| a decided document's `id` or `seq` changed (moved to a free id and back inside one transaction, its rows would meet no decided status in between), through `id` or the rowid's names `rowid`, `_rowid_`, `oid`; no trigger on a guarded table lists the rowid's column in an `UPDATE OF` (read from `sqlite_master`) | `test_tapr2_a_decided_document_keeps_its_id_and_seq`, `test_no_guarded_trigger_lists_the_rowid_in_update_of` |
+| a decided document's `id` or `seq` changed (moved to a free id and back inside one transaction, its rows would meet no decided status in between), through `id` or the rowid's names `rowid`, `_rowid_`, `oid`; no trigger on a guarded table lists the rowid's column in an `UPDATE OF` (the trigger's table is `sqlite_master.tbl_name`; only the column list is read from its SQL, without identifier quotes; no guarded table has a column named like the rowid) | `test_tapr2_a_decided_document_keeps_its_id_and_seq`, `test_no_guarded_trigger_lists_the_rowid_in_update_of` |
 | the normal paths stay open: reads, re-reads, writes before a decision, approvals and holds | `test_the_triggers_leave_the_normal_paths_open` |
 
 **The code guards, not the database**, how a document becomes decided: only
 `ledger.approve` and `ledger.hold` put a document into approved or held, and they write the
 event and the snapshot first. Status is written only in `mda/ledger.py` (`_set_status`) and
-`mda/jobs.py` (`_move`), allocations only in `mda/ledger.py` (`_write_allocation`); no
-test or structure check holds these places yet. A
-queryset update that sets a document under review to approved or held
+`mda/jobs.py` (`_move`, and `upload` for a new document), allocations and snapshots only
+in `mda/ledger.py` (`_write_allocation`, `_write_snapshot`). A structure check holds these
+places (`tools/repo_rules/write_sites.py`, W1 and W2 in `docs/CHECKS.md`). It judges names
+and grammar, so it does not see a row, queryset or model class under another name
+(`snapshot.save()`), a name or value built at run time, or a write hidden on purpose. In
+the database a queryset update that sets a document under review to approved or held
 (`Document.objects.filter(...).update(status="approved")`) goes through: no trigger looks
 at a status change into a decided state, and such a document then has no event or snapshot
 (`reconcile_document` refuses it, `DecisionMissing`). The functions also refuse a call
@@ -169,8 +172,10 @@ set Django up on that file and call `ledger.approve`, `ledger.hold` and
 Both probes are released together: each gets its request, prints `armed`, and blocks on a
 read of one byte from a pipe both inherited; the test writes two bytes in one call. No sleep
 decides the order. A probe's answer is read with a timeout of 60 seconds (a thread reads
-its output): a probe that hangs fails the test instead of stopping CI
-(`test_a_probe_that_gives_no_line_fails_the_test_in_time`). Each race runs 8 rounds with
+its output, another its stderr, which the failure message shows): a probe that hangs fails
+the test instead of stopping CI (`test_a_probe_that_gives_no_line_fails_the_test_in_time`,
+which measures the time itself). A probe's streams are closed after it has ended and both
+threads are joined. Each race runs 8 rounds with
 fresh documents, and every round checks only what holds for either winner: one success,
 the loser wrote nothing, nothing half written.
 
