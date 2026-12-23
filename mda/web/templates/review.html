@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}문서 {{ screen.seq }} 검토{% endblock %}
+{% block script %}<script src="{% url 'script' %}" defer></script>{% endblock %}
+{% block content %}
+<h1>문서 {{ screen.seq }} <span class="name">{{ screen.name }}</span></h1>
+<div class="review">
+<section class="viewer" data-viewer aria-label="쪽 그림">
+  <div class="tools" data-tools hidden>
+    <button type="button" data-step="-1">앞쪽</button>
+    <span data-position></span>
+    <button type="button" data-step="1">뒤쪽</button>
+    <button type="button" data-zoom="-1">작게</button>
+    <button type="button" data-zoom="1">크게</button>
+  </div>
+  <div class="pages">
+  {% for number in screen.pages %}
+  <figure id="page-{{ number }}" data-page="{{ number }}">
+    <img src="{% url 'page-image' screen.document_id number %}" alt="{{ number }}쪽 그림">
+    <figcaption>{{ number }}쪽</figcaption>
+  </figure>
+  {% endfor %}
+  </div>
+</section>
+<div class="items">
+<section class="card">
+  <table class="ref">
+    <tr><th scope="row">상태</th><td data-cell="status">{{ screen.status.label }}</td></tr>
+    <tr><th scope="row">흐름</th><td data-cell="flow">{{ screen.route.label }}</td></tr>
+    <tr><th scope="row">올린 시각</th><td>{{ screen.created_at|date:"Y-m-d H:i:s" }}</td></tr>
+    {% if screen.decision %}
+    <tr><th scope="row">{% if screen.decision.approved %}승인한 사람{% else %}보류한 사람{% endif %}</th><td data-cell="actor">{{ screen.decision.actor }}</td></tr>
+    <tr><th scope="row">{% if screen.decision.approved %}승인한 시각{% else %}보류한 시각{% endif %}</th><td data-cell="decided-at">{{ screen.decision.at|date:"Y-m-d H:i:s" }}</td></tr>
+    <tr><th scope="row">사유</th><td data-cell="reason" class="text">{% if screen.decision.reason is not None %}{{ screen.decision.reason }}{% else %}<span class="none">적지 않음</span>{% endif %}</td></tr>
+    {% endif %}
+    {% if screen.failure %}
+    <tr><th scope="row">읽기 실패</th><td data-cell="failure">{{ screen.failure.kind.label }} ({{ screen.failure.kind.code }})</td></tr>
+    {% if screen.failure.detail %}<tr><th scope="row">실패 내용</th><td>{{ screen.failure.detail }}</td></tr>{% endif %}
+    {% endif %}
+  </table>
+</section>
+{% if screen.summary %}
+<section class="card" id="summary">
+  <h2>{% if screen.decision %}{{ screen.decision.moment }} {% endif %}요약: <span data-cell="summary" class="result result-{{ screen.summary.state.code }}">{{ screen.summary.state.label }} ({{ screen.summary.state.code }})</span></h2>
+  {% if screen.decision %}<p class="small">아래 판정은 {{ screen.decision.moment }} 계산해 둔 것이고 다시 계산하지 않습니다.</p>{% endif %}
+  {% if screen.summary.reasons %}
+  <h3>어긋난 곳 {{ screen.summary.reasons|length }}</h3>
+  <ul>
+    {% for reason in screen.summary.reasons %}
+    <li data-reason="{{ reason.code.code }}">{% if reason.line_id %}<a href="#line-{{ reason.line_id }}">줄 {{ reason.line_id }}</a>{% else %}문서{% endif %}: {{ reason.code.label }}{% if reason.rule %} ({{ reason.rule.code }} {{ reason.rule.label }}){% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+{% endif %}
+{% if screen.content %}
+{% with content=screen.content %}
+<section class="card" id="header">
+  <h2>머리 항목</h2>
+  {% include "_fields.html" with fields=content.header %}
+  {% if content.order %}
+  <p data-cell="order">발주 {{ content.order.number }}: {{ content.order.partner }}, 발주일 {{ content.order.order_date|date:"Y-m-d" }}, {% if content.order.closed %}마감됨{% else %}열려 있음{% endif %}</p>
+  {% endif %}
+  {% include "_rules.html" with rules=content.rules checks=content.checks %}
+  {% if screen.editable and screen.inbound %}
+  <h3>발주 고르기</h3>
+  {% include "_choice.html" with kind="po" target="doc" label="발주" groups=content.po_options %}
+  {% endif %}
+  {% if content.choices %}
+  <h3>사람이 고른 것</h3>
+  <ul id="choices">
+    {% for choice in content.choices %}
+    <li{% if choice.invalid %} data-invalid="{{ choice.kind.code }}"{% endif %}>{{ choice.kind.label }}{% if choice.target != "doc" %} (줄 {{ choice.target }}){% endif %}: {{ choice.value }}{% if choice.invalid %} <strong>무효가 된 선택</strong>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+<h2>줄 {{ content.lines|length }}</h2>
+{% if screen.inbound %}<p class="small">명세서는 보낸 쪽의 주장이고, 확정 수량은 사람이 문서를 보고 확정한 수량입니다.</p>{% endif %}
+{% for line in content.lines %}{% include "_line.html" %}{% endfor %}
+{% endwith %}
+{% endif %}
+{% include "_actions.html" %}
+</div>
+</div>
+{% endblock %}

@@ -72,8 +72,11 @@ configuration.
   whose `engine.autoescape` is `True`. It type-checks with a `TEMPLATES`
   setting present, and fails when an engine has autoescape off however the
   setting was written.
-* Status: the Python rules run on real code; template files and engines are
-  not yet exercised (none exist until the web work item).
+* Status: runs on real code since WI-012: the templates in
+  `mda/web/templates/` and the one engine of `TEMPLATES`.
+  `tests/test_web_review.py::test_tweb3_document_text_is_shown_as_text` looks at
+  the answers themselves: document text with tags and quotes adds no element and
+  no attribute.
 
 ## reconcile purity (T-CON 3)
 
@@ -356,6 +359,24 @@ the application's Python files only: `mda/`, `scripts/` and `manage.py` (tests,
   through an object handed over; a library method of the same name
   (`zipfile.ZipFile.extract` would be refused; none is used).
 * Status: runs on real code (one call site, one SDK module).
+
+## The screens and the database (WI-012)
+
+`tools/repo_rules/web_imports.py`, `tests/structure/test_web_imports.py`. The Python files
+under `mda/web/` do not name `mda.models` or `django.db` (nor anything below them): the
+screens read through `mda.screens` and write through `mda.review_writes`, `mda.ledger` and
+`mda.jobs`, which keep the checks, the write lock and the events (docs/WEB.md).
+
+* Counted: `import` and `from ... import`, aliased, relative or inside a function; an
+  attribute chain through an imported name (`mda.models.Document` after `import mda`);
+  `importlib.import_module` and `__import__` with a constant name. A dynamic import whose
+  target is not a constant, or is relative, is a violation too.
+* Not seen: a model re-exported by an allowed module (mypy's strict mode refuses that
+  import), a model or a connection handed over as a value or reached from an object,
+  `django.apps.apps.get_model`, names built at run time, `import_module` under another name
+  (`from importlib import import_module as load`), and an attribute chain through an alias
+  that is bound again elsewhere in the file (aliases are read per file, not per function).
+* Status: runs on real code.
 
 ## Where the status and the decision rows are written (WI-012)
 

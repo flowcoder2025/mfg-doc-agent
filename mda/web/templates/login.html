@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}로그인{% endblock %}
+{% block content %}
+<h1>로그인</h1>
+{% if form.errors %}<div class="notice" role="alert"><p>이름이나 비밀번호가 맞지 않습니다.</p></div>{% endif %}
+<form method="post" action="{% url 'login' %}" class="stack">{% csrf_token %}
+  <input type="hidden" name="next" value="{{ next }}">
+  <label>이름 <input type="text" name="username" autocomplete="username" required autofocus></label>
+  <label>비밀번호 <input type="password" name="password" autocomplete="current-password" required></label>
+  <button type="submit">로그인</button>
+</form>
+{% endblock %}

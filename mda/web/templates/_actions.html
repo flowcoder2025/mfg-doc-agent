@@ -1,0 +1,45 @@
+{% if screen.approvable %}
+<section class="card" id="approve">
+  <h2>승인</h2>
+  <form method="post" action="{% url 'approve' screen.document_id %}" class="stack">{% csrf_token %}
+    <input type="hidden" name="row_version" value="{{ screen.row_version }}">
+    <input type="hidden" name="digest" value="{{ screen.digest }}">
+    <label>사유{% if screen.needs_reason %} (어긋난 곳이 있어 꼭 적어야 합니다){% else %} (없어도 됩니다){% endif %}
+      <textarea name="reason" rows="3"{% if screen.needs_reason %} required{% endif %}>
+{{ approve_reason }}</textarea></label>
+    <button type="submit">승인</button>
+  </form>
+</section>
+{% elif screen.editable %}
+<section class="card"><h2>승인</h2><p>풀리지 않은 것이 있어 지금은 승인할 수 없습니다. 위의 "어긋난 곳"을 풀거나 보류해 주세요.</p>
+{% if approve_reason %}<label>적던 사유 <textarea rows="3" readonly>
+{{ approve_reason }}</textarea></label>{% endif %}</section>
+{% endif %}
+{% if screen.rereadable %}
+<section class="card" id="reread">
+  <h2>다시 읽기</h2>
+  <form method="post" action="{% url 'reread' screen.document_id %}" class="stack">{% csrf_token %}
+    <label>문서 종류
+      <select name="doc_type"{% if screen.doc_type_required %} required{% endif %}>
+        <option value="">{% if screen.doc_type_required %}고르세요{% else %}바꾸지 않음{% endif %}</option>
+        <option value="delivery_note">거래명세서</option>
+        <option value="purchase_order">발주서</option>
+      </select></label>
+    <button type="submit">다시 읽기</button>
+    <p class="small">다시 읽으면 값을 새로 뽑습니다. 고친 값, 고른 것, 확정 수량은 새 값에 이어지지 않습니다(고른 문서 종류만 이어집니다).</p>
+  </form>
+</section>
+{% endif %}
+{% if screen.holdable %}
+<section class="card" id="hold">
+  <h2>보류</h2>
+  <p>보류는 이 문서의 처리를 여기서 멈춘다는 뜻입니다. 물건을 돌려보낸다는 뜻이 아닙니다. 보류를 푸는 길은 없습니다.</p>
+  <form method="post" action="{% url 'hold' screen.document_id %}" class="stack">{% csrf_token %}
+    <input type="hidden" name="row_version" value="{{ screen.row_version }}">
+    <label>사유 (꼭 적어야 합니다)
+      <textarea name="reason" rows="3" required>
+{{ hold_reason }}</textarea></label>
+    <button type="submit">보류</button>
+  </form>
+</section>
+{% endif %}

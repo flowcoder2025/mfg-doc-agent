@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pytest
 from django.conf import settings
+from django.contrib.auth.decorators import login_not_required
 from django.db import connections, transaction
 from django.db.backends.base.base import BaseDatabaseWrapper
 from django.http import HttpRequest, HttpResponse
@@ -155,6 +156,7 @@ def test_lock_control_without_transaction_mode(tmp_path: Path) -> None:
     assert begins == ["BEGIN"]
 
 
+@login_not_required
 def _atomic_state_view(request: HttpRequest) -> HttpResponse:
     states = ",".join(
         f"{alias}={int(connections[alias].in_atomic_block)}"

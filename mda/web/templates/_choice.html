@@ -1,0 +1,19 @@
+{% if groups %}
+<form method="post" action="{% url 'choice' screen.document_id %}" class="inline">{% csrf_token %}
+  <input type="hidden" name="extraction_version" value="{{ screen.extraction_version }}">
+  <input type="hidden" name="kind" value="{{ kind }}">
+  <input type="hidden" name="target" value="{{ target }}">
+  <label>{{ label }}
+    <select name="value" required>
+      <option value="">고르세요</option>
+      {% for group in groups %}
+      <optgroup label="{{ group.label }}">
+        {% for option in group.options %}<option value="{{ option.value }}"{% if option.selected %} selected{% endif %}>{{ option.label }}</option>
+        {% endfor %}
+      </optgroup>
+      {% endfor %}
+    </select>
+  </label>
+  <button type="submit">고르기</button>
+</form>
+{% endif %}

@@ -860,3 +860,26 @@ def test_run_case_command_refuses_a_case_input_that_cannot_run(tmp_path: Path) -
     assert "r5t2v" in done.stderr
     assert not out.exists()
     assert list((tmp_path / "tmpdir").iterdir()) == []
+
+
+def test_an_edit_step_is_stored_as_the_case_gives_it(tmp_path: Path, app_db: Path) -> None:
+    """The step's text as it stands: the comparison the screen asks for (a browser changes
+    line breaks) is not made. Two notes alike down to a number with a CRLF: R10 suspects the
+    second; its number written with a line feed is another number (5.4: only the spaces
+    around it are removed), so R10 no longer does."""
+    result = extraction(header(doc_number=read("A\r\nB")))
+    output = run_in_process(
+        tmp_path,
+        [
+            {"op": "process", "doc": "d1"},
+            {"op": "process", "doc": "d2"},
+            {"op": "edit", "doc": "d2", "path": "header.doc_number", "value": "A\nB"},
+        ],
+        {"d1": [page(1)], "d2": [page(2)]},
+        oracle={"d1": result, "d2": result},
+    )
+    found = []
+    for step in output.steps[1:]:
+        assert step.reconcile is not None
+        found.append(results(step.reconcile)["R10"])
+    assert found == [RuleResult.HUMAN, RuleResult.MATCH]

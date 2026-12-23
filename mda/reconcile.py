@@ -57,7 +57,7 @@ How the rules are read where RULES.md leaves a detail open (the narrower reading
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from fractions import Fraction
@@ -117,6 +117,7 @@ from mda.reconcile_inputs import (
 
 __all__ = [
     "RATIONAL_MAX_DIGITS",
+    "confirmed_quantity",
     "partner_biz_no",
     "prior_doc",
     "r10_total",
@@ -676,9 +677,9 @@ def _duplicate(
 # --- confirmed quantities, links, summary ------------------------------------------------------
 
 
-def _confirmed(line: NormalizedLine, confirmed: dict[str, int]) -> Fraction | None:
+def confirmed_quantity(line: NormalizedLine, confirmed: Mapping[str, int]) -> Fraction | None:
     """5.7, K8: the last ``ConfirmedQty`` of the line, else the normalized qty (a person's
-    edit included), else empty."""
+    edit included), else empty. The screen shows it for a line without a link too."""
     if line.line_id in confirmed:
         return Fraction(confirmed[line.line_id])
     return line.qty.as_number()
@@ -740,7 +741,7 @@ def _inbound_summary(
         if rule is RuleId.R6 and outcome.result is not MATCH:
             blocking.append((BlockingCode.LINE_NOT_LINKED, rule, line_id))
     for entry in entries:
-        if _confirmed(entry.line, confirmed) is None:
+        if confirmed_quantity(entry.line, confirmed) is None:
             blocking.append((BlockingCode.CONFIRMED_QTY_EMPTY, None, entry.line.line_id))
     if blocking:
         return _blocked(blocking)
@@ -917,7 +918,7 @@ def _inbound(
     for entry in entries:
         if entry.r7.result is not MATCH or entry.po_line is None or entry.remaining is None:
             continue
-        quantity = _confirmed(entry.line, confirmed)
+        quantity = confirmed_quantity(entry.line, confirmed)
         factor = _line_factor(entry, m)
         links.append(
             Link(

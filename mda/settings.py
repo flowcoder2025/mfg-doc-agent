@@ -53,16 +53,59 @@ INSTALLED_APPS = [
     "mda",
 ]
 
+# The first three put their headers on every response, whichever middleware or error handler
+# made it. A login is needed everywhere unless a view says otherwise (LoginRequiredMiddleware).
 MIDDLEWARE = [
+    "mda.web.middleware.content_security_policy",
     "django.middleware.security.SecurityMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
+    "mda.web.middleware.ReadableForms",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
-    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "django.contrib.auth.middleware.LoginRequiredMiddleware",
+]
+FILE_UPLOAD_HANDLERS = [
+    "django.core.files.uploadhandler.MemoryFileUploadHandler",
+    "mda.web.uploads.PlainNameTemporaryFiles",
+]
+
+LOGIN_URL = "login"
+LOGIN_REDIRECT_URL = "inbox"
+LOGOUT_REDIRECT_URL = "login"
+
+TEMPLATES = [
+    {
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "DIRS": [BASE_DIR / "mda" / "web" / "templates"],
+        "APP_DIRS": False,
+        "OPTIONS": {
+            "context_processors": [
+                "django.template.context_processors.request",
+                "django.contrib.auth.context_processors.auth",
+            ],
+        },
+    }
 ]
 
 ROOT_URLCONF = "mda.urls"
+
+# With MDA_DEBUG off Django's own settings print nothing for a 500. Only its traceback goes to
+# standard error, without the exceptions' messages: they can quote a document's text.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {"without_values": {"()": "mda.web.logs.WithoutValues"}},
+    "handlers": {
+        "errors": {
+            "class": "logging.StreamHandler",
+            "level": "ERROR",
+            "formatter": "without_values",
+        }
+    },
+    "loggers": {"django.request": {"handlers": ["errors"]}},
+}
 
 # One SQLite file in WAL mode. Write transactions start with BEGIN IMMEDIATE so
 # the write lock is taken when the transaction opens, not at the first write.

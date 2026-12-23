@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>문서함</h1>
+{% if not screen.has_master %}
+<div class="notice"><p data-cell="no-master">기준 데이터가 아직 없습니다. 기준 데이터는 문서가 하나도 없을 때만 적재할 수 있으니, 문서를 올리기 전에 적재해 주세요(mda load-master).</p></div>
+{% else %}
+<section class="card">
+  <h2>올리기</h2>
+  <form method="post" action="{% url 'upload' %}" enctype="multipart/form-data">{% csrf_token %}
+    <input type="file" name="files" multiple required accept=".pdf,.png,.jpg,.jpeg" aria-label="올릴 파일">
+    <button type="submit">올리기</button>
+    <p class="small">PDF 하나, 또는 PNG·JPEG 그림 여러 장(이름 순서가 쪽 순서). 합쳐서 20MB, 8쪽까지. 올린 파일 전체가 문서 하나입니다.</p>
+  </form>
+</section>
+{% endif %}
+<table class="list">
+  <thead><tr><th>순번</th><th>파일 이름</th><th>상태</th><th>흐름</th><th>어긋난 곳</th><th>올린 시각</th></tr></thead>
+  <tbody>
+  {% for row in screen.rows %}
+  <tr data-document="{{ row.document_id }}">
+    <td>{{ row.seq }}</td>
+    <td><a href="{% url 'review' row.document_id %}">{{ row.name }}</a></td>
+    <td data-cell="status">{{ row.status.label }}</td>
+    <td data-cell="flow">{{ row.flow.label }}</td>
+    <td data-cell="issues">{% if row.issues is not None %}{{ row.issues }}{% endif %}</td>
+    <td>{{ row.created_at|date:"Y-m-d H:i" }}</td>
+  </tr>
+  {% empty %}
+  <tr><td colspan="6">올린 문서가 없습니다.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+<nav class="pager" aria-label="문서함 쪽">
+  {% if screen.previous_page %}<a href="?page={{ screen.previous_page }}">더 최근</a>{% endif %}
+  <span>{{ screen.page }} / {{ screen.page_count }}쪽, 모두 {{ screen.total }}건</span>
+  {% if screen.next_page %}<a href="?page={{ screen.next_page }}">더 예전</a>{% endif %}
+</nav>
+<p class="small">읽는 중인 문서는 화면을 새로 고치면 상태가 바뀝니다.</p>
+{% endblock %}

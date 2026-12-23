@@ -1,0 +1,59 @@
+<section class="card line" id="line-{{ line.line_id }}" data-line="{{ line.line_id }}">
+  <h3>줄 {{ line.line_id }} <a class="small" href="#page-{{ line.page }}">{{ line.page }}쪽</a></h3>
+  {% include "_fields.html" with fields=line.fields %}
+  {% if screen.inbound %}
+  <div class="pair">
+    <div>
+      <h4>기준 쪽 값</h4>
+      {% if line.reference %}
+      {% with ref=line.reference %}
+      <table class="ref">
+        <tr><th scope="row">발주 줄</th><td data-cell="po-line">{{ ref.ref }}</td></tr>
+        <tr><th scope="row">발주 수량</th><td data-cell="ordered">{{ ref.ordered }} {{ ref.unit }}</td></tr>
+        <tr><th scope="row">처음 입고</th><td data-cell="received">{{ ref.received }} {{ ref.unit }}</td></tr>
+        <tr><th scope="row">발주 단가</th><td data-cell="unit-price">{{ ref.unit_price }}원 / {{ ref.unit }}</td></tr>
+        {% if ref.conversion %}<tr><th scope="row">환산</th><td>{{ ref.conversion }}</td></tr>{% endif %}
+        {% if screen.decision %}
+        <tr><th scope="row">{{ screen.decision.moment }} 남은 수량</th><td data-cell="remaining">{% if ref.remaining is not None %}{{ ref.remaining }} {{ ref.base_unit }}{% else %}<span class="none">기록 없음</span>{% endif %}</td></tr>
+        {% else %}
+        <tr><th scope="row">이미 승인된 수량</th><td data-cell="allocated">{{ ref.now.allocated }} {{ ref.base_unit }}</td></tr>
+        <tr><th scope="row">남은 수량</th><td data-cell="remaining">{% firstof ref.remaining ref.now.remaining %} {{ ref.base_unit }}</td></tr>
+        <tr><th scope="row">초과 수량</th><td data-cell="over">{{ ref.now.over }} {{ ref.base_unit }}</td></tr>
+        {% endif %}
+      </table>
+      {% if screen.decision %}
+      <h4>지금 장부</h4>
+      <table class="ref">
+        <tr><th scope="row">승인된 수량의 합</th><td data-cell="now-allocated">{{ ref.now.allocated }} {{ ref.base_unit }}</td></tr>
+        <tr><th scope="row">지금 남은 수량</th><td data-cell="now-remaining">{{ ref.now.remaining }} {{ ref.base_unit }}</td></tr>
+        <tr><th scope="row">초과 수량</th><td data-cell="now-over">{{ ref.now.over }} {{ ref.base_unit }}</td></tr>
+      </table>
+      {% endif %}
+      {% endwith %}
+      {% else %}
+      <p class="none">이어진 발주 줄이 없습니다.</p>
+      {% endif %}
+    </div>
+    <div>
+      <h4>{% if screen.decision %}{{ screen.decision.moment }} {% endif %}확정 수량</h4>
+      <p><strong data-cell="confirmed">{% if line.confirmed is None %}비어 있음{% elif line.unit is None %}{{ line.confirmed }} (단위가 정해지지 않음){% else %}{{ line.confirmed }} {{ line.unit }}{% endif %}</strong>
+        {% if line.confirmed_base is not None %}<span class="small" data-cell="confirmed-base">기본 단위로 {{ line.confirmed_base }} {{ line.reference.base_unit }}</span>{% endif %}
+        {% if line.confirmed_by_person %}<span class="tag">사람이 넣음</span>{% endif %}</p>
+      {% if not line.linked %}<p class="small" data-cell="not-linked">{% if not line.reference %}발주 줄에 이어지지 않아{% elif line.unit is None %}단위가 정해지지 않아{% else %}이 품목에 {{ line.unit }}의 환산이 없어{% endif %} 이 수량은 {% if screen.decision %}쌓이지 않았습니다{% else %}아직 쌓이지 않습니다{% endif %}.</p>{% endif %}
+      {% if screen.editable %}
+      <form method="post" action="{% url 'confirmed-qty' screen.document_id %}" class="inline">{% csrf_token %}
+        <input type="hidden" name="extraction_version" value="{{ screen.extraction_version }}">
+        <input type="hidden" name="line_id" value="{{ line.line_id }}">
+        <label>{% if line.unit is None %}단위가 정해지지 않음{% else %}{{ line.unit }} 단위로{% endif %} <input type="text" name="qty" inputmode="numeric" size="8" required></label>
+        <button type="submit">확정 수량 넣기</button>
+      </form>
+      <h4>고르기</h4>
+      {% include "_choice.html" with kind="item" target=line.line_id label="품목" groups=line.item_options %}
+      {% if line.po_line_options %}{% include "_choice.html" with kind="po_line" target=line.line_id label="발주 줄" groups=line.po_line_options %}{% else %}<p class="small">발주가 정해지면 발주 줄을 고를 수 있습니다.</p>{% endif %}
+      {% include "_choice.html" with kind="unit" target=line.line_id label="단위" groups=line.unit_options %}
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+  {% include "_rules.html" with rules=line.rules checks=line.checks %}
+</section>

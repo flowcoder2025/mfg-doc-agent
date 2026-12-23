@@ -89,7 +89,8 @@ transaction (`BEGIN IMMEDIATE`):
    * `write_field_edit(document_id, path, value, extraction_version=, actor=)`: a path that is not exactly
      `header.<field>` or `line:<line_id>.<field>` (a final newline included) or names a
      field or line the extraction lacks (`normalize`'s own check); a value that cannot be
-     stored (a lone surrogate).
+     stored (a lone surrogate). The value is stored as given; the screen alone passes
+     `from_browser=True`, for the line breaks a browser changes (`docs/WEB.md`).
    * `write_choice(document_id, kind, target, value, extraction_version=, actor=)`: a
      target that is not `doc` for `po` and `doc_type`, or not a line id for the other kinds
      (the `Choice` value type), or a line the extraction lacks; a `po_line` value that is

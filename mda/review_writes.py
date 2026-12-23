@@ -63,6 +63,7 @@ from mda.reconcile_inputs import ReconcileInputError
 __all__ = [
     "WRITABLE_STATUSES",
     "WriteRefused",
+    "line_feeds",
     "qty_from_text",
     "write_choice",
     "write_confirmed_qty",
@@ -135,17 +136,43 @@ def _route(now: _Current) -> Route:
     return route_of(normalize(now.result, [], {}), choices)
 
 
+def _text_in_use(now: _Current, path: str) -> str | None:
+    """The text of the field at ``path`` as the document stands: the last edit, else the
+    model's value (None when it gave none)."""
+    rows = current_inputs(now.document).field_edits
+    edits = [EditValue(path=row.path, value=row.value) for row in rows]
+    field = normalize(now.result, edits, {}).field(path)
+    return field.model_field.value if field.edit is None else field.edit
+
+
 def _bump(document: Document) -> int:
     document.row_version += 1
     document.save(update_fields=["row_version"])
     return document.row_version
 
 
+def line_feeds(text: str) -> str:
+    """``text`` with every line break (CRLF, CR) as one line feed: what a browser makes of a
+    text it was shown, once the CRLF it sends is read back."""
+    return text.replace("\r\n", "\n").replace("\r", "\n")
+
+
 def write_field_edit(
-    document_id: int, path: str, value: str, *, extraction_version: int, actor: str
+    document_id: int,
+    path: str,
+    value: str,
+    *,
+    extraction_version: int,
+    actor: str,
+    from_browser: bool = False,
 ) -> int:
     """Append a ``FieldEdit`` for ``extraction_version`` (which must be the newest);
-    return the new ``row_version``. Raises ``WriteRefused`` (see the module docstring)."""
+    return the new ``row_version``. Raises ``WriteRefused`` (see the module docstring).
+
+    ``from_browser`` (the screen's form): a ``value`` that is the text in use now (the last
+    edit of the path, else the model's value) except for its line breaks is that text sent
+    back unchanged, and the text in use is stored, to the letter. The rules compare such texts
+    letter by letter (R5's name and spec, R10's document number)."""
     if type(path) is not str or type(value) is not str:
         raise WriteRefused("an edit is a path and a value, both text")
     _storable(value, "the value")
@@ -155,6 +182,10 @@ def write_field_edit(
             normalize(now.result, [EditValue(path=path, value=value)], {})
         except EditPathError as error:
             raise WriteRefused(f"edit path: {error}") from error
+        if from_browser:
+            in_use = _text_in_use(now, path)
+            if in_use is not None and line_feeds(in_use) == line_feeds(value):
+                value = in_use
         FieldEdit.objects.create(
             document=now.document,
             extraction_version=now.version,

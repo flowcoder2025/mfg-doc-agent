@@ -1,4 +1,11 @@
-"""Web screens and CSV export (Django views and templates).
+"""Web screens (plan 5.12, ``docs/WEB.md``): login, the inbox and uploads, the review screen
+with its forms, page images.
 
-Implemented in a later work item.
+* ``views``: the request handlers. They read through ``mda.screens`` and write only through
+  ``mda.review_writes``, ``mda.ledger`` and ``mda.jobs``.
+* ``middleware``: the content security policy, and 400 for a form that cannot be read.
+* ``uploads``, ``logs``: where a large upload waits, and the log of a 500.
+* ``templates/``, ``assets/``: the HTML, one style sheet and one script.
+
+The CSV export is a later work item.
 """

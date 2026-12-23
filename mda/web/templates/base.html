@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}문서함{% endblock %}</title>
+<link rel="stylesheet" href="{% url 'stylesheet' %}">
+{% block script %}{% endblock %}
+</head>
+<body>
+<header class="top">
+  <a href="{% url 'inbox' %}">문서함</a>
+  {% if user.is_authenticated %}
+  <form method="post" action="{% url 'logout' %}">{% csrf_token %}
+    <span>{{ user.get_username }}</span>
+    <button type="submit">로그아웃</button>
+  </form>
+  {% endif %}
+</header>
+<main>
+{% if notice %}
+<div class="notice" role="alert">
+  <p>{{ notice.text }}</p>
+  {% if notice.detail %}<p class="small">자세한 까닭: {{ notice.detail }}</p>{% endif %}
+</div>
+{% endif %}
+{% block content %}{% endblock %}
+</main>
+</body>
+</html>

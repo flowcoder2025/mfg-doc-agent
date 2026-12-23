@@ -1,7 +1,7 @@
 # Approval, hold and the allocation ledger (`mda/ledger.py`, WI-011)
 
 Plan 5.8 and 4 (tables, triggers, transitions), RULES.md 5.7 and 5.8 with K9, K15, K17,
-K25, K26, K27, K36, K39. The screen (WI-012) and `mda run-case` call the same two functions.
+K25, K26, K27, K36, K39. The screen (`docs/WEB.md`) and `mda run-case` call the same two functions.
 
 ## The functions
 
@@ -79,7 +79,7 @@ event points to the `DecisionSnapshot` written in the same transaction, whose re
 `reconcile_document` returns `decision_result(document)` for an approved or held document:
 the stored result, refused (`DecisionMissing`) when there is no snapshot, or the stored
 digest, the result's digest and the digest of the result's content disagree. `run-case`'s
-step output, a later document's `prior` and WI-012's screen and export all read it (T-APR 13).
+step output, a later document's `prior`, the screen and the export (WI-012) all read it (T-APR 13).
 
 `prior_for` takes an earlier approved or held document's route from its snapshot and its
 values (partner number, document number, issue date, total) from its inputs, which the
@@ -96,8 +96,8 @@ One read transaction: status, `row_version`, newest extraction version and the
 reconciliation (the snapshot for a decided document, none for a failed read). `run-case`
 opens one right before every approve and hold step and passes its `row_version` and digest
 (K27), so a step never meets a stale-screen conflict; a hold on a document whose status
-allows none still conflicts (K25). WI-012's screen gets its `row_version` and digest from
-the same function.
+allows none still conflicts (K25). The screen (`mda.screens.review_screen`,
+`docs/WEB.md`) gets its `row_version` and digest from the same function.
 
 ## Database triggers (`mda/migrations/0003_approve_ledger.py`, `0004_replace_keys.py`)
 
@@ -179,8 +179,9 @@ threads are joined. Each race runs 8 rounds with
 fresh documents, and every round checks only what holds for either winner: one success,
 the loser wrote nothing, nothing half written.
 
-A probe request has the fields the approval form of WI-012 will post, and the answer the
-result kind, so the same tests can later be pointed at HTTP:
+A probe request has the fields the review screen's forms post (`docs/WEB.md`; there the
+document is in the URL), and the answer the result kind. `tests/test_web_process.py` runs G3
+and G4 with the same fields over HTTP, against two server processes:
 
 | Request | Fields |
 |---|---|
@@ -193,6 +194,6 @@ null>}`; for an edit `written` or `refused` with the message.
 
 ## Not here
 
-The screen and the export (WI-012), the outbound rules (WI-015: an outbound result is
+The screen (`docs/WEB.md`), the export (WI-012), the outbound rules (WI-015: an outbound result is
 blocked until then, and its approval allocates nothing), releasing a hold, approving part
 of a document's lines.
