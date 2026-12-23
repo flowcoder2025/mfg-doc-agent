@@ -2,6 +2,9 @@
 # Run scripts/ci.sh inside a clean Linux container (ubuntu:24.04), as a local
 # equivalent of the GitHub Actions workflow.
 #
+# The container has no Chromium: the browser tests are left out (CI_SKIP_BROWSER=1) and
+# the log says how many. They run where scripts/ci.sh runs without it (docs/CI.md).
+#
 # The source goes into the container as a tar stream on standard input. No host
 # folder is mounted.
 #
@@ -42,7 +45,7 @@ case "${1-}" in
   "") ;;
   --worktree) mode=worktree ;;
   -h | --help)
-    sed -n '2,18p' "$0"
+    sed -n '2,21p' "$0"
     exit 0
     ;;
   *)
@@ -88,7 +91,7 @@ curl -LsSf https://astral.sh/uv/${UV_VERSION}/install.sh | sh >/dev/null 2>&1
 export PATH="\$HOME/.local/bin:\$PATH"
 uv --version
 cd /src
-sh scripts/ci.sh
+CI_SKIP_BROWSER=1 sh scripts/ci.sh
 EOF
 )
 

@@ -32,6 +32,9 @@
     <tr><th scope="row">{% if screen.decision.approved %}승인한 시각{% else %}보류한 시각{% endif %}</th><td data-cell="decided-at">{{ screen.decision.at|date:"Y-m-d H:i:s" }}</td></tr>
     <tr><th scope="row">사유</th><td data-cell="reason" class="text">{% if screen.decision.reason is not None %}{{ screen.decision.reason }}{% else %}<span class="none">적지 않음</span>{% endif %}</td></tr>
     {% endif %}
+    {% if screen.decision.approved and screen.inbound %}
+    <tr><th scope="row">내보내기</th><td data-cell="export"><a href="{% url 'export-inbound' %}?document={{ screen.document_id }}">이 문서 내려받기 (CSV)</a></td></tr>
+    {% endif %}
     {% if screen.failure %}
     <tr><th scope="row">읽기 실패</th><td data-cell="failure">{{ screen.failure.kind.label }} ({{ screen.failure.kind.code }})</td></tr>
     {% if screen.failure.detail %}<tr><th scope="row">실패 내용</th><td>{{ screen.failure.detail }}</td></tr>{% endif %}

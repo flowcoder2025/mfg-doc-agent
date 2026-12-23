@@ -6,11 +6,11 @@
 
 ## 지금 들어 있는 것
 
-뼈대와 도구, 구조 검사, 읽기 작업의 수명(올리기, 쪽 그림, 읽기 작업과 일꾼, 재생 추출기와 가짜 추출기, `mda extract-batch`), 값 다듬기와 검산, 대조 규칙(입고 규칙과 요약, `reconcile.py`는 순수 함수), 외부 추출기(Anthropic API, 구성 키와 지시문 v1, 그림 크기 손잡이, 제한 시간)와 비용 장부(읽기 작업 층의 상한 검사, 저장소 밖의 JSONL 파일 하나), 기준 데이터 적재(`mda load-master`), 고친 값·고른 것·확정 수량을 쓰는 함수, 승인과 보류(`ledger.py`: 배분 기록, 결정 스냅샷, DB 트리거), 사례 실행(`mda run-case`의 모든 걸음), 화면(로그인, 문서함과 올리기, 검토, 승인과 보류, 다시 읽기)까지다. 로컬 추출기, 수주 규칙, 내보내기 기능은 아직 없다.
+뼈대와 도구, 구조 검사, 읽기 작업의 수명(올리기, 쪽 그림, 읽기 작업과 일꾼, 재생 추출기와 가짜 추출기, `mda extract-batch`), 값 다듬기와 검산, 대조 규칙(입고 규칙과 요약, `reconcile.py`는 순수 함수), 외부 추출기(Anthropic API, 구성 키와 지시문 v1, 그림 크기 손잡이, 제한 시간)와 비용 장부(읽기 작업 층의 상한 검사, 저장소 밖의 JSONL 파일 하나), 기준 데이터 적재(`mda load-master`), 고친 값·고른 것·확정 수량을 쓰는 함수, 승인과 보류(`ledger.py`: 배분 기록, 결정 스냅샷, DB 트리거), 사례 실행(`mda run-case`의 모든 걸음), 화면(로그인, 문서함과 올리기, 검토, 승인과 보류, 다시 읽기), 승인한 입고 문서의 CSV 내보내기까지다. 로컬 추출기, 수주 규칙, 수주 내보내기는 아직 없다.
 
 | 자리 | 내용 |
 |---|---|
-| `mda/` | Django 프로젝트(설정 `mda/settings.py`). 문서와 처리, 기준 데이터 테이블 `models.py`, 올리기와 쪽 그림 `pages.py`, 읽기 작업과 일꾼 `jobs.py`(관리 명령 `manage.py worker`, 비용 상한 검사와 장부 쓰기), 구성 파일 `config.py`, 비용 장부 `cost.py`, 일괄 읽기 `batch.py`와 원래 응답 파일 `rawfiles.py`, 재생 기록 짓기 `replay_build.py`, 추출기 `extract/`(외부, 재생, 가짜, 공통 뒤처리, 지시문 `prompts/`), 값 다듬기 `normalize.py`, 검산 `checks.py`, 대조 규칙 `reconcile.py`(입력 값 형 `reconcile_inputs.py`, 직렬화 `canonical.py`), 기준 데이터 `master.py`, 값 쓰기 `review_writes.py`, DB에서 대조 입력 짓기 `review_inputs.py`, 승인과 보류 `ledger.py`, 사례 실행 `run_case.py`와 `case_files.py`, `mda` 명령의 SIGTERM 처리 `sigterm.py`, 화면이 읽는 것 `screens.py`와 코드의 한국어 이름 `labels.py`, 화면 `web/`(뷰, 템플릿, 스타일과 스크립트 파일 하나씩)과 `urls.py` |
+| `mda/` | Django 프로젝트(설정 `mda/settings.py`). 문서와 처리, 기준 데이터 테이블 `models.py`, 올리기와 쪽 그림 `pages.py`, 읽기 작업과 일꾼 `jobs.py`(관리 명령 `manage.py worker`, 비용 상한 검사와 장부 쓰기), 구성 파일 `config.py`, 비용 장부 `cost.py`, 일괄 읽기 `batch.py`와 원래 응답 파일 `rawfiles.py`, 재생 기록 짓기 `replay_build.py`, 추출기 `extract/`(외부, 재생, 가짜, 공통 뒤처리, 지시문 `prompts/`), 값 다듬기 `normalize.py`, 검산 `checks.py`, 대조 규칙 `reconcile.py`(입력 값 형 `reconcile_inputs.py`, 직렬화 `canonical.py`), 기준 데이터 `master.py`, 값 쓰기 `review_writes.py`, DB에서 대조 입력 짓기 `review_inputs.py`, 승인과 보류 `ledger.py`, 사례 실행 `run_case.py`와 `case_files.py`, `mda` 명령의 SIGTERM 처리 `sigterm.py`, 화면이 읽는 것 `screens.py`, 입고 CSV `exports.py`, 코드의 한국어 이름 `labels.py`, 화면 `web/`(뷰, 템플릿, 스타일과 스크립트 파일 하나씩)과 `urls.py` |
 | `mda/cli.py` | `mda` 명령. `--version`, `extract-batch`(`docs/JOBS.md`), `load-master`, `run-case`(`docs/RUN_CASE.md`) |
 | `tools/sync_contract.py` | 묶음 저장소의 계약 폴더를 `vendor/contract/`로 복사하고 해시를 `vendor/contract.lock.json`에 적는 명령. `--check`는 비교만 한다 |
 | `tools/repo_rules/` | 구조 검사 함수들. 기준은 `docs/CHECKS.md` |
@@ -33,6 +33,8 @@ uv run mda --version
 sh scripts/ci.sh                     # CI 전체(린트, 포맷, mypy, pytest, 라이선스)
 sh scripts/ci_docker.sh --worktree   # 같은 것을 ubuntu:24.04 컨테이너에서(Docker 필요)
 ```
+
+`scripts/ci.sh`의 브라우저 시험은 Playwright의 Chromium을 쓰고 없으면 실패한다(설치 명령은 `docs/CI.md`). Docker 쪽은 브라우저 시험을 빼고 돌며 몇 개를 뺐는지 찍는다.
 
 계약 사본은 `vendor/contract/`에 들어 있고 잠금 파일과 같은지 CI가 매번 본다. 앱은 이 사본을 경로 의존성으로 설치해 `import mdcontract`로 쓴다. 사본은 동기화 명령으로만 바뀐다(`docs/CONTRACT_SYNC.md`).
 

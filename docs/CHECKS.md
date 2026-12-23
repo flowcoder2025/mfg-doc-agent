@@ -552,7 +552,8 @@ real code.
   `.ignore`, and no `pyproject.toml` other than the root one, anywhere outside
   `vendor/` (the tools exclude `vendor/`).
 * Every line of `scripts/ci.sh` that is not a comment is pinned, so no exported
-  variable or extra command slips in beside the six steps.
+  variable or extra command slips in beside the six steps (`CI_SKIP_BROWSER` and
+  what it prints are pinned the same way).
 
 ## Dependency licenses (T-CON 4)
 

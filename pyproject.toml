@@ -22,6 +22,7 @@ dev = [
     "django-stubs-ext>=5.2,<5.3",
     "hypothesis",
     "mypy",
+    "playwright==1.65.2",
     "pytest",
     "ruff",
 ]
@@ -107,6 +108,7 @@ testpaths = ["tests"]
 pythonpath = ["."]
 # vendor/ holds the contract copy, whose own tests run in the bench repository.
 addopts = ["-ra", "--strict-markers", "--strict-config", "--ignore=vendor"]
+markers = ["browser: drives a real Chromium (left out with CI_SKIP_BROWSER=1, docs/CI.md)"]
 # format_html() without arguments is deprecated in Django 5.2 and returns a
 # SafeString; make that (and every other 6.0 removal) fail the tests.
 filterwarnings = ["error::django.utils.deprecation.RemovedInDjango60Warning"]

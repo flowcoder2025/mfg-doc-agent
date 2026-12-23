@@ -79,7 +79,8 @@ event points to the `DecisionSnapshot` written in the same transaction, whose re
 `reconcile_document` returns `decision_result(document)` for an approved or held document:
 the stored result, refused (`DecisionMissing`) when there is no snapshot, or the stored
 digest, the result's digest and the digest of the result's content disagree. `run-case`'s
-step output, a later document's `prior`, the screen and the export (WI-012) all read it (T-APR 13).
+step output, a later document's `prior`, the screen and the export (`mda/exports.py`) all read
+it (T-APR 13).
 
 `prior_for` takes an earlier approved or held document's route from its snapshot and its
 values (partner number, document number, issue date, total) from its inputs, which the
@@ -194,6 +195,6 @@ null>}`; for an edit `written` or `refused` with the message.
 
 ## Not here
 
-The screen (`docs/WEB.md`), the export (WI-012), the outbound rules (WI-015: an outbound result is
+The screen and the export (`docs/WEB.md`), the outbound rules (WI-015: an outbound result is
 blocked until then, and its approval allocates nothing), releasing a hold, approving part
 of a document's lines.

@@ -20,6 +20,7 @@ from typing import Concatenate, Final, assert_never
 
 from django.contrib.auth.decorators import login_not_required
 from django.contrib.auth.views import LogoutView
+from django.core.exceptions import BadRequest
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect
 from django.shortcuts import render
 from django.template.loader import render_to_string
@@ -29,6 +30,7 @@ from mdcontract._types import is_blank_reason
 from mdcontract.enums import ChoiceKind, DocType
 
 from mda import jobs, ledger
+from mda.exports import MAX_DOCUMENT_ID, ExportRefused, inbound_csv
 from mda.labels import named
 from mda.ledger import (
     AlreadyApproved,
@@ -41,6 +43,7 @@ from mda.ledger import (
 )
 from mda.master import MasterDataError
 from mda.pages import MAX_UPLOAD_BYTES, RejectReason, UploadFile, UploadRejected
+from mda.review_inputs import DecisionMissing
 from mda.review_writes import (
     WriteRefused,
     line_feeds,
@@ -61,6 +64,7 @@ from mda.screens import (
 ASSETS: Final = Path(__file__).resolve().parent / "assets"
 _VERSION: Final = re.compile("[0-9]{1,18}")
 _PAGE: Final = re.compile("[0-9]{1,9}")
+_DOCUMENT: Final = re.compile("[0-9]{1,19}")
 _CHOICE_VALUE_MAX: Final = 255  # mda.models.Choice.value; SQLite does not enforce it
 _QTY_MAX: Final = 32  # mda.models.ConfirmedQty.qty, likewise
 _NOTHING_WRITTEN: Final = "아무것도 저장하지 않았습니다."
@@ -193,6 +197,29 @@ def page_image(request: HttpRequest, document_id: int, number: int) -> HttpRespo
     if found is None:
         raise Http404("no such page")
     response = HttpResponse(found.data, content_type=found.content_type)
+    response.headers["Cache-Control"] = "private, no-store"
+    return response
+
+
+# --- the export ------------------------------------------------------------------------------
+
+
+@require_safe
+@_with_master
+def export_inbound(request: HttpRequest) -> HttpResponse:
+    """The approved inbound documents as CSV (``mda.exports``), all or those named with
+    ``document``. An id that is not in the file is not explained: the answer would tell the
+    document's status. The file is complete before anything is sent."""
+    given = request.GET.getlist("document")
+    asked = [int(value) for value in given if _DOCUMENT.fullmatch(value) is not None]
+    if len(asked) != len(given) or any(value > MAX_DOCUMENT_ID for value in asked):
+        raise BadRequest("a document id is a number")
+    try:
+        data = inbound_csv(asked if given else None)
+    except (ExportRefused, DecisionMissing) as error:
+        return render(request, "export_refused.html", {"detail": str(error)}, status=500)
+    response = HttpResponse(data, content_type="text/csv; charset=utf-8")
+    response.headers["Content-Disposition"] = 'attachment; filename="inbound.csv"'
     response.headers["Cache-Control"] = "private, no-store"
     return response
 

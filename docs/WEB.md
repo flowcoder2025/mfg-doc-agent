@@ -1,11 +1,13 @@
 # The screens (`mda/web/`, WI-012)
 
 Plan 5.12. Login, the inbox and uploads, the review screen (corrections, choices, confirmed
-quantities, approve, hold, read again), page images. The CSV export is a later work item.
+quantities, approve, hold, read again), page images, and the inbound CSV export (plan 5.13).
+The outbound CSV is WI-015.
 
 | File | What |
 |---|---|
 | `mda/screens.py` | what the screens show, read from the database: `review_screen`, `inbox_screen`, `page_file` |
+| `mda/exports.py` | the inbound CSV: `inbound_csv` |
 | `mda/labels.py` | the Korean name of every code (one table; a test compares it with the enums) |
 | `mda/web/views.py` | the request handlers |
 | `mda/web/middleware.py` | the content security policy; 400 for a form that cannot be read |
@@ -14,8 +16,9 @@ quantities, approve, hold, read again), page images. The CSV export is a later w
 | `mda/urls.py` | the URLs |
 
 Tests: `tests/test_web_access.py` (login, CSRF, headers, images), `tests/test_web_review.py`
-(contents, forms, refusals), `tests/test_web_process.py` (G3 and G4 over HTTP); helpers in
-`tests/web_support.py`.
+(contents, forms, refusals), `tests/test_web_process.py` (G3 and G4 over HTTP),
+`tests/test_exports.py` (the CSV: T-EXP, G1, G6, T-APR 4, 9 and 13), `tests/test_browser.py`
+(T-E2E 1 to 5 in a Chromium); helpers in `tests/web_support.py` and `tests/browser_support.py`.
 
 ## Running it locally
 
@@ -54,6 +57,7 @@ or not somebody is logged in.
 | `/documents/<id>/hold/` | POST | `hold` | `ledger.hold` |
 | `/documents/<id>/reread/` | POST | `reread` | `jobs.reread` |
 | `/documents/<id>/pages/<n>/` | GET | `page-image` | `screens.page_file` |
+| `/export/inbound.csv` (`?document=<id>`, may be repeated) | GET | `export-inbound` | `exports.inbound_csv` |
 | `/assets/app.css`, `/assets/app.js` (no login needed) | GET | `stylesheet`, `script` | the two files, by name |
 
 HEAD is answered where GET is. `tests/test_web_access.py` reads the patterns from the URL
@@ -101,11 +105,14 @@ possible on the screen.
 | `UploadRejected`, or text among the `files` | 400 | the inbox with the reason; no document |
 | an upload before the master data is loaded | 503 | the inbox with a notice; no document (master data loads only into a database without one) |
 | no such document or page | 404 | |
+| an export | 200 | the file, only its header row when nothing asked for is approved and inbound |
+| an export with a `document` that is not a number of ASCII digits up to 2^63 - 1, the largest id (an empty one included) | 400 | |
+| an export where an approved document's stored rows do not fit together | 500 | the reason; no file |
 | no token | 403 | |
 | the wrong method | 405 | |
 | a POST to a URL of the table with a charset other than UTF-8 or a `Content-Length` that is no number; with the CSRF cookie, a form that does not parse (too large, no boundary); any request with an unknown host | 400 | |
 | a URL that is not in the table, whatever the form (it is not read) | 404, or 301 to the URL with its final slash | |
-| a reconciliation is needed and the master data is missing or was changed after loading | 503 | |
+| a reconciliation or an export is needed and the master data is missing or was changed after loading | 503 | |
 
 Everything but the 302 rows writes nothing.
 
@@ -128,6 +135,74 @@ Everything but the 302 rows writes nothing.
   or held; its rules and its own layout are WI-015.
 * The inbox's "어긋난 곳" is the number of `blocking` and `review_reasons` items of the
   summary (from the snapshot for a decided document), empty where there is no result.
+
+## The inbound CSV
+
+One row per line of every approved document whose decided route is inbound, in upload order,
+then line order (page, place on the page). UTF-8 with a BOM, CRLF, every cell quoted. The
+status approved is a condition of the query; an id of a document that is not approved, or of
+none, adds no row and is not reported. Everything is read in one read transaction; the rows are
+turned into text after it, and the whole file is there before anything is sent. Nothing is
+written.
+
+| Column | From |
+|---|---|
+| `doc_id` | the document's id (the number in its URL) |
+| `doc_number`, `issue_date`, `supplier_biz_no`, `supplier_name` | the document's normalized values, corrections included |
+| `po_number`, `po_line_no` | the snapshot's `links[].po_line` |
+| `item_code` | the snapshot's R5 `detail.item` (our code) |
+| `doc_item_code`, `item_name`, `doc_unit`, `doc_qty`, `doc_unit_price`, `line_amount` | the line's normalized values, corrections included |
+| `confirmed_qty` | the snapshot's `links[].confirmed_qty` |
+| `base_unit` | master data: the item's |
+| `confirmed_qty_base` | `Allocation.qty_base` |
+| `remaining_before_base` | the snapshot's `links[].remaining_before` |
+| `over_qty_base` | max(`Allocation.qty_base` - `links[].remaining_before`, 0) |
+| `po_unit_price` | master data: the order line's |
+| `summary_state`, `review_reasons` | the snapshot's summary; each reason is `code:rule:line_id` (empty where it has none), joined with `; ` |
+| `approve_reason`, `approved_by`, `approved_at` | the approval's event; the time is ISO 8601 with the offset of `TIME_ZONE`, to the second |
+
+* The quantities are the approval's (K35): a later approval of the same order line changes no
+  row. The export reconciles nothing and does not read the ledger as it is now; the over
+  quantity of an order line today is on the screens only.
+* Units: `confirmed_qty` is in the unit in effect (K19). Where a person chose the unit, that is
+  not `doc_unit`, which stays the document's. `po_unit_price` is per the order line's unit and
+  `doc_unit_price` per the document's. 5.13 has no column for either unit; compare quantities
+  in the `_base` columns.
+* A value the document has not, that is covered, or whose evidence is another value (5.4: not
+  read) is empty; the line's `needs_check` reason stays. One that did not normalize is given as
+  written, as text; a unit nobody knows likewise.
+* An approved document must have one link and one allocation for each of its lines, with the same
+  order line and quantity, one approval event with this document's snapshot, a snapshot whose
+  digests agree and whose summary is not blocked, and a reason where the summary needs one.
+  Otherwise there is no file at all, not one with a row missing. Such rows exist only when the
+  database was written around `mda.ledger`; the other documents can still be exported by id.
+* `cell_text` is the only way into a cell. A number of the code's own (`int`, `Fraction`) is
+  written as digits. Every text, whether from the document, a person or the master data, gets a
+  `'` in front of the whole cell when, past leading white space and control and format
+  characters (Unicode Cc and Cf), it begins with `=`, `+`, `-` or `@`, or when a tab or CR is among
+  the characters looked past. LibreOffice drops a leading NUL and would run the formula after
+  it. So `-5` typed as an amount comes out as `'-5`.
+* A line's note (비고) has no column in 5.13. G6 looks at the note on the screen and at the
+  other texts in the file.
+* `tests/test_exports.py::test_texp7_no_cell_becomes_a_formula` turns the file into an xlsx with
+  LibreOffice, where it is installed, and finds no formula cell; the same file without the
+  guard gives some. `test_texp7_nor_after_characters_that_are_dropped` does the same with
+  control and format characters in front. It was not opened in Excel itself. Full-width `＝`, `＋`, `－`, `＠` get no
+  `'` (5.13 names the ASCII ones).
+
+## In a browser
+
+`tests/test_browser.py` (marker `browser`, `docs/CI.md`) starts the server and the worker as
+processes on a temporary data folder and does the scenes `data/demo/scene-1` to `scene-5`, clean
+and scan, by the screens alone, with the stored answers of `tests/replay/`. Every visit ends with
+no console error (a policy violation is one), no request to anywhere but the server, and no
+screen wider than 1,280 pixels. It also turns and zooms the pages, downloads the CSV through
+its links, and sends a note of several lines back unchanged. The last screen of each scene is
+kept as `scene-<n>-<level>.png` in the test's temporary folder.
+
+The watch covers every window and each step of a redirect, and the browser reaches no address
+but 127.0.0.1. Not seen: a download that starts and never ends (Playwright's wait for its end
+has no limit; the wait for its start has 30 s), and warnings on the console.
 
 ## Headers, escaping, files
 

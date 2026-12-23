@@ -8,19 +8,35 @@
 2. `uv run --locked ruff check .`
 3. `uv run --locked ruff format --check .`
 4. `uv run --locked mypy` (strict, files listed in `pyproject.toml`)
-5. `uv run --locked pytest` (unit tests, SQLite settings tests, structure checks)
+5. `uv run --locked pytest` (unit tests, SQLite settings tests, structure checks, browser
+   tests)
 6. `uv run --locked python scripts/check_licenses.py`
 
 Every step runs even if an earlier one fails, and the script prints
 `CI FAILED: <steps>` and exits 1 at the end, or prints `CI OK`. Any runner calls
 this script and nothing else, so the steps cannot drift apart.
 
+### The browser tests
+
+The tests marked `browser` (`tests/test_browser.py`, `docs/WEB.md`) drive the Chromium of the
+locked `playwright` version, looked for in `PLAYWRIGHT_BROWSERS_PATH` (or Playwright's own
+cache folder). They run by default, and without that Chromium they fail; they are never
+skipped. Install it once with `uv run playwright install chromium`.
+
+`CI_SKIP_BROWSER=1` leaves them out (`-m "not browser"`), and the end of the log then says
+`CI_SKIP_BROWSER=1: <n> BROWSER TESTS WERE NOT RUN`. If the count itself fails or finds none
+(the marker would have come off) the run fails (`browser-count`). `tests/test_ci_script.py` runs
+the script with a pretended `uv` for these cases. The two Linux runners below set it, so
+their `CI OK` does not cover the browser tests; run `sh scripts/ci.sh` without it on a
+machine with the browser before a merge.
+
 ## Runners
 
 * GitHub Actions: `.github/workflows/ci.yml` (ubuntu-24.04, uv 0.10.8) runs
-  `sh scripts/ci.sh`.
-* Local Linux container: `scripts/ci_docker.sh` runs the same script in a fresh
-  `ubuntu:24.04` container. It installs `python3.12`, `git` and uv 0.10.8 with
+  `sh scripts/ci.sh` with `CI_SKIP_BROWSER=1`.
+* Local Linux container: `scripts/ci_docker.sh` runs the same script, also with
+  `CI_SKIP_BROWSER=1`, in a fresh `ubuntu:24.04` container. It installs
+  `python3.12`, `git` and uv 0.10.8 with
   apt and the uv installer, then runs `sh scripts/ci.sh`. The source goes in as
   a tar stream on standard input; no host folder is mounted, so the container
   sees exactly the files git would.
@@ -41,6 +57,8 @@ this script and nothing else, so the steps cannot drift apart.
 ```sh
 uv sync
 uv run pytest tests/structure        # structure checks only
+uv run pytest -m "not browser"       # everything that needs no Chromium
+uv run pytest -m browser             # the browser tests only
 uv run mypy
 uv run ruff check . && uv run ruff format --check .
 uv run python scripts/check_licenses.py

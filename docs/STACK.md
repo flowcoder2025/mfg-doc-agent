@@ -20,6 +20,7 @@ commit the lock file in the same change.
 | ruff | unbounded | 0.17.5 | lint and format |
 | pytest | unbounded | 9.2.0 | |
 | Hypothesis | unbounded | 6.170.27 | property-based tests (T-REC 15), MPL-2.0; pulls in sortedcontainers 2.4.0 (Apache-2.0). Settings live in the tests (derandomized, no example database); its cache is kept in the temporary folder (`tests/conftest.py`) |
+| Playwright | `==1.65.2` | 1.65.2 | drives Chromium in the browser tests (`docs/CI.md`), development only, Apache-2.0; brings greenlet 3.5.6 (MIT and PSF-2.0). Pinned exactly: each version works with one Chromium build |
 | uv | not a dependency | 0.10.8 | pinned in CI (`scripts/ci_docker.sh`, `.github/workflows/ci.yml`) |
 | build backend | `uv_build>=0.10.8,<0.11` | | builds the `mda` package |
 

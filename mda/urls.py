@@ -24,6 +24,7 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("documents/<int:document_id>/hold/", views.hold, name="hold"),
     path("documents/<int:document_id>/reread/", views.reread, name="reread"),
     path("documents/<int:document_id>/pages/<int:number>/", views.page_image, name="page-image"),
+    path("export/inbound.csv", views.export_inbound, name="export-inbound"),
     path("assets/app.css", views.stylesheet, name="stylesheet"),
     path("assets/app.js", views.script, name="script"),
 ]

@@ -83,7 +83,7 @@ def everything() -> tuple[object, ...]:
 
 def test_the_url_lists_name_real_routes() -> None:
     found = {route for route, _ in routes()}
-    assert len(found) == len(list(routes())) == 14
+    assert len(found) == len(list(routes())) == 15
     assert found >= NO_LOGIN | POST_ONLY
 
 
