@@ -123,7 +123,9 @@ command's timeout included, leaves no line for the call it was making.
 | WI-008 | Demo reads: the six distinct page sets of the inbound demo scenes, both levels, with the tuned configuration (12 calls; `docs/REPLAY.md`) | (ledger) | (ledger) | 0.54 USD |
 | WI-014 | Demo reads: the page set of the outbound demo scene, both levels (2 calls; `docs/REPLAY.md`) | 11,962 | 2,304 | 0.09 USD |
 | WI-013 | Inbound interim measurement (64 calls) | (ledger) | (ledger) | 3.45 USD |
-| Total | ledger total on 2026-12-24, after the WI-013 inbound interim measurement | | | 7.34 USD |
+| WI-015 | Tuning, prompt v1 on the 4 outbound tuning documents, both levels (8 calls; `docs/extract_tuning.md`) | (ledger) | (ledger) | 0.50 USD |
+| WI-015 | Tuning, prompt v2 on the 12 tuning documents, both levels (24 calls) | (ledger) | (ledger) | 1.76 USD |
+| Total | ledger total on 2026-12-24, after the WI-015 tuning runs | | | 9.60 USD |
 
 ## Estimate for one read of the inbound development pack (WI-005)
 
@@ -141,7 +143,7 @@ pages (74 page images over the two degradation levels) and 106 lines. The longes
 |---|---|---|---|
 | All 35 documents, one degradation level | 281,120 | 51,400 | 2.15 USD |
 | All 35 documents, both levels (clean and scan) | 562,240 | 102,800 | 4.30 USD |
-| Tuning sample (8 documents, 10 pages, 56 lines), one level | 71,600 | 21,280 | 0.71 USD |
+| Tuning sample of WI-008 (8 documents, 10 pages, 56 lines), one level | 71,600 | 21,280 | 0.71 USD |
 
 The outbound development pack (WI-014) is not counted yet. Measured against
 these estimates: a tuning run at the starting image size cost 1.447 USD for 16

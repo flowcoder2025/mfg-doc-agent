@@ -1,9 +1,10 @@
 # Tuning the external extractor's knobs
 
 Plan 5.10 ("개발용 묶음으로 정하는 것"), WI-008. The tuning sample is fixed by the
-pack's `manifest.json` (8 inbound documents: the scan level, the document with
-the most lines and the multi-page documents among them); the app side does not
-choose it. Only the development pack is used; the holdout pack never is.
+pack's `manifest.json` (in WI-008 8 inbound documents: the scan level, the document with
+the most lines and the multi-page documents among them; since WI-014 also 4 purchase
+orders); the app side does not choose it. The configuration chosen last is in "Prompt v2
+(WI-015)" below: `docs/external_v2.json`. Only the development pack is used; the holdout pack never is.
 
 ## Procedure
 
@@ -54,7 +55,7 @@ failed job over both levels.
 Both scorecards: every one of the 1,088 scored fields correct, no failed job, no
 missed or invented line.
 
-Choices (plan 5.10 rules):
+Choices in WI-008, on the 8 inbound documents (plan 5.10 rules):
 
 | Knob | Chosen | Why |
 |---|---|---|
@@ -62,7 +63,7 @@ Choices (plan 5.10 rules):
 | Effort | medium | medium's sum is 0, so high cannot be smaller; run (c) was not made |
 | Prompt | v1 | no later version can have a smaller sum; on a tie the earlier version stays |
 
-The chosen configuration is `docs/external_tuned.json`: `docs/external_start.json`
+The configuration chosen in WI-008 is `docs/external_tuned.json`: `docs/external_start.json`
 with `max_long_edge` 1624 (configuration ID `fbc754f848d8...`, the one run (b)
 recorded). The IDs of this page are those of contract 0.2.0. The contract version
 is part of the content, so the sync of contract 0.3.0 (2026-12-23) gave both
@@ -74,15 +75,52 @@ all): at most 6,086 output tokens (the limit is 16,000), and the longest
 development document (18 lines, two pages) took about 44 s (the call limit is
 180 s). Both starting values stay.
 
-## Known prompt wording (left for a later version)
+## Prompt v2 (WI-015)
 
-Two sentences of v1 say more than `FIELDS.md`. Neither showed in the scores, and
-the knob rules chose v1, so v1 is not changed (a prompt version is never
-edited). The prompt version plan 5.10 allows in WI-015 brings them to the
-`FIELDS.md` wording:
+`mda/extract/prompts/v2.md` is v1 with one item added and two sentences changed;
+v1 stays as it was measured. `docs/external_v2.json` is `docs/external_tuned.json` with
+`prompt_version` `v2` and nothing else changed (configuration ID
+`66cea389d172...`, contract 0.3.0). It was chosen after the measurement below.
 
-* `unreadable` is described as "covered (for example blacked out) or cannot be
-  read"; `FIELDS.md` says the box is there but covered ("가려져 읽을 수 없다").
-* `evidence_text` is told to follow the same white space rule as `value`
-  (runs collapsed); `FIELDS.md` says "문서에 적힌 글자 그대로". The dash rule
-  (U+002D) stays: it is how a drawn glyph becomes a character (K40).
+Why: v1 read four purchase orders of the outbound tuning sample at both levels.
+3 of 368 fields were wrong, all of them `header.buyer_name`. The images show the
+name printed clearly, also at the clean level; the value had one uncommon
+syllable replaced by a more common one.
+
+| Place in the prompt | v1 | v2 |
+|---|---|---|
+| Form of `value` | no rule for names beyond "the printed text" | a new item: names and trade names are copied syllable by syllable as printed, and a rare or unfamiliar syllable is not replaced by a more common word (`value` and `evidence_text`) |
+| `unreadable` | "covered (for example blacked out) or cannot be read" | the box is there but covered, so that it cannot be read; `FIELDS.md`: "자리는 있는데 가려져 읽을 수 없다" |
+| `evidence_text` | the white space rule and the dash rule of `value` | the dash rule only; `FIELDS.md`: "문서에 적힌 글자 그대로" |
+
+The last two are the sentences of v1 that said more than `FIELDS.md`. Neither
+showed in the scores of the runs (a) and (b). The dash rule (U+002D) stays: it
+is how a drawn glyph becomes a character (K40). The name rule is general: the
+prompt holds no value of a document, no example of one and no pair of syllables.
+
+### Measured (2026-12-24)
+
+The pack's tuning sample has 12 documents since WI-014: the 8 inbound ones above and 4
+purchase orders. The main session ran the bench's measurement command once per row, both
+levels. "Sum" is the number of the procedure above.
+
+| Prompt | Measurement | Config ID (first 12) | Documents (both levels) | W | O | F | E | Failed | Sum | Ledger cost |
+|---|---|---|---|---|---|---|---|---|---|---|
+| v1, the 4 purchase orders | `20261224T035648Z-jvzcyw` | `db92851941fb` | 8 | 3 | 0 | 0 | 0 | 0 | 3 | 0.498 USD |
+| v2, all 12 | `20261224T041006Z-c651hf` | `66cea389d172` | 24 | 2 | 0 | 0 | 0 | 0 | 2 | 1.764 USD |
+
+v1 on the 8 inbound documents is run (b) above (sum 0), so v1's sum over the 12 is 3. Those 8
+were not read again with v1: run (b) is of 2026-12-01 with contract 0.2.0, and the prompt, the
+output schema and the image sizing have not changed since. Every
+wrong field is `header.buyer_name`, one syllable of the same trade name: v1 on `h8wk3` at both
+levels and `w8rkv` at the clean level, v2 on `h8wk3` at both levels. Nothing that v1 read
+right is wrong with v2.
+
+Chosen: **v2** (`docs/external_v2.json`), the smaller sum (plan 5.10). One read each and a
+difference of one field: this does not show that v2 reads names better, and `h8wk3` is still
+wrong. No v3 is written for one syllable. WI-016 freezes the configuration and makes the
+stored answers again; until then `docs/external_tuned.json` (v1) stays the configuration of
+the WI-013 interim measurement and of `tests/replay/`.
+
+Known limit of v2: like `FIELDS.md`, it gives no status for a box that is not covered and
+still cannot be read (a blurred print).

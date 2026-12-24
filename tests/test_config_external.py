@@ -28,6 +28,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 URL = "https://api.anthropic.com"
 START = REPO_ROOT / "docs" / "external_start.json"
 TUNED = REPO_ROOT / "docs" / "external_tuned.json"
+V2 = REPO_ROOT / "docs" / "external_v2.json"
 # The configuration IDs of the tuning runs (a) and (b) (docs/extract_tuning.md), made with
 # contract 0.2.0, and the IDs of the same two files with the present contract version.
 MEASURED_CONTRACT = "0.2.0"
@@ -35,10 +36,15 @@ MEASURED_START_ID = "54bc306ea9d7ef5fbf27d33c5bde1db1cf9b5523c6e7990d8f1406b6274
 MEASURED_TUNED_ID = "fbc754f848d8bba41ffd9622658d8a2096d3f0dd80b95c83df71f935c2b71a39"
 START_ID = "f7b188a409d01bab7f31d0aa7c956ce59b193b5c887516de99e68d4f1cc57d95"
 TUNED_ID = "db92851941fbee36b58297cc96a4de66f6be95ed0b8f17be96b3ce34f566a35f"
+# Prompt v2: the ID its tuning run recorded, made with contract 0.3.0, and the present one.
+MEASURED_V2_CONTRACT = "0.3.0"
+MEASURED_V2_ID = "66cea389d172eb7905b0b02cb14ee7af694e1873d2f932784006c185fe9f52b2"
+V2_ID = "66cea389d172eb7905b0b02cb14ee7af694e1873d2f932784006c185fe9f52b2"
 # Each prompt version is frozen once written (a new version is a new file). The
 # hash pins the bytes that the configuration ID's "prompt_version" stands for.
 FROZEN_PROMPTS = {
     "v1": "c6421ef34ee85ed9c10a1fddbe929336e6e6288b6bbc9f705cbdcd5c3a0cfdbe",
+    "v2": "6efefb673b671cb1a34756871ee2f23352f86e062171f50a259ffc31f3ccea85",
 }
 
 
@@ -140,20 +146,33 @@ def test_the_tuned_configuration_in_docs_parses() -> None:
     assert config.config_id == TUNED_ID
 
 
+def test_the_v2_configuration_in_docs_differs_only_in_the_prompt() -> None:
+    """docs/external_v2.json: the tuned configuration with prompt v2, for measuring it."""
+    v2 = json.loads(V2.read_text(encoding="utf-8"))
+    tuned = json.loads(TUNED.read_text(encoding="utf-8"))
+    assert v2 == tuned | {"prompt_version": "v2"}
+    assert load_config(V2).config_id == V2_ID
+
+
 def test_the_starting_configuration_has_the_pinned_id() -> None:
     assert load_config(START).config_id == START_ID
 
 
 @pytest.mark.parametrize(
-    ("path", "measured"), [(START, MEASURED_START_ID), (TUNED, MEASURED_TUNED_ID)]
+    ("path", "contract", "measured"),
+    [
+        (START, MEASURED_CONTRACT, MEASURED_START_ID),
+        (TUNED, MEASURED_CONTRACT, MEASURED_TUNED_ID),
+        (V2, MEASURED_V2_CONTRACT, MEASURED_V2_ID),
+    ],
 )
 def test_only_the_contract_version_differs_from_the_measured_files(
-    path: Path, measured: str
+    path: Path, contract: str, measured: str
 ) -> None:
-    """With the contract version of the tuning runs put back, each file gives the ID its
+    """With the contract version of its tuning run put back, each file gives the ID its
     run recorded: a contract sync changed nothing else in it."""
     content = json.loads(path.read_text(encoding="utf-8"))
-    assert compute_config_id(content | {"contract_version": MEASURED_CONTRACT}) == measured
+    assert compute_config_id(content | {"contract_version": contract}) == measured
 
 
 def test_the_environment_is_checked_only_for_the_external_extractor(tmp_path: Path) -> None:
@@ -203,8 +222,9 @@ def test_every_prompt_file_is_frozen_and_named_by_version() -> None:
     assert names == sorted(f"{v}.md" for v in FROZEN_PROMPTS)
 
 
-def test_the_prompt_names_the_dash_to_write() -> None:
-    text = load_prompt("v1")
+@pytest.mark.parametrize("version", sorted(FROZEN_PROMPTS))
+def test_the_prompt_names_the_dash_to_write(version: str) -> None:
+    text = load_prompt(version)
     assert "U+002D" in text
     for code_point in (0x2010, 0x2011, 0x2012, 0x2013, 0x2014, 0x2015, 0x2212, 0xFF0D):
         assert chr(code_point) not in text
