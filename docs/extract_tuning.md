@@ -3,8 +3,8 @@
 Plan 5.10 ("개발용 묶음으로 정하는 것"), WI-008. The tuning sample is fixed by the
 pack's `manifest.json` (in WI-008 8 inbound documents: the scan level, the document with
 the most lines and the multi-page documents among them; since WI-014 also 4 purchase
-orders); the app side does not choose it. The configuration chosen last is in "Prompt v2
-(WI-015)" below: `docs/external_v2.json`. Only the development pack is used; the holdout pack never is.
+orders); the app side does not choose it. The configuration is frozen (WI-016, the last
+section): `docs/external_v2.json`. Only the development pack is used; the holdout pack never is.
 
 ## Procedure
 
@@ -118,9 +118,27 @@ right is wrong with v2.
 
 Chosen: **v2** (`docs/external_v2.json`), the smaller sum (plan 5.10). One read each and a
 difference of one field: this does not show that v2 reads names better, and `h8wk3` is still
-wrong. No v3 is written for one syllable. WI-016 freezes the configuration and makes the
-stored answers again; until then `docs/external_tuned.json` (v1) stays the configuration of
-the WI-013 interim measurement and of `tests/replay/`.
+wrong. No v3 is written for one syllable. `docs/external_tuned.json` (v1) is the
+configuration of the WI-013 interim measurement.
 
 Known limit of v2: like `FIELDS.md`, it gives no status for a box that is not covered and
 still cannot be read (a blurred print).
+
+## Frozen (WI-016, 2026-12-25)
+
+The external configuration is `docs/external_v2.json`, configuration ID `66cea389d172...`,
+from before the first call of the development measurement on. It does not change any more
+(plan 5.10): no knob, no prompt version, no output limit. A different model, SDK or prompt
+later is another configuration with another ID, and the development pack is measured again
+with it (plan 6).
+
+* The ID names the prompt version, not the prompt's bytes. Those are pinned by
+  `tests/test_config_external.py`, and `mda/extract/prompts/`, `vendor/contract/` and
+  `uv.lock` are the same at `d3f27d7` (the branch commit the tuning of v2 ran on; main has
+  it squashed as `b0a9871`) and at `47ad7ec`, the commit the development measurement ran on.
+* A contract sync between the development and the holdout measurement would part the two: with
+  a new contract version the file gets a new ID, and with the same version the contract changes
+  while the ID stays and does not show it (docs/CONTRACT_SYNC.md). The main session therefore
+  holds every contract change, also one of the rule text alone, until the holdout measurement
+  (WI-018) is done; `tests/test_config_external.py` pins the contract copy's hash until then.
+  The rulings K54 to K56 stay in the bench's `RULINGS.md`.

@@ -29,6 +29,7 @@ URL = "https://api.anthropic.com"
 START = REPO_ROOT / "docs" / "external_start.json"
 TUNED = REPO_ROOT / "docs" / "external_tuned.json"
 V2 = REPO_ROOT / "docs" / "external_v2.json"
+CONTRACT_LOCK = REPO_ROOT / "vendor" / "contract.lock.json"
 # The configuration IDs of the tuning runs (a) and (b) (docs/extract_tuning.md), made with
 # contract 0.2.0, and the IDs of the same two files with the present contract version.
 MEASURED_CONTRACT = "0.2.0"
@@ -40,6 +41,9 @@ TUNED_ID = "db92851941fbee36b58297cc96a4de66f6be95ed0b8f17be96b3ce34f566a35f"
 MEASURED_V2_CONTRACT = "0.3.0"
 MEASURED_V2_ID = "66cea389d172eb7905b0b02cb14ee7af694e1873d2f932784006c185fe9f52b2"
 V2_ID = "66cea389d172eb7905b0b02cb14ee7af694e1873d2f932784006c185fe9f52b2"
+# The contract copy that the frozen configuration (docs/external_v2.json) is measured with.
+FROZEN_CONTRACT = "0.3.0"
+FROZEN_CONTRACT_TREE = "190c27db201a22e087c7c5e6397cf41f103383c817b7e577b4a7ddce30d20b9d"
 # Each prompt version is frozen once written (a new version is a new file). The
 # hash pins the bytes that the configuration ID's "prompt_version" stands for.
 FROZEN_PROMPTS = {
@@ -147,11 +151,24 @@ def test_the_tuned_configuration_in_docs_parses() -> None:
 
 
 def test_the_v2_configuration_in_docs_differs_only_in_the_prompt() -> None:
-    """docs/external_v2.json: the tuned configuration with prompt v2, for measuring it."""
+    """docs/external_v2.json: the tuned configuration with prompt v2, the frozen one."""
     v2 = json.loads(V2.read_text(encoding="utf-8"))
     tuned = json.loads(TUNED.read_text(encoding="utf-8"))
     assert v2 == tuned | {"prompt_version": "v2"}
     assert load_config(V2).config_id == V2_ID
+
+
+def test_the_frozen_configuration_and_the_contract_copy_stay_together() -> None:
+    """Until the final measurement (WI-018) is done, neither the frozen configuration nor
+    the contract copy changes. That the copy matches its lock is tested elsewhere."""
+    lock = json.loads(CONTRACT_LOCK.read_text(encoding="utf-8"))
+    present = (load_config(V2).config_id, lock["contract_version"], lock["tree_sha256"])
+    assert present == (V2_ID, FROZEN_CONTRACT, FROZEN_CONTRACT_TREE), (
+        "the external configuration and the contract copy are frozen together until the "
+        "final measurement (WI-018) is done: a contract sync with the same version changes "
+        "the contract but not the configuration ID, so the ID alone would not show it. Do not "
+        'update the pinned values before then (docs/extract_tuning.md, "Frozen")'
+    )
 
 
 def test_the_starting_configuration_has_the_pinned_id() -> None:

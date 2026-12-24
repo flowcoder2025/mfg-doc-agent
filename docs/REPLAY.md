@@ -156,13 +156,23 @@ scenes (`data/demo/`), clean and scan. The scenes name eight documents: the
 second document of the scene that uploads the same file again has the same bytes
 as the first, so it has the same key and uses the same record.
 
-| Scenes | Records | Read on | Config ID of `docs/external_tuned.json` | Contract | App commit |
+| Scenes | Records | Read on | Config ID of `docs/external_v2.json` | Contract | App commit |
 |---|---|---|---|---|---|
-| 1 to 5 (inbound) | 12 | 2026-12-03 | `fbc754f8…` | 0.2.0 | `3d3b1e8` |
-| 6 (outbound) | 2 | 2026-12-24 | `db928519…` | 0.3.0 | `e5b9d7c` |
+| 1 to 6 | 14 | 2026-12-25 (KST) | `66cea389…` | 0.3.0 | `47ad7ec` |
 
-All were read by `mda extract-batch` and built with `python -m mda.replay_build`.
-Replaying the records gives the same extraction results as those reads.
+This is the frozen configuration (WI-016, `docs/extract_tuning.md`). The 14 were
+read once by `mda extract-batch` and built with `python -m mda.replay_build
+--replace`; the rule set before the read was to keep whatever that one read gave.
+They are not part of the measurement. Replaying the records gives the same
+extraction results as those reads.
+
+A record is one answer, not the typical one. All 14 read their pages right, but
+the scan of scene 4 was read three more times in the development measurement, and
+two of those three answers have one syllable of the supplier's name wrong (read as the
+scene's second document, whose bytes, and so whose record, are the first one's). The
+rules do not compare trade names, so the scene's judgements would be the same; the
+inbound CSV takes the name from the document and would carry the wrong one.
 `tests/test_demo_scenes.py` runs all six scenes through `mda run-case`, and
-`tests/test_browser.py` through the screens (T-E2E 1 to 6). Plan 5.2: WI-016
-replaces all 14 with the responses of the frozen configuration.
+`tests/test_browser.py` through the screens (T-E2E 1 to 6). Until WI-016 the store
+held answers of prompt v1 (`docs/external_tuned.json`): scenes 1 to 5 read on
+2026-12-03, scene 6 on 2026-12-24.

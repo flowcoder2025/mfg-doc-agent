@@ -125,7 +125,9 @@ command's timeout included, leaves no line for the call it was making.
 | WI-013 | Inbound interim measurement (64 calls) | (ledger) | (ledger) | 3.45 USD |
 | WI-015 | Tuning, prompt v1 on the 4 outbound tuning documents, both levels (8 calls; `docs/extract_tuning.md`) | (ledger) | (ledger) | 0.50 USD |
 | WI-015 | Tuning, prompt v2 on the 12 tuning documents, both levels (24 calls) | (ledger) | (ledger) | 1.76 USD |
-| Total | ledger total on 2026-12-24, after the WI-015 tuning runs | | | 9.60 USD |
+| WI-016 | Demo reads with the frozen configuration: the seven distinct page sets of the six scenes, both levels (14 calls; `docs/REPLAY.md`) | (ledger) | (ledger) | 0.64 USD |
+| WI-016 | Development measurement with the frozen configuration: 48 cases, both levels, three times (288 calls; 5.12 USD each time) | (ledger) | (ledger) | 15.36 USD |
+| Total | ledger total on 2026-12-25 (KST), after the WI-016 measurement | | | 25.60 USD |
 
 ## Estimate for one read of the inbound development pack (WI-005)
 
@@ -145,7 +147,10 @@ pages (74 page images over the two degradation levels) and 106 lines. The longes
 | All 35 documents, both levels (clean and scan) | 562,240 | 102,800 | 4.30 USD |
 | Tuning sample of WI-008 (8 documents, 10 pages, 56 lines), one level | 71,600 | 21,280 | 0.71 USD |
 
-The outbound development pack (WI-014) is not counted yet. Measured against
+The outbound development pack (WI-014) is not in this table. Measured with the frozen
+configuration (WI-016), one repetition of the development measurement cost 5.12 USD:
+48 cases of the two flows, 96 calls, one document read per case and level (the earlier
+documents of four cases go in as answers and are not read). Measured against
 these estimates: a tuning run at the starting image size cost 1.447 USD for 16
 reads (estimate 0.71 USD per level, 1.42 USD for both), and 1.250 USD at the
 half-area size. The tokens per call are in the ledger lines (`docs/extract_tuning.md`).

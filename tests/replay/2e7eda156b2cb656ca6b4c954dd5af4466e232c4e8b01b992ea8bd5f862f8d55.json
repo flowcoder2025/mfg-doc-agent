@@ -8,7 +8,7 @@
   "detail": null,
   "model_output_text": "{\"doc_type\":\"delivery_note\",\"header\":{\"buyer_biz_no\":{\"evidence_text\":\"134-81-58279\",\"page\":1,\"status\":\"read\",\"value\":\"134-81-58279\"},\"buyer_name\":{\"evidence_text\":\"토끼별정밀 주식회사\",\"page\":1,\"status\":\"read\",\"value\":\"토끼별정밀 주식회사\"},\"delivery_place\":{\"evidence_text\":\"본사 자재창고\",\"page\":1,\"status\":\"read\",\"value\":\"본사 자재창고\"},\"doc_number\":{\"evidence_text\":\"SE-261124-34\",\"page\":1,\"status\":\"read\",\"value\":\"SE-261124-34\"},\"due_date\":{\"evidence_text\":\"2026. 11. 26.\",\"page\":1,\"status\":\"read\",\"value\":\"2026-11-26\"},\"issue_date\":{\"evidence_text\":\"2026. 11. 24.\",\"page\":1,\"status\":\"read\",\"value\":\"2026-11-24\"},\"po_number\":{\"evidence_text\":null,\"page\":null,\"status\":\"absent\",\"value\":null},\"supplier_biz_no\":{\"evidence_text\":\"415-81-73048\",\"page\":1,\"status\":\"read\",\"value\":\"415-81-73048\"},\"supplier_name\":{\"evidence_text\":\"수달전자부품\",\"page\":1,\"status\":\"read\",\"value\":\"수달전자부품\"},\"supply_amount\":{\"evidence_text\":\"₩183,000\",\"page\":1,\"status\":\"read\",\"value\":\"183000\"},\"tax_amount\":{\"evidence_text\":\"₩18,300\",\"page\":1,\"status\":\"read\",\"value\":\"18300\"},\"total_amount\":{\"evidence_text\":\"₩201,300\",\"page\":1,\"status\":\"read\",\"value\":\"201300\"}},\"lines\":[{\"amount\":{\"evidence_text\":\"84000\",\"page\":1,\"status\":\"read\",\"value\":\"84000\"},\"item_code\":{\"evidence_text\":\"EL-3101\",\"page\":1,\"status\":\"read\",\"value\":\"EL-3101\"},\"item_name\":{\"evidence_text\":\"커넥터 2핀\",\"page\":1,\"status\":\"read\",\"value\":\"커넥터 2핀\"},\"note\":{\"evidence_text\":null,\"page\":null,\"status\":\"absent\",\"value\":null},\"page\":1,\"qty\":{\"evidence_text\":\"6\",\"page\":1,\"status\":\"read\",\"value\":\"6\"},\"spec\":{\"evidence_text\":null,\"page\":null,\"status\":\"absent\",\"value\":null},\"unit\":{\"evidence_text\":\"BOX\",\"page\":1,\"status\":\"read\",\"value\":\"BOX\"},\"unit_price\":{\"evidence_text\":\"14000\",\"page\":1,\"status\":\"read\",\"value\":\"14000\"}},{\"amount\":{\"evidence_text\":\"99000\",\"page\":1,\"status\":\"read\",\"value\":\"99000\"},\"item_code\":{\"evidence_text\":\"EL-3102\",\"page\":1,\"status\":\"read\",\"value\":\"EL-3102\"},\"item_name\":{\"evidence_text\":\"커넥터 4핀\",\"page\":1,\"status\":\"read\",\"value\":\"커넥터 4핀\"},\"note\":{\"evidence_text\":null,\"page\":null,\"status\":\"absent\",\"value\":null},\"page\":1,\"qty\":{\"evidence_text\":\"300\",\"page\":1,\"status\":\"read\",\"value\":\"300\"},\"spec\":{\"evidence_text\":null,\"page\":null,\"status\":\"absent\",\"value\":null},\"unit\":{\"evidence_text\":\"EA\",\"page\":1,\"status\":\"read\",\"value\":\"EA\"},\"unit_price\":{\"evidence_text\":\"330\",\"page\":1,\"status\":\"read\",\"value\":\"330\"}}],\"schema_version\":\"1\"}",
   "raw_response": {
-    "id": "msg_011ChdG5vGaSX38URZrwU56S",
+    "id": "msg_011CiLts8twbtrtWutPyEwHH",
     "container": null,
     "content": [
       {
@@ -31,7 +31,7 @@
       "cache_creation_input_tokens": 0,
       "cache_read_input_tokens": 0,
       "inference_geo": "global",
-      "input_tokens": 5981,
+      "input_tokens": 6044,
       "output_tokens": 1127,
       "output_tokens_details": {
         "thinking_tokens": 0
@@ -41,7 +41,7 @@
     }
   },
   "usage": {
-    "input_tokens": 5981,
+    "input_tokens": 6044,
     "output_tokens": 1127,
     "cache_creation_input_tokens": 0,
     "cache_read_input_tokens": 0,

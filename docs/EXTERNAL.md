@@ -31,7 +31,9 @@ recorded in `run.json` and is part of what is published. The weights and
 reduction items of plan 5.1 are the local extractor's (WI-017A).
 
 The starting configuration of the tuning (prompt v1, the pack box, medium,
-16,000 output tokens) is `docs/external_start.json`. Its `sdk_version` and
+16,000 output tokens) is `docs/external_start.json`; the frozen one, used for the
+measurement, is `docs/external_v2.json` (docs/extract_tuning.md: no contract sync and no new
+SDK until the holdout measurement is done). Their `sdk_version` and
 `contract_version` must follow the lock and the contract copy; a test fails and
 names the value when they move apart.
 

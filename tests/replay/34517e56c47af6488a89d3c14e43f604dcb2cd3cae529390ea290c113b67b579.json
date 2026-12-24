@@ -8,9 +8,14 @@
   "detail": null,
   "model_output_text": "{\"doc_type\":\"delivery_note\",\"header\":{\"buyer_biz_no\":{\"evidence_text\":\"134-81-58279\",\"page\":1,\"status\":\"read\",\"value\":\"134-81-58279\"},\"buyer_name\":{\"evidence_text\":\"토끼별정밀 주식회사\",\"page\":1,\"status\":\"read\",\"value\":\"토끼별정밀 주식회사\"},\"delivery_place\":{\"evidence_text\":\"제2 자재창고\",\"page\":1,\"status\":\"read\",\"value\":\"제2 자재창고\"},\"doc_number\":{\"evidence_text\":\"TS-2610-9395\",\"page\":1,\"status\":\"read\",\"value\":\"TS-2610-9395\"},\"due_date\":{\"evidence_text\":\"26.10.29\",\"page\":1,\"status\":\"read\",\"value\":\"2026-10-29\"},\"issue_date\":{\"evidence_text\":\"26.10.26\",\"page\":1,\"status\":\"read\",\"value\":\"2026-10-26\"},\"po_number\":{\"evidence_text\":\"PO-2610-4077\",\"page\":1,\"status\":\"read\",\"value\":\"PO-2610-4077\"},\"supplier_biz_no\":{\"evidence_text\":\"212-81-40633\",\"page\":1,\"status\":\"read\",\"value\":\"212-81-40633\"},\"supplier_name\":{\"evidence_text\":\"고래섬상사\",\"page\":1,\"status\":\"read\",\"value\":\"고래섬상사\"},\"supply_amount\":{\"evidence_text\":\"600,000원\",\"page\":1,\"status\":\"read\",\"value\":\"600000\"},\"tax_amount\":{\"evidence_text\":\"60,000원\",\"page\":1,\"status\":\"read\",\"value\":\"60000\"},\"total_amount\":{\"evidence_text\":\"660,000원\",\"page\":1,\"status\":\"read\",\"value\":\"660000\"}},\"lines\":[{\"amount\":{\"evidence_text\":\"144,000\",\"page\":1,\"status\":\"read\",\"value\":\"144000\"},\"item_code\":{\"evidence_text\":\"FS-1101\",\"page\":1,\"status\":\"read\",\"value\":\"FS-1101\"},\"item_name\":{\"evidence_text\":\"육각 볼트 M8x25\",\"page\":1,\"status\":\"read\",\"value\":\"육각 볼트 M8x25\"},\"note\":{\"evidence_text\":null,\"page\":null,\"status\":\"absent\",\"value\":null},\"page\":1,\"qty\":{\"evidence_text\":\"3,000\",\"page\":1,\"status\":\"read\",\"value\":\"3000\"},\"spec\":{\"evidence_text\":null,\"page\":null,\"status\":\"absent\",\"value\":null},\"unit\":{\"evidence_text\":\"EA\",\"page\":1,\"status\":\"read\",\"value\":\"EA\"},\"unit_price\":{\"evidence_text\":\"48\",\"page\":1,\"status\":\"read\",\"value\":\"48\"}},{\"amount\":{\"evidence_text\":\"465,000\",\"page\":1,\"status\":\"read\",\"value\":\"465000\"},\"item_code\":{\"evidence_text\":\"SM-1203\",\"page\":1,\"status\":\"read\",\"value\":\"SM-1203\"},\"item_name\":{\"evidence_text\":\"고정판 SUS304 3T 120x80\",\"page\":1,\"status\":\"read\",\"value\":\"고정판 SUS304 3T 120x80\"},\"note\":{\"evidence_text\":null,\"page\":null,\"status\":\"absent\",\"value\":null},\"page\":1,\"qty\":{\"evidence_text\":\"60\",\"page\":1,\"status\":\"read\",\"value\":\"60\"},\"spec\":{\"evidence_text\":null,\"page\":null,\"status\":\"absent\",\"value\":null},\"unit\":{\"evidence_text\":\"EA\",\"page\":1,\"status\":\"read\",\"value\":\"EA\"},\"unit_price\":{\"evidence_text\":\"7,600\",\"page\":1,\"status\":\"read\",\"value\":\"7600\"}}],\"schema_version\":\"1\"}",
   "raw_response": {
-    "id": "msg_011ChdG8Y4BrfWHUvPzze7Mp",
+    "id": "msg_011CiLtvCt8xhdhrktkuwrVy",
     "container": null,
     "content": [
+      {
+        "signature": "CAQSgAgKEAgkGAI4AUIIdGhpbmtpbmcSDC6+afV7OgHcbvOfbxoM8iWcN6coq2AD8eB7IjAeDI2DeB5BLK29lOuV5vTTrQyXIOiYNEwLN4jJYOsAwcmQ1JFOg4cVRXYkFvLeBUQqnQcq957fojI9pKu1bvcHmqnfS/wnM40MndVhHLQ9oalwGCgEfW8plHQhOkQ+oNQG/oXNRroJaoYrVAk+Z/UHm/czjxueRxlf1L8wjJcJ6cV4TwOM0y/lZQoJmtCkR2lcJZDy9o8ImZfTpzZ26Z9wGjKNvIOZsUafps49HqYKgk8bxW1i/S8us42i9UkFH4ZFPaBjxgAvmUkwu/+Ab10+WPEY5FCWj1tHn6ccPggi0u8PBsJZdvV+rJ16hH8aKXCjdjpO/nQ+krSu3aUf2reFq+PY7Us+8KwQ1F1NXAogTSV9TgLR1nJLOuLPJKuniEACSUCU9x0ffr5mlWFmbFodOWGIlwT52HTN5GgbrTyFAFk9z6OtYmmwTy9N0vcAjdczWg4UnXEhrvPNpTCySg3BUyKtgm06WlXiV0/NAjuHN1quwnUUJ5DXdWHKyFOewjJ+1HM1ZOX5d4H07TdM1on0zSSO1FfphV0e0+Ux0iBpHYz+htn/0aE2I25GDgofSYlejdiaWxFj3U6MTC4mT3GzKSWX/kBYLeMcgIIISzzDVRyLFyhUEKMwwDOF2+0a9rO/8fyElCuFrDpM+LzJIkc9FZVkCnHKeRF9ZhyJu5cYWGEsDJeM/VrL3SlozyO1KUPxxkiI0CivOinvm63XSvotYKy7Phu/CPZJ29KwYn40GVFugSERlgAC+Lfz5xSvI5RWw01Bwkjjhr3oJ1AUZVQPcjBtBo7GBri3MD+g0czNhQfIRcx8xzEcRsLt8FFX7B89MwGikJIuopcaHpzWjfo2ufeybBItgmBzJIE67CoAgKGdZIsU9iiKppF03AgpRqCaKMQQvK4GMy9+zVoHK/JaDALFVFH+tiG/RIE5uP0IyT4ZxlUYxeuV0InVkfMlTuMNb9JQ2gV2zJOQ4ajQ18twDTPuJU9nLdpW7WsPkHezRbbM+5PSqHgHATpoL4yVwGNBPP0roEEM0F5QAuPTMMRKse+Y57+Qseq0M3OHydpo2nJdOs1H9B+g89VFBoCBZ0P4HE3TJq7wyDmcIm659b5wbD6mN7V5TgqTAtA0Fc0O1wFNaS9JNmOHhyXOVMvDRq/XBTbPYf2NNLMg6TyB/JWY7RFO8zKUsQJsfTNv20Ef/bJ70FVsOqbKHLARj67C9dJqjfFXPW7sWllRa3Rcouo7VivB3Qk5m8RmdsCnXVwMEPv/nf+K+P8i5lPkeM2RlmNxvDoDMjelcH7zNsjLD/OyGAE=",
+        "thinking": "",
+        "type": "thinking"
+      },
       {
         "text": "{\"doc_type\":\"delivery_note\",\"header\":{\"buyer_biz_no\":{\"evidence_text\":\"134-81-58279\",\"page\":1,\"status\":\"read\",\"value\":\"134-81-58279\"},\"buyer_name\":{\"evidence_text\":\"토끼별정밀 주식회사\",\"page\":1,\"status\":\"read\",\"value\":\"토끼별정밀 주식회사\"},\"delivery_place\":{\"evidence_text\":\"제2 자재창고\",\"page\":1,\"status\":\"read\",\"value\":\"제2 자재창고\"},\"doc_number\":{\"evidence_text\":\"TS-2610-9395\",\"page\":1,\"status\":\"read\",\"value\":\"TS-2610-9395\"},\"due_date\":{\"evidence_text\":\"26.10.29\",\"page\":1,\"status\":\"read\",\"value\":\"2026-10-29\"},\"issue_date\":{\"evidence_text\":\"26.10.26\",\"page\":1,\"status\":\"read\",\"value\":\"2026-10-26\"},\"po_number\":{\"evidence_text\":\"PO-2610-4077\",\"page\":1,\"status\":\"read\",\"value\":\"PO-2610-4077\"},\"supplier_biz_no\":{\"evidence_text\":\"212-81-40633\",\"page\":1,\"status\":\"read\",\"value\":\"212-81-40633\"},\"supplier_name\":{\"evidence_text\":\"고래섬상사\",\"page\":1,\"status\":\"read\",\"value\":\"고래섬상사\"},\"supply_amount\":{\"evidence_text\":\"600,000원\",\"page\":1,\"status\":\"read\",\"value\":\"600000\"},\"tax_amount\":{\"evidence_text\":\"60,000원\",\"page\":1,\"status\":\"read\",\"value\":\"60000\"},\"total_amount\":{\"evidence_text\":\"660,000원\",\"page\":1,\"status\":\"read\",\"value\":\"660000\"}},\"lines\":[{\"amount\":{\"evidence_text\":\"144,000\",\"page\":1,\"status\":\"read\",\"value\":\"144000\"},\"item_code\":{\"evidence_text\":\"FS-1101\",\"page\":1,\"status\":\"read\",\"value\":\"FS-1101\"},\"item_name\":{\"evidence_text\":\"육각 볼트 M8x25\",\"page\":1,\"status\":\"read\",\"value\":\"육각 볼트 M8x25\"},\"note\":{\"evidence_text\":null,\"page\":null,\"status\":\"absent\",\"value\":null},\"page\":1,\"qty\":{\"evidence_text\":\"3,000\",\"page\":1,\"status\":\"read\",\"value\":\"3000\"},\"spec\":{\"evidence_text\":null,\"page\":null,\"status\":\"absent\",\"value\":null},\"unit\":{\"evidence_text\":\"EA\",\"page\":1,\"status\":\"read\",\"value\":\"EA\"},\"unit_price\":{\"evidence_text\":\"48\",\"page\":1,\"status\":\"read\",\"value\":\"48\"}},{\"amount\":{\"evidence_text\":\"465,000\",\"page\":1,\"status\":\"read\",\"value\":\"465000\"},\"item_code\":{\"evidence_text\":\"SM-1203\",\"page\":1,\"status\":\"read\",\"value\":\"SM-1203\"},\"item_name\":{\"evidence_text\":\"고정판 SUS304 3T 120x80\",\"page\":1,\"status\":\"read\",\"value\":\"고정판 SUS304 3T 120x80\"},\"note\":{\"evidence_text\":null,\"page\":null,\"status\":\"absent\",\"value\":null},\"page\":1,\"qty\":{\"evidence_text\":\"60\",\"page\":1,\"status\":\"read\",\"value\":\"60\"},\"spec\":{\"evidence_text\":null,\"page\":null,\"status\":\"absent\",\"value\":null},\"unit\":{\"evidence_text\":\"EA\",\"page\":1,\"status\":\"read\",\"value\":\"EA\"},\"unit_price\":{\"evidence_text\":\"7,600\",\"page\":1,\"status\":\"read\",\"value\":\"7600\"}}],\"schema_version\":\"1\"}",
         "type": "text"
@@ -31,21 +36,21 @@
       "cache_creation_input_tokens": 0,
       "cache_read_input_tokens": 0,
       "inference_geo": "global",
-      "input_tokens": 5981,
-      "output_tokens": 1157,
+      "input_tokens": 6044,
+      "output_tokens": 1325,
       "output_tokens_details": {
-        "thinking_tokens": 0
+        "thinking_tokens": 168
       },
       "service_tier": "standard",
       "speed": "standard"
     }
   },
   "usage": {
-    "input_tokens": 5981,
-    "output_tokens": 1157,
+    "input_tokens": 6044,
+    "output_tokens": 1325,
     "cache_creation_input_tokens": 0,
     "cache_read_input_tokens": 0,
-    "thinking_tokens": 0
+    "thinking_tokens": 168
   },
   "provider_meta": {
     "provider_host": "api.anthropic.com",

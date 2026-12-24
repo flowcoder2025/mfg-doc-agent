@@ -52,6 +52,10 @@ the contract is made in the bench repository and synced again.
 
 ## What a sync changes
 
+No sync until the holdout measurement (WI-018) is done: the configuration is frozen
+(docs/extract_tuning.md), and `tests/test_config_external.py` pins the copy's hash
+(`FROZEN_CONTRACT`, `FROZEN_CONTRACT_TREE`). The first sync after it removes that test.
+
 | Case | Files that change |
 |---|---|
 | Same contract content, a different bench commit | `vendor/contract.lock.json` (`source_commit` only) |
