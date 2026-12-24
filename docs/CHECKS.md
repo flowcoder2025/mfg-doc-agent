@@ -378,6 +378,28 @@ screens read through `mda.screens` and write through `mda.review_writes`, `mda.l
   that is bound again elsewhere in the file (aliases are read per file, not per function).
 * Status: runs on real code.
 
+## The exports work nothing out again (WI-015)
+
+`tools/repo_rules/export_sources.py`, `tests/structure/test_export_sources.py`. A row of a CSV
+is what was approved (plan 5.13, T-APR 13). So the export modules (`mda/exports.py`, any
+`mda/exports_*.py`, everything under `mda/exports/`) do not import `mda.reconcile`, and do not
+name what reads the ledger or reconciles in `mda.review_inputs`: `allocated_sums`, `ledger_for`,
+`po_line_states`, `prior_for`, `reconcile`, `reconcile_document`, `review_view`.
+
+* Counted: `import` and `from ... import` of `mda.reconcile`, aliased, relative or inside a
+  function, and attribute chains to it; these names imported from any module under any
+  alias, as an attribute of anything, or given to `getattr` as a constant; `import_module` and
+  `__import__` with a constant name. A `*` import from `mda` and a dynamic import whose target
+  is not a constant, or is relative, are violations too.
+* Allowed: `mda.reconcile_inputs`, which has the values and `price_row`, the one function that
+  picks a price list row.
+* Not seen: a function of another module that does one of these inside (`mda.review_inputs`
+  itself imports `mda.reconcile`; only the export modules are read), a function handed over as
+  a value, names built at run time, `import_module` under another name.
+  `tests/test_exports.py::test_tapr13_*` and `tests/test_exports_outbound.py::test_tapr13_*`
+  look at the calls themselves.
+* Status: runs on real code.
+
 ## Where the status and the decision rows are written (WI-012)
 
 `tools/repo_rules/write_sites.py`, `tests/structure/test_write_sites.py`. No

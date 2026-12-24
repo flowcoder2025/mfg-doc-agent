@@ -163,6 +163,6 @@ as the first, so it has the same key and uses the same record.
 
 All were read by `mda extract-batch` and built with `python -m mda.replay_build`.
 Replaying the records gives the same extraction results as those reads.
-`tests/test_demo_scenes.py` runs all six scenes through `mda run-case` (scene 6 on
-the screen, T-E2E 6, is still to come with the outbound screen and CSV, WI-015). Plan 5.2: WI-016
+`tests/test_demo_scenes.py` runs all six scenes through `mda run-case`, and
+`tests/test_browser.py` through the screens (T-E2E 1 to 6). Plan 5.2: WI-016
 replaces all 14 with the responses of the frozen configuration.

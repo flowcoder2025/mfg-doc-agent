@@ -4,7 +4,7 @@
   <tbody>
   {% for rule in rules %}
   <tr data-rule="{{ rule.rule.code }}">
-    <th scope="row">{{ rule.rule.code }} {{ rule.rule.label }}</th>
+    <th scope="row">{{ rule.rule.code }} {{ rule.rule.label }}{% if rule.note %}<div class="small note" data-cell="rule-note">{{ rule.note }}</div>{% endif %}</th>
     <td data-cell="result"><span class="result result-{{ rule.result.code }}">{{ rule.result.label }} ({{ rule.result.code }})</span></td>
     <td>{{ rule.basis.label }}</td>
     <td>{% for detail in rule.details %}{{ detail.label }} {{ detail.value }}{% if not forloop.last %} / {% endif %}{% endfor %}</td>

@@ -12,6 +12,7 @@ h4 { font-size: 13px; margin: 8px 0 4px; }
 .top form { display: flex; gap: 8px; align-items: center; }
 .small { font-size: 12px; color: #4a4f57; }
 a.small { white-space: nowrap; }
+.note { font-weight: normal; }
 .none { color: #5b616a; font-style: italic; }
 .card { background: #fff; border: 1px solid #c5c9d0; border-radius: 4px; padding: 12px; margin: 0 0 12px; }
 .notice { background: #fff6dc; border: 2px solid #8a6100; border-radius: 4px; padding: 8px 12px; margin: 0 0 12px; overflow-wrap: anywhere; }
@@ -28,6 +29,7 @@ tbody th, .ref th { font-weight: 600; background: #f7f8fa; }
 .rules th:nth-child(2) { width: 24%; }
 .rules th:nth-child(3) { width: 14%; }
 .ref th { width: 45%; }
+#customer { margin-bottom: 8px; }
 .text { white-space: pre-wrap; }
 .tag { display: inline-block; border: 1px solid #4a4f57; border-radius: 3px; padding: 0 4px; font-size: 12px; white-space: nowrap; }
 .tag-check { border-color: #7a3d00; color: #7a3d00; font-weight: 600; }
@@ -35,6 +37,8 @@ tbody th, .ref th { font-weight: 600; background: #f7f8fa; }
 .result-MISMATCH, .result-fail, .result-blocked { color: #9b1c1c; }
 .result-HUMAN, .result-WITHIN, .result-needs_review { color: #7a3d00; }
 .result-MATCH, .result-pass, .result-clean { color: #14532d; }
+.draft { margin-bottom: 8px; }
+.draft th { width: 20%; }
 .pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin-bottom: 8px; }
 input, select, textarea, button { font: inherit; max-width: 100%; }
 button { padding: 2px 10px; border: 1px solid #4a4f57; border-radius: 3px; background: #fff; cursor: pointer; }

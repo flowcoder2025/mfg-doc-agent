@@ -1,0 +1,32 @@
+<div class="pair">
+  <div>
+    <h4>기준 쪽 값: 고객 단가표</h4>
+    {% if price.unit_price is not None %}
+    <table class="ref">
+      <tr><th scope="row">단가표 단가</th><td data-cell="list-price">{{ price.unit_price }}원 / {{ price.unit }}</td></tr>
+      <tr><th scope="row">적용 기간</th><td data-cell="list-period">{{ price.valid_from|date:"Y-m-d" }} ~ {{ price.valid_to|date:"Y-m-d" }}</td></tr>
+      {% if price.conversion %}
+      <tr><th scope="row">환산</th><td data-cell="list-conversion">{{ price.conversion }}</td></tr>
+      <tr><th scope="row">기본 단위당 단가</th><td data-cell="list-base-price">{{ price.base_price }}원 / {{ price.base_unit }}{% if price.base_rounded %} (소수 넷째 자리로 반올림){% endif %}</td></tr>
+      {% endif %}
+    </table>
+    {% elif price.missing %}
+    {% for why in price.missing %}<p class="none" data-cell="no-list-price">{{ why }} 적용할 단가표 줄을 찾지 못합니다.</p>{% endfor %}
+    {% else %}
+    <p class="none" data-cell="no-list-price">이 고객과 품목에는 발행일에 적용되는 단가표 줄이 없습니다.</p>
+    {% endif %}
+  </div>
+  <div>
+    {% if screen.editable %}
+    <h4>고르기</h4>
+    {% include "_choice.html" with kind="item" target=line.line_id label="품목" groups=line.item_options %}
+    {% include "_choice.html" with kind="unit" target=line.line_id label="단위" groups=line.unit_options %}
+    {% endif %}
+  </div>
+</div>
+<h4 data-cell="draft-title">초안에 나갈 값{% if screen.decision and not screen.decision.approved %} (보류한 문서라 나가지 않습니다){% elif screen.values_changed %} (값을 읽는 방식이 승인할 때와 달라져 나가지 않습니다){% endif %}</h4>
+<table class="ref draft">
+  <tr><th scope="row">수량</th><td data-cell="draft-qty">{% if draft.quantity %}{{ draft.quantity }}{% else %}<span class="none">{% if screen.editable %}아직 {% endif %}정해지지 않았습니다: {{ draft.missing }}</span>{% endif %}{% if draft.unit_differs %}
+    <div data-cell="draft-unit-differs"><span class="tag tag-check">단위가 다름</span> {% if draft.written_unit is None %}{% if draft.unit_corrected %}고친{% else %}문서의{% endif %} 단위는 읽지 못했고,{% elif draft.unit_corrected %}고친 단위는 {{ draft.written_unit }},{% else %}문서에는 {{ draft.written_unit }},{% endif %} 사람이 고른 단위는 {{ draft.unit }}입니다.</div>{% endif %}</td></tr>
+  <tr><th scope="row">단가표 단가</th><td data-cell="draft-list-price">{% if draft.unit is None %}<span class="none">{% if screen.editable %}아직 {% endif %}정해지지 않았습니다</span>{% elif draft.list_price is not None %}단가표 {{ draft.list_price }}원 / {{ draft.unit }}{% if draft.list_price_rounded %} (소수 넷째 자리로 반올림){% endif %}{% else %}<span class="none">빈칸 ({{ draft.no_price }})</span>{% endif %}</td></tr>
+</table>

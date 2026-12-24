@@ -32,8 +32,12 @@
     <tr><th scope="row">{% if screen.decision.approved %}승인한 시각{% else %}보류한 시각{% endif %}</th><td data-cell="decided-at">{{ screen.decision.at|date:"Y-m-d H:i:s" }}</td></tr>
     <tr><th scope="row">사유</th><td data-cell="reason" class="text">{% if screen.decision.reason is not None %}{{ screen.decision.reason }}{% else %}<span class="none">적지 않음</span>{% endif %}</td></tr>
     {% endif %}
-    {% if screen.decision.approved and screen.inbound %}
+    {% if screen.decision.approved and screen.values_changed %}
+    <tr><th scope="row">내보내기</th><td data-cell="no-export">값을 읽는 방식이 승인할 때와 달라져 내보낼 수 없습니다.</td></tr>
+    {% elif screen.decision.approved and screen.inbound %}
     <tr><th scope="row">내보내기</th><td data-cell="export"><a href="{% url 'export-inbound' %}?document={{ screen.document_id }}">이 문서 내려받기 (CSV)</a></td></tr>
+    {% elif screen.decision.approved and screen.outbound %}
+    <tr><th scope="row">수주 등록 초안</th><td data-cell="export"><a href="{% url 'export-outbound' %}?document={{ screen.document_id }}">이 문서 내려받기 (CSV)</a></td></tr>
     {% endif %}
     {% if screen.failure %}
     <tr><th scope="row">읽기 실패</th><td data-cell="failure">{{ screen.failure.kind.label }} ({{ screen.failure.kind.code }})</td></tr>
@@ -41,6 +45,9 @@
     {% endif %}
   </table>
 </section>
+{% if screen.values_changed %}
+<div class="notice"><p data-cell="values-changed">{% if screen.decision.approved %}승인할 때와{% else %}보류할 때와{% endif %} 값을 읽는 방식이 달라졌습니다. 아래 문서 값은 지금 방식으로 읽은 것이라 그때 화면에 보인 값과 다를 수 있습니다. 판정은 그때의 것 그대로입니다.</p></div>
+{% endif %}
 {% if screen.summary %}
 <section class="card" id="summary">
   <h2>{% if screen.decision %}{{ screen.decision.moment }} {% endif %}요약: <span data-cell="summary" class="result result-{{ screen.summary.state.code }}">{{ screen.summary.state.label }} ({{ screen.summary.state.code }})</span></h2>
@@ -49,7 +56,7 @@
   <h3>어긋난 곳 {{ screen.summary.reasons|length }}</h3>
   <ul>
     {% for reason in screen.summary.reasons %}
-    <li data-reason="{{ reason.code.code }}">{% if reason.line_id %}<a href="#line-{{ reason.line_id }}">줄 {{ reason.line_id }}</a>{% else %}문서{% endif %}: {{ reason.code.label }}{% if reason.rule %} ({{ reason.rule.code }} {{ reason.rule.label }}){% endif %}</li>
+    <li data-reason="{{ reason.code.code }}">{% if reason.line_id %}<a href="#line-{{ reason.line_id }}">줄 {{ reason.line_id }}</a>{% else %}문서{% endif %}: {{ reason.code.label }}{% if reason.rule %} ({{ reason.rule.code }} {{ reason.rule.label }}){% endif %}{% if reason.note %}<div class="small" data-cell="reason-note">{{ reason.note }}{% if screen.editable and reason.todo %} <span data-cell="reason-todo">{{ reason.todo }}</span>{% endif %}</div>{% endif %}</li>
     {% endfor %}
   </ul>
   {% endif %}
@@ -59,6 +66,15 @@
 {% with content=screen.content %}
 <section class="card" id="header">
   <h2>머리 항목</h2>
+  {% if content.customer %}
+  {% with customer=content.customer %}
+  <table class="ref" id="customer">
+    <tr><th scope="row">문서에 적힌 고객 상호</th><td data-cell="customer-written">{% if customer.written is not None %}{{ customer.written }}{% else %}<span class="none">읽은 값 없음</span>{% endif %}</td></tr>
+    <tr><th scope="row">사업자번호로 찾은 고객의 등록 상호</th><td data-cell="customer-registered">{% if customer.registered is not None %}{{ customer.registered }}{% else %}<span class="none">찾은 고객 없음</span>{% endif %}</td></tr>
+  </table>
+  {% if customer.differs %}<p data-cell="customer-differs"><span class="tag tag-check">상호가 다름</span> 문서의 상호와 등록 상호가 다릅니다. 고객은 사업자번호로 찾았고, 상호의 차이는 판정에 들어가지 않습니다. 수주 등록 초안의 상호는 문서의 것입니다.{% if screen.editable %} 문서 그림에서 확인해 주세요.{% endif %}</p>{% endif %}
+  {% endwith %}
+  {% endif %}
   {% include "_fields.html" with fields=content.header %}
   {% if content.order %}
   <p data-cell="order">발주 {{ content.order.number }}: {{ content.order.partner }}, 발주일 {{ content.order.order_date|date:"Y-m-d" }}, {% if content.order.closed %}마감됨{% else %}열려 있음{% endif %}</p>
@@ -72,7 +88,7 @@
   <h3>사람이 고른 것</h3>
   <ul id="choices">
     {% for choice in content.choices %}
-    <li{% if choice.invalid %} data-invalid="{{ choice.kind.code }}"{% endif %}>{{ choice.kind.label }}{% if choice.target != "doc" %} (줄 {{ choice.target }}){% endif %}: {{ choice.value }}{% if choice.invalid %} <strong>무효가 된 선택</strong>{% endif %}</li>
+    <li{% if choice.invalid %} data-invalid="{{ choice.kind.code }}"{% endif %}>{{ choice.kind.label }}{% if choice.target != "doc" %} (줄 {{ choice.target }}){% endif %}: {{ choice.value }}{% if choice.invalid %} <strong>무효가 된 선택</strong>{% elif choice.unused %} <span class="small" data-cell="unused">(수주의 판정에는 쓰이지 않습니다)</span>{% endif %}</li>
     {% endfor %}
   </ul>
   {% endif %}

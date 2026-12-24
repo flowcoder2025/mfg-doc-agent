@@ -12,9 +12,9 @@ handler: ``approve`` and ``hold`` take their own write lock.
 """
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass
-from functools import wraps
+from functools import partial, wraps
 from pathlib import Path
 from typing import Concatenate, Final, assert_never
 
@@ -30,7 +30,7 @@ from mdcontract._types import is_blank_reason
 from mdcontract.enums import ChoiceKind, DocType
 
 from mda import jobs, ledger
-from mda.exports import MAX_DOCUMENT_ID, ExportRefused, inbound_csv
+from mda.exports import MAX_DOCUMENT_ID, ExportRefused, inbound_csv, outbound_csv
 from mda.labels import named
 from mda.ledger import (
     AlreadyApproved,
@@ -202,13 +202,13 @@ def page_image(request: HttpRequest, document_id: int, number: int) -> HttpRespo
     return response
 
 
-# --- the export ------------------------------------------------------------------------------
+# --- the exports ------------------------------------------------------------------------------
 
 
-@require_safe
-@_with_master
-def export_inbound(request: HttpRequest) -> HttpResponse:
-    """The approved inbound documents as CSV (``mda.exports``), all or those named with
+def _export(
+    request: HttpRequest, made: Callable[[Collection[int] | None], bytes], name: str
+) -> HttpResponse:
+    """The approved documents of one route as CSV (``mda.exports``), all or those named with
     ``document``. An id that is not in the file is not explained: the answer would tell the
     document's status. The file is complete before anything is sent."""
     given = request.GET.getlist("document")
@@ -216,13 +216,25 @@ def export_inbound(request: HttpRequest) -> HttpResponse:
     if len(asked) != len(given) or any(value > MAX_DOCUMENT_ID for value in asked):
         raise BadRequest("a document id is a number")
     try:
-        data = inbound_csv(asked if given else None)
+        data = made(asked if given else None)
     except (ExportRefused, DecisionMissing) as error:
         return render(request, "export_refused.html", {"detail": str(error)}, status=500)
     response = HttpResponse(data, content_type="text/csv; charset=utf-8")
-    response.headers["Content-Disposition"] = 'attachment; filename="inbound.csv"'
+    response.headers["Content-Disposition"] = f'attachment; filename="{name}"'
     response.headers["Cache-Control"] = "private, no-store"
     return response
+
+
+@require_safe
+@_with_master
+def export_inbound(request: HttpRequest) -> HttpResponse:
+    return _export(request, inbound_csv, "inbound.csv")
+
+
+@require_safe
+@_with_master
+def export_outbound(request: HttpRequest) -> HttpResponse:
+    return _export(request, outbound_csv, "outbound.csv")
 
 
 # --- uploads ---------------------------------------------------------------------------------
@@ -273,7 +285,7 @@ def _write(
             request, document_id, status=400, notice=Notice(f"{error} {_NOTHING_WRITTEN}")
         )
     except WriteConflict:
-        notice = _conflict_notice(ConflictWhy.ROW_VERSION)
+        notice = partial(_conflict_notice, ConflictWhy.ROW_VERSION)
         return _review(request, document_id, status=409, notice=notice)
     except WriteRefused as error:
         detail = str(error)
@@ -372,15 +384,18 @@ def confirmed_qty(request: HttpRequest, document_id: int) -> HttpResponse:
 # --- approve, hold, read again ---------------------------------------------------------------
 
 
-def _conflict_notice(why: ConflictWhy) -> Notice:
+def _conflict_notice(why: ConflictWhy, screen: ReviewScreen) -> Notice:
     match why:
         case ConflictWhy.ROW_VERSION:
             text = "화면을 연 뒤에 이 문서가 바뀌었습니다."
         case ConflictWhy.DIGEST:
-            text = (
-                "화면을 연 뒤에 대조에 쓰이는 값이 바뀌었습니다(같은 발주의 남은 수량, "
-                "앞선 문서, 그 사이 승인된 같은 파일이나 같은 거래처의 문서)."
+            what = (
+                "앞선 문서, 그 사이 승인된 같은 파일이나 같은 고객의 문서 등"
+                if screen.outbound
+                else "같은 발주의 남은 수량, 앞선 문서, 그 사이 승인된 같은 파일이나 "
+                "같은 거래처의 문서"
             )
+            text = f"화면을 연 뒤에 대조에 쓰이는 값이 바뀌었습니다({what})."
         case ConflictWhy.STATUS:
             text = "이 문서는 지금 상태에서 보류할 수 없습니다."
         case _:
@@ -388,6 +403,11 @@ def _conflict_notice(why: ConflictWhy) -> Notice:
     return Notice(
         f"{text} {_NOTHING_WRITTEN} 아래는 지금 다시 읽은 결과입니다. 다시 확인해 주세요."
     )
+
+
+def _already_approved_notice(screen: ReviewScreen) -> Notice:
+    nothing = "새로 쌓인 것은 없습니다" if screen.inbound else "아무것도 바뀌지 않았습니다"
+    return Notice(f"이미 승인된 문서입니다. {nothing}.")
 
 
 def _not_approvable_notice(why: NotApprovableWhy) -> Notice:
@@ -420,15 +440,22 @@ def approve(request: HttpRequest, document_id: int) -> HttpResponse:
         case Approved():
             return _back(document_id)
         case AlreadyApproved():
-            notice = Notice("이미 승인된 문서입니다. 새로 쌓인 것은 없습니다.")
-            return _review(request, document_id, notice=notice)
+            return _review(request, document_id, notice=_already_approved_notice)
         case Conflict():
-            status, notice = 409, _conflict_notice(result.why)
+            return _review(
+                request,
+                document_id,
+                status=409,
+                notice=partial(_conflict_notice, result.why),
+                approve_reason=reason or "",
+            )
         case NotApprovable():
-            status, notice = 400, _not_approvable_notice(result.why)
+            notice = _not_approvable_notice(result.why)
+            return _review(
+                request, document_id, status=400, notice=notice, approve_reason=reason or ""
+            )
         case _:
             assert_never(result)
-    return _review(request, document_id, status=status, notice=notice, approve_reason=reason or "")
 
 
 @require_POST
@@ -453,7 +480,7 @@ def hold(request: HttpRequest, document_id: int) -> HttpResponse:
                 request,
                 document_id,
                 status=409,
-                notice=_conflict_notice(result.why),
+                notice=partial(_conflict_notice, result.why),
                 hold_reason=reason,
             )
         case _:

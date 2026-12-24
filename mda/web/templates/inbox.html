@@ -13,6 +13,7 @@
   </form>
 </section>
 <p><a href="{% url 'export-inbound' %}">승인한 입고 문서 내려받기 (CSV)</a> <span class="small">승인하지 않은 문서는 들어가지 않습니다. 남은 수량과 초과 수량은 승인 때의 값입니다.</span></p>
+<p><a href="{% url 'export-outbound' %}">승인한 수주 문서 내려받기 (CSV)</a> <span class="small">수주 등록 초안입니다. 승인하지 않은 문서는 들어가지 않습니다.</span></p>
 {% endif %}
 <table class="list">
   <thead><tr><th>순번</th><th>파일 이름</th><th>상태</th><th>흐름</th><th>어긋난 곳</th><th>올린 시각</th></tr></thead>

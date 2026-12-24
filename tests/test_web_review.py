@@ -942,7 +942,7 @@ def test_an_outbound_document_opens_and_can_be_held(app_db: Path) -> None:
     assert page.cell("result", data_rule="S9") == "사람이 판단 (HUMAN)"
     assert page.cell("summary") == "사유를 적어야 승인됨 (needs_review)"
     actions = {f.action.rsplit("/", 2)[1] for f in page.forms()}
-    assert actions == {"logout", "edit", "reread", "approve", "hold"}
+    assert actions == {"logout", "edit", "choice", "reread", "approve", "hold"}
     before = state(document)
     fields = _writes(before[2], "")["confirmed-qty"]
     status, refused = post(client, document, "confirmed-qty", fields)

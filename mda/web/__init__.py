@@ -1,5 +1,5 @@
 """Web screens (plan 5.12, ``docs/WEB.md``): login, the inbox and uploads, the review screen
-with its forms, page images, the inbound CSV export (its rows: ``mda.exports``).
+with its forms, page images, the CSV exports (their rows: ``mda.exports``).
 
 * ``views``: the request handlers. They read through ``mda.screens`` and write only through
   ``mda.review_writes``, ``mda.ledger`` and ``mda.jobs``.

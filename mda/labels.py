@@ -33,7 +33,16 @@ from mdcontract.enums import (
 from mda.normalize import Verdict
 from mda.pages import RejectReason
 
-__all__ = ["FIELD_LABELS", "LABELS", "Named", "named"]
+__all__ = [
+    "FIELD_LABELS",
+    "LABELS",
+    "OUTBOUND_FIELD_LABELS",
+    "OUTBOUND_REASON_NOTES",
+    "OUTBOUND_REASON_TODOS",
+    "OUTBOUND_RULE_NOTES",
+    "Named",
+    "named",
+]
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,11 +96,11 @@ LABELS: Final[Mapping[type[StrEnum], Mapping[str, str]]] = {
         RuleId.R8: "수량",
         RuleId.R9: "단가",
         RuleId.R10: "중복",
-        RuleId.S1: "받는 쪽",
-        RuleId.S2: "거래처",
+        RuleId.S1: "공급자(우리 회사)",
+        RuleId.S2: "고객",
         RuleId.S5: "품목",
         RuleId.S7: "단위",
-        RuleId.S9: "단가",
+        RuleId.S9: "단가(고객 단가표)",
         RuleId.S10: "중복",
     },
     RuleResult: {
@@ -188,6 +197,57 @@ FIELD_LABELS: Final[Mapping[str, str]] = {
     "note": "비고",
 }
 """The extraction's header and line fields (FIELDS.md)."""
+
+OUTBOUND_FIELD_LABELS: Final[Mapping[str, str]] = {
+    **FIELD_LABELS,
+    "doc_number": "문서 번호(발주번호)",
+    "po_number": "다른 발주를 가리키는 번호",
+    "buyer_name": "발주한 쪽 상호",
+    "buyer_biz_no": "발주한 쪽 사업자번호",
+}
+"""The same on a customer's order: the buyer is not us but the one who sent it, and the order's
+own number is ``doc_number`` (``po_number`` is absent there, FIELDS.md)."""
+
+OUTBOUND_RULE_NOTES: Final[Mapping[RuleId, str]] = {
+    RuleId.S1: "문서의 공급자 사업자번호가 우리 회사의 번호인지 봅니다.",
+    RuleId.S2: "발주한 쪽의 사업자번호로 등록된 고객을 찾습니다. 상호는 보지 않습니다.",
+    RuleId.S5: "문서의 품번(고객이 쓰는 품번 포함)으로 우리 품목을 찾습니다.",
+    RuleId.S7: "문서의 단위가 이 품목에 쓰는 단위인지 봅니다.",
+    RuleId.S9: "문서의 단가를 발행일에 적용되는 고객 단가표의 단가와 기본 단위당으로 견줍니다.",
+    RuleId.S10: "같은 파일이거나, 고객과 발행일과 총액이 같고 문서 번호가 다르지 않은 "
+    "발주서가 이미 있는지 봅니다. 일치는 그런 문서가 없다는 뜻입니다.",
+}
+"""What each outbound rule looks at, in a sentence for the person who approves."""
+
+OUTBOUND_REASON_NOTES: Final[Mapping[tuple[BlockingCode | ReviewCode, RuleId | None], str]] = {
+    (BlockingCode.NO_LINES, None): "문서에서 품목 줄을 하나도 읽지 못했습니다.",
+    (BlockingCode.HUMAN_UNRESOLVED, RuleId.S5): "품번으로 품목을 찾지 못했습니다.",
+    (BlockingCode.HUMAN_UNRESOLVED, RuleId.S7): "이 품목에 쓰는 단위로 읽히지 않습니다.",
+    (BlockingCode.CUSTOMER_NOT_MATCHED, RuleId.S2): "발주한 쪽의 사업자번호를 읽지 못했거나 "
+    "고객으로 등록된 번호가 아닙니다.",
+    (BlockingCode.QTY_UNREADABLE_OR_ZERO, None): "수량을 읽지 못했거나 0이면 승인할 수 없습니다.",
+    (ReviewCode.MISMATCH, RuleId.S1): "문서의 공급자 사업자번호가 우리 회사의 번호와 다릅니다.",
+    (ReviewCode.MISMATCH, RuleId.S9): "문서의 단가가 고객 단가표와 허용 폭을 넘게 다릅니다.",
+    (ReviewCode.MISMATCH, RuleId.S10): "같은 파일이 이미 있습니다.",
+    (ReviewCode.HUMAN, RuleId.S9): "발행일에 적용되는 단가표 줄이 없어 단가를 견주지 못했습니다.",
+    (ReviewCode.HUMAN, RuleId.S10): "고객, 발행일, 총액이 같은 발주서가 이미 있어 중복일 수 "
+    "있습니다.",
+    (ReviewCode.CHECK_FAILED, None): "문서의 금액 계산이 서로 맞지 않습니다.",
+    (ReviewCode.NEEDS_CHECK, None): "가려졌거나, 꼴이 맞지 않거나, 근거와 다른 값이 "
+    "있습니다(가려진 것을 사람이 채운 값 포함).",
+}
+"""Why each item of an outbound summary is there, by its code and rule.
+``tests/test_web_outbound.py`` compares the keys with what 5.7 can give."""
+
+OUTBOUND_REASON_TODOS: Final[Mapping[tuple[BlockingCode | ReviewCode, RuleId | None], str]] = {
+    (BlockingCode.NO_LINES, None): "다시 읽거나 보류해 주세요.",
+    (BlockingCode.HUMAN_UNRESOLVED, RuleId.S5): "그 줄에서 품목을 골라 주세요.",
+    (BlockingCode.HUMAN_UNRESOLVED, RuleId.S7): "그 줄에서 단위를 골라 주세요.",
+    (BlockingCode.CUSTOMER_NOT_MATCHED, RuleId.S2): "잘못 읽은 번호면 고쳐 주세요.",
+    (BlockingCode.QTY_UNREADABLE_OR_ZERO, None): "그 줄의 수량을 문서대로 고쳐 주세요.",
+}
+"""What a person can do about a blocking one. Shown under review only: nothing can be done on a
+decided document."""
 
 
 def named(value: StrEnum) -> Named:

@@ -13,8 +13,17 @@ line without a link gets its confirmed quantity from the function the reconcilia
 the master data (the ordered quantity, the initial receipt, the order's price) and in the
 allocations (``allocated_sums``, ``po_line_states``; K15).
 
+A customer's order (route outbound) has no purchase order of ours, confirmed quantity or
+remaining quantity. Its lines show the price list row that applies (``PriceView``, picked by
+``mda.reconcile_inputs.price_row`` as S9 does) and what the line gives to the CSV
+(``DraftView``, worked out by the CSV's own ``mda.exports_draft.draft_line``); its header shows
+the registered name of the customer S2 found (``CustomerView``). They are shown only and change
+no result.
+
 An approved or held document is shown from its ``DecisionSnapshot`` and is never reconciled
-again (5.6). The order lines' quantities of today are a separate value (``LedgerNow``).
+again (5.6). The order lines' quantities of today are a separate value (``LedgerNow``). Its
+document values are normalized by the code as it is now; ``ReviewScreen.values_changed`` says
+that they are no longer the ones it was decided on.
 """
 
 from __future__ import annotations
@@ -46,18 +55,47 @@ from mdcontract.reconcile_result import (
     ReconcileResult,
     RuleDetail,
 )
-from mdcontract.world import Item, PurchaseOrder, PurchaseOrderLine
+from mdcontract.world import Item, PriceList, PurchaseOrder, PurchaseOrderLine
 
 from mda.canonical import decimal_text, int_text
+from mda.exports import values_as_decided
+from mda.exports_draft import (
+    DraftLine,
+    Units,
+    customer_of,
+    draft_line,
+    four_places,
+    lines_in_order,
+    units_of,
+)
 from mda.jobs import DOC_TARGET, PAGES_DIR, REREAD_FROM, data_dir
-from mda.labels import FIELD_LABELS, Named, named
+from mda.labels import (
+    FIELD_LABELS,
+    OUTBOUND_FIELD_LABELS,
+    OUTBOUND_REASON_NOTES,
+    OUTBOUND_REASON_TODOS,
+    OUTBOUND_RULE_NOTES,
+    Named,
+    named,
+)
 from mda.ledger import HOLDABLE_STATUSES
 from mda.master import master_snapshot, master_version
 from mda.models import Document, Event, EventText, EventType, Job, JobStatus, Page
-from mda.normalize import NormalizedField, NormalizedLine, NormalValue, Source, UnitValue
+from mda.normalize import (
+    NormalizedDoc,
+    NormalizedField,
+    NormalizedLine,
+    NormalValue,
+    Source,
+    UnitValue,
+)
 from mda.pages import IMAGE_SIGNATURES
 from mda.reconcile import confirmed_quantity
-from mda.reconcile_inputs import MasterSnapshot, effective_choices, effective_confirmed
+from mda.reconcile_inputs import (
+    MasterSnapshot,
+    effective_choices,
+    effective_confirmed,
+)
 from mda.review_inputs import (
     DocInputs,
     allocated_sums,
@@ -126,6 +164,8 @@ class RuleView:
     result: Named
     basis: Named
     details: tuple[DetailView, ...]
+    note: str | None
+    """What the rule looks at (outbound rules)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -141,6 +181,10 @@ class ReasonView:
     code: Named
     rule: Named | None
     line_id: str | None
+    note: str | None
+    """Why (outbound documents)."""
+    todo: str | None
+    """What a person can do about it while the document is under review (outbound documents)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -149,6 +193,8 @@ class ChoiceView:
     target: str
     value: str
     invalid: bool
+    unused: bool
+    """A valid ``po`` choice on an outbound document: no rule uses it (K55)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -192,6 +238,63 @@ class PoReference:
 
 
 @dataclass(frozen=True, slots=True)
+class PriceView:
+    """The price list row that applies to an outbound line, or why there is none."""
+
+    unit_price: str | None = None
+    unit: str = ""
+    valid_from: date | None = None
+    valid_to: date | None = None
+    conversion: str | None = None
+    base_price: str | None = None
+    """Per base unit, when ``unit`` is another one."""
+    base_rounded: bool = False
+    base_unit: str = ""
+    missing: tuple[str, ...] = ()
+    """What is not settled, so that no row was looked for. Empty without a price: there is
+    no row for the issue date."""
+
+
+@dataclass(frozen=True, slots=True)
+class DraftView:
+    """What an outbound line gives to the CSV (``mda.exports_draft.draft_line``)."""
+
+    quantity: str | None
+    """``24 BOX = 288 EA (1 BOX = 12 EA)``; None while something in ``missing``."""
+    missing: str
+    unit: str | None
+    list_price: str | None
+    """Per ``unit``."""
+    list_price_rounded: bool
+    no_price: str
+    """Why the price list price is empty, when it is."""
+    unit_differs: bool
+    """``unit`` was chosen by a person and is not the document's."""
+    written_unit: str | None
+    """The document's unit, corrections included; None when it was not read."""
+    unit_corrected: bool
+    """``written_unit`` is a person's correction."""
+
+
+@dataclass(frozen=True, slots=True)
+class CustomerView:
+    """The customer of an outbound document: the name on the document beside the registered
+    one of the customer S2 found by the business number (None: none found)."""
+
+    written: str | None
+    registered: str | None
+
+    @property
+    def differs(self) -> bool:
+        """The two names are not the same text, white space aside."""
+        return (
+            self.written is not None
+            and self.registered is not None
+            and self.written.split() != self.registered.split()
+        )
+
+
+@dataclass(frozen=True, slots=True)
 class LineView:
     line_id: str
     page: int
@@ -199,6 +302,10 @@ class LineView:
     rules: tuple[RuleView, ...]
     checks: tuple[CheckView, ...]
     reference: PoReference | None
+    price: PriceView | None
+    """Outbound documents only."""
+    draft: DraftView | None
+    """Outbound documents only."""
     linked: bool
     """R6 and R7 are a match: the reconciliation has a link for the line."""
     confirmed: str | None
@@ -236,6 +343,8 @@ class ContentView:
     rules: tuple[RuleView, ...]
     checks: tuple[CheckView, ...]
     order: OrderView | None
+    customer: CustomerView | None
+    """Outbound documents only."""
     po_options: tuple[OptionGroup, ...]
     choices: tuple[ChoiceView, ...]
     lines: tuple[LineView, ...]
@@ -282,6 +391,11 @@ class ReviewScreen:
     """Under review: values can be corrected."""
     inbound: bool
     """Route inbound: orders, items and units can be chosen and quantities confirmed."""
+    outbound: bool
+    """Route outbound: items and units can be chosen."""
+    values_changed: bool
+    """Decided, and the document's values shown here are not the ones it was decided on: the
+    code that normalizes them changed since."""
     approvable: bool
     needs_reason: bool
     holdable: bool
@@ -348,12 +462,14 @@ def _rational_text(value: Rational) -> str:
 # --- one document's parts --------------------------------------------------------------------
 
 
-def _field_view(found: NormalizedField, page_count: int) -> FieldView:
+def _field_view(
+    found: NormalizedField, page_count: int, labels: Mapping[str, str] = FIELD_LABELS
+) -> FieldView:
     model = found.model_field
     page = model.page if model.page is not None and 1 <= model.page <= page_count else None
     return FieldView(
         path=found.path,
-        label=FIELD_LABELS[found.name],
+        label=labels[found.name],
         status=named(model.status),
         model_value=model.value,
         evidence=model.evidence_text,
@@ -399,13 +515,18 @@ def _rule_view(rule: HeaderRule | LineRule, base_unit: str | None = None) -> Rul
         result=named(rule.result),
         basis=named(rule.basis),
         details=_details(rule.detail, base_unit),
+        note=OUTBOUND_RULE_NOTES.get(rule.rule),
     )
 
 
 def _reason(
-    code: BlockingCode | ReviewCode, rule: RuleId | None, line_id: str | None
+    route: Route, code: BlockingCode | ReviewCode, rule: RuleId | None, line_id: str | None
 ) -> ReasonView:
-    return ReasonView(named(code), None if rule is None else named(rule), line_id)
+    note, todo = None, None
+    if route is Route.OUTBOUND:
+        note = OUTBOUND_REASON_NOTES.get((code, rule))
+        todo = OUTBOUND_REASON_TODOS.get((code, rule))
+    return ReasonView(named(code), None if rule is None else named(rule), line_id, note, todo)
 
 
 def _summary_view(result: ReconcileResult) -> SummaryView:
@@ -413,8 +534,8 @@ def _summary_view(result: ReconcileResult) -> SummaryView:
     return SummaryView(
         state=named(summary.state),
         reasons=(
-            *(_reason(item.code, item.rule, item.line_id) for item in summary.blocking),
-            *(_reason(item.code, item.rule, item.line_id) for item in summary.review_reasons),
+            *(_reason(result.route, x.code, x.rule, x.line_id) for x in summary.blocking),
+            *(_reason(result.route, x.code, x.rule, x.line_id) for x in summary.review_reasons),
         ),
     )
 
@@ -428,6 +549,8 @@ class _World:
     po_lines: Mapping[str, PurchaseOrderLine]
     partners: Mapping[str, str]
     per_base: Mapping[tuple[str, str], str]
+    units: Units
+    price_lists: Sequence[PriceList]
     allocated: Mapping[str, Fraction]
     states: Mapping[str, PoLineState]
 
@@ -450,6 +573,8 @@ def _world(master: MasterSnapshot, order_numbers: Iterable[str]) -> _World:
         },
         partners={partner.biz_no: partner.name for partner in world.partners},
         per_base={(c.item, c.unit): c.per_base for c in world.pack_conversions},
+        units=units_of(world),
+        price_lists=world.price_lists,
         allocated=allocated,
         states={state.po_line: state for state in po_line_states(master, allocated)},
     )
@@ -487,22 +612,95 @@ def _order_label(order: PurchaseOrder, world: _World) -> str:
     return f"{order.number} ({partner}, {order.order_date.isoformat()}{closed})"
 
 
+def _conversion(item: str, unit: str, world: _World) -> str | None:
+    """``1 BOX = 12 EA``, or None for the base unit."""
+    base_unit = world.items[item].base_unit
+    if unit == base_unit:
+        return None
+    return f"1 {unit} = {world.per_base[(item, unit)]} {base_unit}"
+
+
+def _price_view(
+    draft: DraftLine, customer: str | None, issued: date | None, world: _World
+) -> PriceView:
+    """The price list row of the customer S2 found and the item S5 found on the issue date."""
+    if customer is None or draft.item is None or issued is None:
+        found = (
+            ("고객이 정해지지 않아", customer),
+            ("품목이 정해지지 않아", draft.item),
+            ("발행일을 읽지 못해", issued),
+        )
+        return PriceView(missing=tuple(why for why, value in found if value is None))
+    row, exact = draft.row, draft.row_price_base
+    if row is None or exact is None:
+        return PriceView()
+    conversion = _conversion(draft.item, row.unit, world)
+    shown = four_places(exact)
+    return PriceView(
+        unit_price=row.unit_price,
+        unit=row.unit,
+        valid_from=row.valid_from,
+        valid_to=row.valid_to,
+        conversion=conversion,
+        base_price=None if conversion is None else decimal_text(shown),
+        base_rounded=shown != exact,
+        base_unit=world.items[draft.item].base_unit,
+    )
+
+
+def _draft_view(
+    draft: DraftLine,
+    line: NormalizedLine,
+    customer: str | None,
+    issued: date | None,
+    world: _World,
+) -> DraftView:
+    """``draft`` in words."""
+    qty, unit = draft.qty, draft.unit
+    missing = [
+        *(["품목"] if draft.item is None else []),
+        *(["단위"] if unit is None else []),
+        *(["수량(읽지 못함)"] if qty is None else ["수량(0임)"] if qty == 0 else []),
+    ]
+    quantity: str | None = None
+    if not missing and qty is not None and draft.qty_base is not None and draft.factor is not None:
+        quantity = f"{decimal_text(qty)} {unit}"
+        if unit != draft.base_unit:
+            base = f"{decimal_text(draft.qty_base)} {draft.base_unit}"
+            one = f"1 {unit} = {decimal_text(draft.factor)} {draft.base_unit}"
+            quantity = f"{quantity} = {base} ({one})"
+    no_price = "적용할 단가표 줄이 없음"
+    if customer is None:
+        no_price = "고객이 정해지지 않음"
+    elif issued is None:
+        no_price = "발행일을 읽지 못함"
+    written = line.unit.as_unit()
+    # A unit without an alias is known by its text only.
+    written_unit = None if written is None else written.unit or written.raw.strip()
+    return DraftView(
+        quantity=quantity,
+        missing=", ".join(missing),
+        unit=unit,
+        list_price=None if draft.list_price is None else decimal_text(draft.list_price),
+        list_price_rounded=draft.list_price_rounded,
+        no_price=no_price,
+        unit_differs=unit is not None and written_unit != unit,
+        written_unit=written_unit,
+        unit_corrected=line.unit.source is Source.HUMAN,
+    )
+
+
 def _po_reference(ref: str, remaining: str | None, world: _World) -> PoReference:
     line = world.po_lines[ref]
     base_unit = world.items[line.item].base_unit
     state = world.states[ref]
-    conversion = (
-        None
-        if line.unit == base_unit
-        else f"1 {line.unit} = {world.per_base[(line.item, line.unit)]} {base_unit}"
-    )
     return PoReference(
         ref=ref,
         ordered=line.qty,
         received=line.initial_received_qty,
         unit_price=line.unit_price,
         unit=line.unit,
-        conversion=conversion,
+        conversion=_conversion(line.item, line.unit, world),
         base_unit=base_unit,
         remaining=remaining,
         now=LedgerNow(
@@ -514,6 +712,7 @@ def _po_reference(ref: str, remaining: str | None, world: _World) -> PoReference
 
 
 def _line_view(
+    doc: NormalizedDoc,
     line: NormalizedLine,
     result: ReconcileResult,
     world: _World,
@@ -538,17 +737,17 @@ def _line_view(
         written = line.unit.as_unit()
         return None if written is None else written.unit
 
+    outbound = result.route is Route.OUTBOUND
     ref = detail(RuleId.R6).po_line
-    item = detail(RuleId.R5).item
+    found_item = detail(RuleId.S5 if outbound else RuleId.R5)
+    item = found_item.item
     remaining = None if link is None else link.remaining_before
     if link is not None:
         confirmed = link.confirmed_qty
     else:
         quantity = confirmed_quantity(line, entered)
         confirmed = None if quantity is None else decimal_text(quantity)
-    candidates = [
-        (code, _item_label(world.items[code])) for code in detail(RuleId.R5).candidates or []
-    ]
+    candidates = [(code, _item_label(world.items[code])) for code in found_item.candidates or []]
     order_lines = (
         []
         if order is None
@@ -561,6 +760,8 @@ def _line_view(
             for ref_ in [f"{order.number}#{int_text(po_line.line_no)}"]
         ]
     )
+    draft = draft_line(doc, line, result, world.units, world.price_lists) if outbound else None
+    customer, issued = customer_of(doc, result), doc.header.issue_date.as_date()
     units = sorted({i.base_unit for i in world.items.values()} | {u for _, u in world.per_base})
     return LineView(
         line_id=line.line_id,
@@ -576,6 +777,8 @@ def _line_view(
             if entry.line_id == line.line_id
         ),
         reference=None if ref is None else _po_reference(ref, remaining, world),
+        price=None if draft is None else _price_view(draft, customer, issued, world),
+        draft=None if draft is None else _draft_view(draft, line, customer, issued, world),
         linked=link is not None,
         confirmed=confirmed,
         unit=unit_in_effect(),
@@ -615,8 +818,13 @@ def _content(
     order = None if r3.po is None else world.orders[r3.po]
     orders = {number: _order_label(found, world) for number, found in world.orders.items()}
     invalid = {(choice.kind, choice.target) for choice in result.invalid_choices}
+    outbound = result.route is Route.OUTBOUND
+    labels = OUTBOUND_FIELD_LABELS if outbound else FIELD_LABELS
+    customer = customer_of(inputs.doc, result)
     return ContentView(
-        header=tuple(_field_view(found, page_count) for found in inputs.doc.header.fields()),
+        header=tuple(
+            _field_view(found, page_count, labels) for found in inputs.doc.header.fields()
+        ),
         rules=tuple(_rule_view(rule) for rule in result.header_rules),
         checks=tuple(
             CheckView(named(entry.check), named(entry.result))
@@ -631,6 +839,12 @@ def _content(
             order_date=order.order_date,
             closed=order.closed,
         ),
+        customer=CustomerView(
+            written=inputs.doc.header.buyer_name.as_text(),
+            registered=None if customer is None else world.partners.get(customer),
+        )
+        if outbound
+        else None,
         po_options=_groups(
             "후보",
             [(number, orders[number]) for number in r3.candidates or []],
@@ -644,12 +858,13 @@ def _content(
                 target,
                 _choice_text(choice.kind, choice.value),
                 (kind, target) in invalid,
+                outbound and kind is ChoiceKind.PO and (kind, target) not in invalid,
             )
             for (kind, target), choice in chosen.items()
         ),
         lines=tuple(
-            _line_view(line, result, world, order, values, invalid, entered, page_count)
-            for line in inputs.doc.lines
+            _line_view(inputs.doc, line, result, world, order, values, invalid, entered, page_count)
+            for line in lines_in_order(inputs.doc)
         ),
     )
 
@@ -711,9 +926,13 @@ def review_screen(document_id: int) -> ReviewScreen:
         result = view.reconcile
         status = view.status
         content: ContentView | None = None
+        values_changed = False
         if result is not None and result.route is not Route.NOT_TARGET:
             master = master_snapshot()
-            content = _content(doc_inputs(document, master), result, master, document.page_count)
+            inputs = doc_inputs(document, master)
+            content = _content(inputs, result, master, document.page_count)
+            decided = status in {DocStatus.APPROVED, DocStatus.HELD}
+            values_changed = decided and not values_as_decided(inputs.doc, result)
         pages = tuple(
             Page.objects.filter(document=document).order_by("no").values_list("no", flat=True)
         )
@@ -737,6 +956,8 @@ def review_screen(document_id: int) -> ReviewScreen:
         decision=decision,
         editable=status is DocStatus.REVIEW,
         inbound=result is not None and result.route is Route.INBOUND,
+        outbound=result is not None and result.route is Route.OUTBOUND,
+        values_changed=values_changed,
         approvable=status is DocStatus.REVIEW and state is not SummaryState.BLOCKED,
         needs_reason=state is SummaryState.NEEDS_REVIEW,
         holdable=status in HOLDABLE_STATUSES,

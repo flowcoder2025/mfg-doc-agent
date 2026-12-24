@@ -1,12 +1,12 @@
-"""The screens in a real browser (T-E2E 1 to 5, ``docs/WEB.md``): Chromium against
+"""The screens in a real browser (T-E2E 1 to 6, ``docs/WEB.md``): Chromium against
 ``manage.py runserver`` and ``manage.py worker``, with the replay extractor and its stored
 answers.
 
-The five inbound demonstration scenes (``data/demo/scene-1..5``) are done by the screens
-alone, from the login to the approval or the hold: their steps are read from the scene's file
-and their pages uploaded as images. Asserted is what plan 7's sentence for each scene says, in
-the texts a person sees. ``tests/test_demo_scenes.py`` runs the same scenes through ``mda
-run-case``.
+The six demonstration scenes (``data/demo/scene-1..6``, the last one a customer's order) are
+done by the screens alone, from the login to the approval or the hold: their steps are read from
+the scene's file and their pages uploaded as images. Asserted is what plan 7's sentence for each
+scene says, in the texts a person sees. ``tests/test_demo_scenes.py`` runs the same scenes
+through ``mda run-case``.
 
 Every visit also checks that there was no error on the console (a violation of the content
 security policy is one), no request to anywhere but the server, and no screen wider than
@@ -16,6 +16,7 @@ folder.
 
 import csv
 import io
+import re
 import threading
 from fractions import Fraction
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -33,7 +34,7 @@ from tests.browser_support import Step, Visitor, browsing, visit, words, worker
 from tests.case_builders import page, read_given
 from tests.extraction_builders import extraction, header, line, read
 from tests.ledger_builders import approve_now, initial, note, read_note
-from tests.reconcile_builders import world
+from tests.reconcile_builders import customer_order, outbound_world, priced_line, world
 from tests.test_web_process import REPO_ROOT
 
 pytestmark = pytest.mark.browser
@@ -201,6 +202,215 @@ def test_te2e5_the_order_chosen_from_the_candidates(
         _picture(visitor, tmp_path, "scene-5")
 
 
+def _downloaded(visitor: Visitor, name: str) -> list[dict[str, str]]:
+    """The rows of the CSV behind the link to ``name`` on the screen that is open."""
+    with visitor.page.expect_download() as download:
+        visitor.page.locator(f'a[href^="/export/{name}"]').click()
+    assert download.value.suggested_filename == name
+    text = Path(download.value.path()).read_bytes().decode("utf-8-sig")
+    return list(csv.DictReader(io.StringIO(text, newline="")))
+
+
+def _shown(visitor: Visitor, path: str) -> str:
+    """The normalized value of a field, empty where the document has none."""
+    cell = visitor.page.locator(f'[data-path="{path}"] [data-cell="value"]')
+    return "" if cell.locator(".none").count() else words(cell)
+
+
+DRAFT_QTY: Final = re.compile(
+    r"(?P<qty>[0-9.]+) (?P<unit>[^ ]+)"
+    r"(?: = (?P<qty_base>[0-9.]+) (?P<base_unit>[^ ]+) \(1 [^ ]+ = [0-9.]+ [^ ]+\))?"
+)
+DRAFT_PRICE: Final = re.compile(r"단가표 (?P<price>[0-9.]+)원 / (?P<unit>[^ ]+)(?: \(.*\))?")
+
+
+def _order_rows(visitor: Visitor) -> list[dict[str, str]]:
+    """What the CSV has to say of the order on the screen, read from its texts alone: the
+    fields, and "초안에 나갈 값" of each line."""
+    header = {
+        "doc_number": "doc_number",
+        "issue_date": "issue_date",
+        "customer_biz_no": "buyer_biz_no",
+        "customer_name": "buyer_name",
+        "due_date": "due_date",
+        "delivery_place": "delivery_place",
+    }
+    of_line = {
+        "customer_item_code": "item_code",
+        "item_name": "item_name",
+        "spec": "spec",
+        "doc_unit_price": "unit_price",
+        "amount": "amount",
+    }
+    rows = []
+    for number, line_id in enumerate(visitor.line_ids(), 1):
+        here = f"#line-{line_id}"
+        (item,) = _details(visitor, "S5", line_id)
+        quantity = DRAFT_QTY.match(visitor.cell("draft-qty", here))
+        assert quantity is not None
+        price = visitor.cell("draft-list-price", here)
+        priced = DRAFT_PRICE.fullmatch(price)
+        assert (priced is None) is price.startswith("빈칸")
+        assert priced is None or priced["unit"] == quantity["unit"]
+        row = {name: _shown(visitor, f"header.{path}") for name, path in header.items()}
+        row |= {name: _shown(visitor, f"line:{line_id}.{path}") for name, path in of_line.items()}
+        row |= {
+            "line_no": str(number),
+            "item_code": item.removeprefix("품목 "),
+            "qty": quantity["qty"],
+            "unit": quantity["unit"],
+            "qty_base": quantity["qty_base"] or quantity["qty"],
+            "base_unit": quantity["base_unit"] or quantity["unit"],
+            "list_unit_price": "" if priced is None else priced["price"],
+        }
+        rows.append(row)
+    return rows
+
+
+SCENE_6: Final = [
+    {
+        "customer_item_code": "DJ-JIG-A",
+        "qty": "4",
+        "unit": "SET",
+        "doc_unit_price": "55643",
+        "amount": "222572",
+    },
+    {
+        "customer_item_code": "AS-5501",
+        "qty": "10",
+        "unit": "SET",
+        "doc_unit_price": "26800",
+        "amount": "268000",
+    },
+]
+"""The two lines printed on scene 6's page image (``data/dev/h8jzv``), read by eye: 55,643 and
+26,800 won a SET."""
+
+
+def _written_out(rows: list[dict[str, str]]) -> None:
+    """The rows against what is not of the application: the page read by eye, and the price
+    lists in the scene's own file (whose unit is the lines' own)."""
+    assert [{name: row[name] for name in SCENE_6[0]} for row in rows] == SCENE_6
+    lists = {
+        (entry.partner, entry.item, entry.unit): entry.unit_price
+        for entry in _case("scene-6").initial_state.price_lists
+    }
+    assert len(lists) == len(rows)
+    prices = [lists[(row["customer_biz_no"], row["item_code"], row["unit"])] for row in rows]
+    assert [row["list_unit_price"] for row in rows] == prices == ["55643", "26800"]
+    assert [row["line_no"] for row in rows] == ["1", "2"]
+
+
+@LEVELS
+def test_te2e6_an_order_becomes_a_draft(app_db: Path, tmp_path: Path, level: str) -> None:
+    # A customer's order is read, approved and exported as a draft of an order to register.
+    process, approve = _scene("scene-6")
+    with worker(app_db), visit(app_db, level) as visitor:
+        visitor.do(process)
+        assert visitor.cell("flow") == "수주"
+        assert visitor.cell("summary") == "어긋난 곳 없음 (clean)"
+        registered = visitor.cell("customer-registered")
+        assert visitor.cell("customer-written") == registered
+        line_ids = visitor.line_ids()
+        assert line_ids
+        for line_id in line_ids:
+            assert visitor.result("S9", line_id) == "일치 (MATCH)"
+        before = _order_rows(visitor)
+        _written_out(before)
+        assert not visitor.page.locator('a[href^="/export/outbound.csv"]').count()
+        visitor.do(approve)
+        assert visitor.cell("status") == "승인"
+        assert _order_rows(visitor) == before
+        rows = _downloaded(visitor, "outbound.csv")
+        shared = [{name: row[name] for name in before[0]} for row in rows]
+        assert shared == before
+        _written_out(rows)
+        number = visitor.page.url.removeprefix(f"{visitor.base}/documents/").removesuffix("/")
+        assert [row["doc_id"] for row in rows] == [number] * len(rows)
+        assert set(rows[0]) - set(before[0]) == {
+            "doc_id",
+            "summary_state",
+            "review_reasons",
+            "approve_reason",
+            "approved_by",
+            "approved_at",
+        }
+        for row in rows:
+            assert row["customer_name"] == registered
+            assert (row["summary_state"], row["review_reasons"], row["approve_reason"]) == (
+                "clean",
+                "",
+                "",
+            )
+            assert row["approved_by"] == visitor.cell("actor")
+            assert row["approved_at"].replace("T", " ") == visitor.cell("decided-at") + "+09:00"
+        _picture(visitor, tmp_path, "scene-6")
+        visitor.open("/")
+        assert _downloaded(visitor, "outbound.csv") == rows
+
+
+def test_an_order_that_needs_a_reason(app_db: Path, tmp_path: Path) -> None:
+    """The screen of an order with something to look at: a name read wrong, a price that is not
+    the price list's (which is per BOX), and an item without a price list row."""
+    load_master(outbound_world(), initial())
+    order = customer_order(
+        [
+            priced_line("24", "950", code="KM-100"),
+            priced_line("5", "50", index=2, code="EX-300"),
+        ],
+        issue_date=read("2026-06-30"),
+        buyer_name=read("예시기게"),
+        supply_amount=read("23050"),
+        tax_amount=read("2305"),
+        total_amount=read("25355"),
+    )
+    document = read_note(order)
+    with visit(app_db) as visitor:
+        visitor.open(f"/documents/{document.pk}/")
+        assert visitor.cell("summary") == "사유를 적어야 승인됨 (needs_review)"
+        assert "상호가 다름" in visitor.cell("customer-differs")
+        assert visitor.cell("list-base-price", "#line-p1-1") == "900원 / EA"
+        assert "단가표 줄이 없습니다" in visitor.cell("no-list-price", "#line-p1-2")
+        _picture(visitor, tmp_path, "order-needs-review")
+        reason = visitor.page.locator('#approve [name="reason"]')
+        reason.fill("단가를 고객과 확인했다")
+        visitor.press(visitor.page.locator("#approve").get_by_role("button", name="승인"))
+        assert visitor.cell("status") == "승인"
+        rows = _downloaded(visitor, "outbound.csv")
+        assert [row["list_unit_price"] for row in rows] == ["900", ""]
+        assert {row["approve_reason"] for row in rows} == {"단가를 고객과 확인했다"}
+
+
+def test_an_order_whose_unit_was_chosen(app_db: Path, tmp_path: Path) -> None:
+    """24 of an unknown unit, called BOX by a person: what goes into the draft is on the screen
+    before the approval, after it, and in the file."""
+    load_master(outbound_world(), initial())
+    line = priced_line("24", "12000", code="KM-100", unit="통")
+    amounts = {"supply_amount": "288000", "tax_amount": "28800", "total_amount": "316800"}
+    order = customer_order([line], **{name: read(text) for name, text in amounts.items()})
+    document = read_note(order)
+    here = "#line-p1-1"
+    with visit(app_db) as visitor:
+        visitor.open(f"/documents/{document.pk}/")
+        assert visitor.cell("draft-qty", here) == "아직 정해지지 않았습니다: 단위"
+        unit = visitor.page.locator('form:has(input[name="kind"][value="unit"])')
+        unit.locator("select").select_option("BOX")
+        visitor.press(unit.get_by_role("button", name="고르기"))
+        assert visitor.cell("draft-qty", here) == (
+            "24 BOX = 288 EA (1 BOX = 12 EA) 단위가 다름 문서에는 통, 사람이 고른 단위는 BOX입니다."
+        )
+        assert visitor.cell("draft-list-price", here) == "단가표 12000원 / BOX"
+        _picture(visitor, tmp_path, "order-unit-chosen")
+        before = _order_rows(visitor)
+        visitor.press(visitor.page.locator("#approve").get_by_role("button", name="승인"))
+        assert _order_rows(visitor) == before
+        rows = _downloaded(visitor, "outbound.csv")
+        assert [{name: row[name] for name in before[0]} for row in rows] == before
+        (row,) = rows
+        wanted = {"qty": "24", "unit": "BOX", "qty_base": "288", "list_unit_price": "12000"}
+        assert {name: row[name] for name in wanted} == wanted
+
+
 # --- what only a browser does -----------------------------------------------------------------
 
 
@@ -325,11 +535,7 @@ def test_the_export_is_downloaded(app_db: Path) -> None:
             (f"/documents/{documents[1].pk}/", ["TS-X1"]),
         ):
             visitor.open(address)
-            with visitor.page.expect_download() as download:
-                visitor.page.get_by_role("link", name="내려받기 (CSV)").click()
-            assert download.value.suggested_filename == "inbound.csv"
-            text = Path(download.value.path()).read_bytes().decode("utf-8-sig")
-            rows = list(csv.DictReader(io.StringIO(text, newline="")))
+            rows = _downloaded(visitor, "inbound.csv")
             assert [row["doc_number"] for row in rows] == numbers
 
 

@@ -6,7 +6,8 @@ Beyond that, each scene is checked only for what plan 7's T-E2E sentence for it 
 (T-E2E 1 to 5; which scene is which follows from its steps and initial state). Nothing else
 of the scene's steps is turned into an expected value here. WI-012 drives the inbound scenes
 through the browser. Scene 6 is checked for its own approve step, whose reason is null: approved
-means clean (5.8 step 4). Its T-E2E sentence (the screen and the export) is WI-015b's.
+means clean (5.8 step 4). Its T-E2E sentence (the screen and the export) is
+``tests/test_browser.py``'s.
 """
 
 from pathlib import Path

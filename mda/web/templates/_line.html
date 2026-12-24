@@ -55,6 +55,8 @@
       {% endif %}
     </div>
   </div>
+  {% elif screen.outbound %}
+  {% include "_line_outbound.html" with price=line.price draft=line.draft %}
   {% endif %}
   {% include "_rules.html" with rules=line.rules checks=line.checks %}
 </section>
