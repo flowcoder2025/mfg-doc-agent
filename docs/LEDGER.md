@@ -79,13 +79,15 @@ event points to the `DecisionSnapshot` written in the same transaction, whose re
 `reconcile_document` returns `decision_result(document)` for an approved or held document:
 the stored result, refused (`DecisionMissing`) when there is no snapshot, or the stored
 digest, the result's digest and the digest of the result's content disagree. `run-case`'s
-step output, a later document's `prior`, the screen and the export (`mda/exports.py`) all read
+step output, another document's `prior`, the screen and the export (`mda/exports.py`) all read
 it (T-APR 13).
 
-`prior_for` takes an earlier approved or held document's route from its snapshot and its
+`prior_for` takes an approved or held document's route from its snapshot and its
 values (partner number, document number, issue date, total) from its inputs, which the
 triggers keep as they were at the decision. A document held after a failed read or as
 not_target (the `held` event's `from_status`) is in `prior` with its file hash only (K17).
+A later document is there only when it is approved and is the same file or the same partner's
+(K54, `docs/RECONCILE.md`), so another partner's approval leaves the digest as it is (5.8).
 
 `allocated_sums(po_numbers)` adds `Allocation.qty_base` per order line in Python with
 `Fraction` (no SQL sum). `po_line_states` (remaining and over quantity of every order line)
@@ -181,7 +183,8 @@ fresh documents, and every round checks only what holds for either winner: one s
 the loser wrote nothing, nothing half written.
 
 A probe request has the fields the review screen's forms post (`docs/WEB.md`; there the
-document is in the URL), and the answer the result kind. `tests/test_web_process.py` runs G3
+document is in the URL), but for the edit form's `row_version`, which the probe does not send
+(it calls the function without the check), and the answer the result kind. `tests/test_web_process.py` runs G3
 and G4 with the same fields over HTTP, against two server processes:
 
 | Request | Fields |

@@ -351,6 +351,7 @@ def test_an_unchanged_value_stays_the_same_to_the_letter(app_db: Path, number: s
     assert FieldEdit.objects.get().value == number
     assert _r10_and_state(second) == ("HUMAN", "needs_review")
     # A real correction is stored as sent, its line breaks as line feeds.
+    form = open_review(client, second.pk).form("/edit/", path=path)
     assert post(client, second, "edit", form | {"value": "A\r\nX"})[0] == 302
     assert FieldEdit.objects.latest("id").value == "A\nX"
     assert _r10_and_state(second)[0] == "MATCH"
@@ -370,6 +371,7 @@ def test_an_unchanged_correction_stays_the_same_to_the_letter(app_db: Path) -> N
     assert FieldEdit.objects.latest("id").value == "C\r\nD"
     assert _r10_and_state(second)[0] == "HUMAN"
     # The model's value, typed in again, is a change.
+    form = open_review(client, second.pk).form("/edit/", path=path)
     assert post(client, second, "edit", form | {"value": "A\r\nB"})[0] == 302
     assert FieldEdit.objects.latest("id").value == "A\nB"
 
@@ -411,6 +413,7 @@ def test_the_forms_send_what_the_screen_showed(app_db: Path) -> None:
     writing = [f for f in page.forms() if f.action.endswith(("/edit/", "/choice/", "-qty/"))]
     assert len(writing) == 12 + 8 + 1 + 3 + 1  # fields, po, item and po_line and unit, qty
     assert {f.fields["extraction_version"] for f in writing} == {"1"}
+    assert {f.fields["row_version"] for f in writing} == {str(view.row_version)}
     # The actor is in no form, and one that is sent is not used.
     assert not [f for f in page.forms() if "actor" in f.fields]
     client = reviewer()
@@ -629,7 +632,8 @@ def test_tweb3_document_text_is_shown_as_text(app_db: Path, text: str) -> None:
     for found in (plain, document):
         value = "평범한 글" if found is plain else text
         Document.objects.filter(pk=found.pk).update(original_name=value)
-        edit = {"extraction_version": "1", "path": "header.delivery_place", "value": value}
+        edit = open_review(client, found.pk).form("/edit/", path="header.delivery_place")
+        edit |= {"value": value}
         assert post(client, found, "edit", edit)[0] == 302
 
     def shapes(page: Page) -> list[tuple[str, tuple[str, ...]]]:
@@ -739,11 +743,92 @@ def test_an_old_row_version_conflicts(app_db: Path) -> None:
     assert state(document) == before
 
 
+def _box(page: Page) -> tuple[str, dict[str, str]]:
+    return "choice", page.form("/choice/", kind="unit") | {"value": "BOX"}
+
+
+def _unit_edit(page: Page) -> tuple[str, dict[str, str]]:
+    return "edit", page.form("/edit/", path="line:p1-1.unit") | {"value": "BOX"}
+
+
+def _nine(page: Page) -> tuple[str, dict[str, str]]:
+    return "confirmed-qty", page.form("/confirmed-qty/") | {"qty": "9"}
+
+
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [(_box, _nine), (_unit_edit, _nine), (_nine, _box), (_nine, _unit_edit)],
+    ids=["unit-then-qty", "unit-edit-then-qty", "qty-then-unit", "qty-then-unit-edit"],
+)
+def test_a_value_from_an_old_screen_is_not_written(
+    app_db: Path,
+    first: Callable[[Page], tuple[str, dict[str, str]]],
+    second: Callable[[Page], tuple[str, dict[str, str]]],
+) -> None:
+    """Two screens of one document, both showing EA. After a write from the one, a write from
+    the other would make "9" typed as EA mean 9 BOX."""
+    load_master(world(), initial())
+    document = read_note(note(5, "TS-O4"))
+    client = reviewer()
+    one, other = open_review(client, document.pk), open_review(client, document.pk)
+    assert _qty_label(one) == _qty_label(other) == "EA 단위로"
+    assert post(client, document, *first(one))[0] == 302
+    before = state(document)
+    status, page = post(client, document, *second(other))
+    assert status == 409
+    assert page is not None
+    assert "이 문서가 바뀌었습니다" in notice(page)
+    assert "아무것도 저장하지 않았습니다" in notice(page)
+    assert state(document) == before
+    # The answer is the screen as it is now: written on it, the same value goes through.
+    now = open_review(client, document.pk)
+    assert _qty_label(page) == _qty_label(now)
+    assert page.cell("confirmed", id=LINE) == now.cell("confirmed", id=LINE)
+    assert _qty_label(page) == ("EA 단위로" if first is _nine else "BOX 단위로")
+    assert post(client, document, *second(page))[0] == 302
+    assert open_review(client, document.pk).cell("confirmed", id=LINE) == "9 BOX"
+
+
+def test_k54_an_approval_from_a_screen_older_than_the_copys(app_db: Path) -> None:
+    # The same file twice, both screens opened; the later one approved with a reason.
+    load_master(world(), initial())
+    data, result = page_image(9700), note(40, "TS-O5")
+    first, copy = read_given(result, [data]), read_given(result, [data])
+    client = reviewer()
+    old = open_review(client, first.pk)
+    assert old.cell("result", data_rule="R10") == "일치 (MATCH)"
+    form = open_review(client, copy.pk).form("/approve/") | {"reason": REASON}
+    assert post(client, copy, "approve", form)[0] == 302
+    decided = open_review(client, copy.pk)
+    before = state(first)
+    status, page = post(client, first, "approve", old.form("/approve/"))
+    assert status == 409
+    assert page is not None
+    assert "그 사이 승인된 같은 파일" in notice(page)
+    assert state(first) == before
+    assert page.cell("result", data_rule="R10") == "불일치 (MISMATCH)"
+    assert page.cell("summary") == "사유를 적어야 승인됨 (needs_review)"
+    form = page.form("/approve/")
+    status, refused = post(client, first, "approve", form)
+    assert status == 400
+    assert "사유를 적어야" in notice(refused)
+    assert state(first) == before
+    # The approved copy's own screen: its decision is what it was, nothing to write.
+    after = open_review(client, copy.pk)
+    assert [(e.tag, e.text) for e in after.elements] == [(e.tag, e.text) for e in decided.elements]
+    assert post(client, first, "approve", form | {"reason": REASON})[0] == 302
+    after = open_review(client, copy.pk)
+    for name in ("status", "summary", "reason", "decided-at"):
+        assert after.cell(name) == decided.cell(name)
+    for rule in ("R8", "R10"):
+        assert after.cell("result", data_rule=rule) == decided.cell("result", data_rule=rule)
+
+
 # --- decided documents (T-APR 2, 4 and 13) ----------------------------------------------------
 
 
 def _writes(row_version: int, digest: str) -> dict[str, dict[str, str]]:
-    seen = {"extraction_version": "1"}
+    seen = {"extraction_version": "1", "row_version": str(row_version)}
     return {
         "edit": seen | {"path": "line:p1-1.qty", "value": "1"},
         "choice": seen | {"kind": "po", "target": "doc", "value": "PO-1"},
@@ -856,8 +941,10 @@ def test_an_outbound_document_opens_and_can_be_held(app_db: Path) -> None:
     actions = {f.action.rsplit("/", 2)[1] for f in page.forms()}
     assert actions == {"logout", "edit", "reread", "hold"}
     before = state(document)
-    fields = {"extraction_version": "1", "line_id": "p1-1", "qty": "3"}
-    assert post(client, document, "confirmed-qty", fields)[0] == 400
+    fields = _writes(before[2], "")["confirmed-qty"]
+    status, refused = post(client, document, "confirmed-qty", fields)
+    assert status == 400
+    assert "쓸 수 없는 값" in notice(refused)
     assert state(document) == before
     assert post(client, document, "hold", page.form("/hold/") | {"reason": REASON})[0] == 302
     assert open_review(client, document.pk).cell("status") == "보류"
@@ -967,6 +1054,9 @@ def test_bad_numbers_and_missing_fields_are_400(app_db: Path) -> None:
         ("edit", "extraction_version"),
         ("choice", "extraction_version"),
         ("confirmed-qty", "extraction_version"),
+        ("edit", "row_version"),
+        ("choice", "row_version"),
+        ("confirmed-qty", "row_version"),
         ("approve", "row_version"),
         ("hold", "row_version"),
     ):

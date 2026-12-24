@@ -1,6 +1,6 @@
 # data
 
-Synchronized from the bench repository in later work items. Synthetic data only.
+Copied, or for the demo scenes made, from the bench repository (below). Synthetic data only.
 
 | Folder | Content |
 |---|---|

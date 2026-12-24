@@ -13,6 +13,11 @@ The screen (WI-012) and ``mda run-case`` (plan 5.2: "고르기는 화면이 쓰�
    the document's newest version: a document read again since then has a new version, and
    a value meant for the old one is refused rather than attached to the new one (plan 4:
    rows belong to one extraction version; a new version does not take them).
+   The screen also passes the ``row_version`` it showed: when the document has another one
+   now, the call is a ``WriteConflict``. What a value means depends on the rest of the
+   document (a confirmed quantity is in the unit in effect, K19, which a unit choice, an
+   item choice or an edit changes), so it is not written next to values the person did not
+   see. ``run-case`` has no older screen and does not pass it (K27).
 3. The value is checked against that version the way ``reconcile`` will read it, and
    refused before anything is written (``WriteRefused``) where ``reconcile`` could not take
    it: an edit path that is not ``header.<field>`` or ``line:<line_id>.<field>`` or names a
@@ -62,6 +67,7 @@ from mda.reconcile_inputs import ReconcileInputError
 
 __all__ = [
     "WRITABLE_STATUSES",
+    "WriteConflict",
     "WriteRefused",
     "line_feeds",
     "qty_from_text",
@@ -79,6 +85,11 @@ _PO_LINE_FORM: Final = re.compile(refuse_surrogates(PO_LINE_PATTERN))
 
 class WriteRefused(ValueError):
     """The value was not written: nothing changed, ``row_version`` included."""
+
+
+class WriteConflict(WriteRefused):
+    """The document was changed after the caller's screen was drawn (another
+    ``row_version``)."""
 
 
 @dataclass(frozen=True)
@@ -99,12 +110,13 @@ def _storable(text: str, what: str) -> None:
         raise WriteRefused(f"{what} is not storable text: {error}") from error
 
 
-def _current(document_id: int, seen: int) -> _Current:
+def _current(document_id: int, seen: int, row_version: int | None) -> _Current:
     """The document (read in the caller's transaction) and its newest extraction, which
-    must be the version the caller saw. The status is checked first: a document without a
-    read to bind to (read_failed with no extraction, say) is refused for its status, not
-    for a version number. Messages do not quote the caller's version: an integer of any
-    size is refused, and writing it out could itself fail (Python's integer string limit)."""
+    must be the version the caller saw, as must ``row_version`` when it is given. The status
+    is checked first: a document without a read to bind to (read_failed with no extraction,
+    say) is refused for its status, not for a version number. Messages do not quote the
+    caller's versions: an integer of any size is refused, and writing it out could itself
+    fail (Python's integer string limit)."""
     document = Document.objects.filter(pk=document_id).first()
     if document is None:
         raise WriteRefused(f"no document {document_id}")
@@ -119,6 +131,14 @@ def _current(document_id: int, seen: int) -> _Current:
             f"the document was read again or the version is wrong: extraction version "
             f"{version} is current, the value was for another one"
         )
+    if row_version is not None:
+        if type(row_version) is not int:
+            raise WriteRefused("row_version is the one the screen showed, an integer")
+        if row_version != document.row_version:
+            raise WriteConflict(
+                f"the document was changed: row_version {document.row_version} is current, "
+                f"the value was written on another one"
+            )
     extraction = Extraction.objects.filter(document=document, version=version).first()
     if extraction is None:
         raise WriteRefused(f"the document has no extraction version {version}")
@@ -164,10 +184,12 @@ def write_field_edit(
     *,
     extraction_version: int,
     actor: str,
+    row_version: int | None = None,
     from_browser: bool = False,
 ) -> int:
     """Append a ``FieldEdit`` for ``extraction_version`` (which must be the newest);
-    return the new ``row_version``. Raises ``WriteRefused`` (see the module docstring).
+    return the new ``row_version``. Raises ``WriteRefused``, or its ``WriteConflict`` when
+    the ``row_version`` given is not the document's (see the module docstring).
 
     ``from_browser`` (the screen's form): a ``value`` that is the text in use now (the last
     edit of the path, else the model's value) except for its line breaks is that text sent
@@ -177,7 +199,7 @@ def write_field_edit(
         raise WriteRefused("an edit is a path and a value, both text")
     _storable(value, "the value")
     with transaction.atomic():
-        now = _current(document_id, extraction_version)
+        now = _current(document_id, extraction_version, row_version)
         try:
             normalize(now.result, [EditValue(path=path, value=value)], {})
         except EditPathError as error:
@@ -204,10 +226,12 @@ def write_choice(
     *,
     extraction_version: int,
     actor: str,
+    row_version: int | None = None,
 ) -> int:
     """Append a ``Choice`` for ``extraction_version`` (which must be the newest); return
     the new ``row_version``. ``target`` is ``doc`` for ``po`` and ``doc_type``, a line id
-    of the extraction otherwise. Raises ``WriteRefused`` (see the module docstring)."""
+    of the extraction otherwise. Raises ``WriteRefused`` or ``WriteConflict`` (as
+    ``write_field_edit``)."""
     given_kind: object = kind  # callers outside the type checker (a form) are checked too
     if not isinstance(given_kind, ChoiceKind) or type(target) is not str or type(value) is not str:
         raise WriteRefused("a choice is a ChoiceKind, a target and a value")
@@ -219,7 +243,7 @@ def write_choice(
     if kind is ChoiceKind.PO_LINE and _PO_LINE_FORM.fullmatch(value) is None:
         raise WriteRefused(f"a po_line value is '<po number>#<line_no>', not {value!r}")
     with transaction.atomic():
-        now = _current(document_id, extraction_version)
+        now = _current(document_id, extraction_version, row_version)
         # ChoiceValue checked the form (``doc``, or a line id); a line must exist.
         if kind not in DOC_TARGET_CHOICES and target not in now.line_ids():
             raise WriteRefused(f"the extraction has no line {target}")
@@ -235,11 +259,18 @@ def write_choice(
 
 
 def write_confirmed_qty(
-    document_id: int, line_id: str, qty: int, *, extraction_version: int, actor: str
+    document_id: int,
+    line_id: str,
+    qty: int,
+    *,
+    extraction_version: int,
+    actor: str,
+    row_version: int | None = None,
 ) -> int:
     """Append a ``ConfirmedQty`` (an integer of 0 or more, in the line's unit; K22) for
     ``extraction_version`` (which must be the newest) of an inbound document; return the
-    new ``row_version``. Raises ``WriteRefused`` (see the module docstring)."""
+    new ``row_version``. Raises ``WriteRefused`` or ``WriteConflict`` (as
+    ``write_field_edit``)."""
     if type(line_id) is not str:
         raise WriteRefused("a confirmed quantity names a line id")
     try:
@@ -247,7 +278,7 @@ def write_confirmed_qty(
     except ReconcileInputError as error:
         raise WriteRefused(str(error)) from error
     with transaction.atomic():
-        now = _current(document_id, extraction_version)
+        now = _current(document_id, extraction_version, row_version)
         if line_id not in now.line_ids():
             raise WriteRefused(f"the extraction has no line {line_id}")
         route = _route(now)

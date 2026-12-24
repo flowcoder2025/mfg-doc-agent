@@ -14,15 +14,15 @@ only. The same input content gives the same bytes: lists come out in K33 order, 
 reach the output, and the digest is the SHA-256 of the canonical serialization
 (``mda/canonical.py``: keys sorted, numbers as text).
 
-What this work item (WI-010a) does not do:
+What is not here:
 
-* The outbound rules S1 to S10 (WI-015). A document whose route is outbound gets no rule
-  results, its checks, no links, and a ``blocked`` summary. Among the shapes the contract
-  allows, the closest is: ``customer_not_matched`` naming S2 (S2 has no result, so it is
-  not MATCH), plus ``no_lines`` and ``qty_unreadable_or_zero`` where those hold. It never
-  says clean or needs_review while the outbound rules are missing.
-* Choosing the ledger and the earlier documents from the database, reading a
-  ``DecisionSnapshot`` instead of reconciling an approved or held document (WI-010b, 011).
+* The outbound rules S1 to S10 (WI-015, not written yet). A document whose route is
+  outbound gets no rule results, its checks, no links, and a ``blocked`` summary. Among the
+  shapes the contract allows, the closest is: ``customer_not_matched`` naming S2 (S2 has no
+  result, so it is not MATCH), plus ``no_lines`` and ``qty_unreadable_or_zero`` where those
+  hold. It never says clean or needs_review while the outbound rules are missing.
+* Choosing the ledger and ``prior`` from the database, and reading a ``DecisionSnapshot``
+  instead of reconciling an approved or held document: ``mda/review_inputs.py``.
 
 How the rules are read where RULES.md leaves a detail open (the narrower reading each time):
 
@@ -120,6 +120,7 @@ __all__ = [
     "confirmed_quantity",
     "partner_biz_no",
     "prior_doc",
+    "r10_can_match",
     "r10_total",
     "reconcile",
     "route_of",
@@ -194,7 +195,7 @@ def r10_total(doc: NormalizedDoc) -> Fraction | None:
 
 
 def prior_doc(sha256: str, route: Route, doc: NormalizedDoc) -> PriorDoc:
-    """An earlier document as R10 compares it (5.6 ``prior``): its route and the normalized
+    """Another document as R10 compares it (5.6 ``prior``): its route and the normalized
     partner number, document number, issue date and total. A not_target document has its
     file hash only (K17)."""
     if route is Route.NOT_TARGET:
@@ -206,6 +207,15 @@ def prior_doc(sha256: str, route: Route, doc: NormalizedDoc) -> PriorDoc:
         doc_number=doc.header.doc_number.as_text(),
         issue_date=doc.header.issue_date.as_date(),
         total=r10_total(doc),
+    )
+
+
+def r10_can_match(one: PriorDoc, other: PriorDoc) -> bool:
+    """Whether R10 can find ``other`` when it judges ``one``: the same file (its first row), or
+    the same partner number, read on both (its third row needs that and more). Any other
+    document in ``prior`` leaves R10 as it is (K54)."""
+    return one.sha256 == other.sha256 or (
+        one.partner_biz_no is not None and one.partner_biz_no == other.partner_biz_no
     )
 
 

@@ -51,7 +51,7 @@ digest, in any process. It raises `mda.reconcile_inputs.ReconcileInputError` (a
 | `master` | `MasterSnapshot(world: WorldFile)` | the master data tables as one contract `WorldFile` (world plus the case's initial state). `MasterSnapshot.from_world(world, initial_state)` merges an `InitialState`; a purchase order number already in the world fails (K30, pydantic `ValidationError`) |
 | `rules` | `RuleConfig(version=RULES_VERSION)` | `RuleConfig()`: the contract version whose RULES.md the code follows |
 | `ledger` | `LedgerView(po_numbers, allocated)` | the `Allocation` rows, summed in Python per purchase order line (`<po number>#<line_no>` to a `Fraction` in base units), for the orders 5.6 names: every order of the partner whose number is the normalized `supplier_biz_no`, the order whose number is the normalized `po_number`, and the order the `po` choice names. `po_numbers` is that set of orders |
-| `prior` | `PriorDoc(...)` | the documents with a smaller `seq` whose status is review, approved or held. For each: `mda.reconcile.prior_doc(sha256, route, normalized_doc)`, where the route is `route_of(doc, choices)` (an approved or held document: its snapshot's route). A document held after a failed read or as not_target: `PriorDoc(sha256=...)` only (K17) |
+| `prior` | `PriorDoc(...)` | the documents with a smaller `seq` whose status is review, approved or held, and the approved documents with a larger `seq` that are the same file or the same partner's (K54, below). For each: `mda.reconcile.prior_doc(sha256, route, normalized_doc)`, where the route is `route_of(doc, choices)` (an approved or held document: its snapshot's route). A document held after a failed read or as not_target: `PriorDoc(sha256=...)` only (K17) |
 
 What the value types check on construction: `Choice` targets (`doc` for `po` and
 `doc_type`, a line id otherwise), `ConfirmedQty` (a line id, an integer >= 0), `DocContext`
@@ -144,11 +144,50 @@ These are the narrower reading each time; they are also in the module docstring 
 * Summary items: a failed C1 is an item for its line; failed document checks are one item
   without a line; "확인 필요" is one item for the header and one per line.
 
+## `prior` and a late result (K54)
+
+K54, decided by the main session (not by the client), word for word:
+
+> `prior`는 seq가 이 문서보다 작고 상태가 review, approved, held인 문서와, seq가 이 문서보다 크고 상태가 approved이며 sha256이 이 문서와 같거나 R10이 견주는 다듬은 거래처 번호가 이 문서와 같은(둘 다 정해졌을 때) 문서다. 그 밖은 K17 그대로다.
+
+Why: a re-read can give an earlier document its result after a later one. With the smaller
+`seq` only, a note whose first read failed and whose copy was approved meanwhile came back
+with R10 MATCH and clean, was approved without a reason, and one delivery was allocated twice.
+Now whichever gets its result last meets the approved one: the same file is MISMATCH, another
+file with the same partner number, kind, issue date, total and document number is HUMAN
+("중복 의심"), and both need a reason.
+
+Why only those later documents: R10's first row looks at the file hash alone, and its third row
+needs the same partner number. So any other later document would leave R10 as it is
+(`mda.reconcile.r10_can_match`; `tests/test_reconcile_rules.py::test_k54_the_narrower_prior_gives_the_same_r10`
+compares the two), but would change `input_hashes.prior` and with it the digest. With it left
+out, another partner's approval does not reach the digest through `prior`, as RULES.md 5.8
+says, except the approval of the same file read as another partner's; R10 is then MISMATCH.
+The approval of a later document of the same partner changes the digest, as 5.8 allows. The
+ledger is a separate input: when both documents name the same purchase order (this one by its
+`po_number`, say), the other's approval changes `input_hashes.ledger` (5.6), whoever the
+partner is.
+
+A later document that is held is not in `prior` (K54 names approved ones only), while an
+earlier held one is (K17).
+
+The partner number is the one R10 compares: the supplier's on an inbound document, the buyer's
+on an outbound one, normalized, with this document's corrections and chosen kind as they are
+now. When it is not read, only the same file is looked for. A correction of it can bring a
+later approved document into `prior`, or take it out.
+
+The contract's text (`vendor/contract/RULES.md` 5.6 and K17, contract 0.3.0) still says "seq가
+이 문서보다 작고" and stops at K17 for `prior`; K54 comes with the next contract change. Until
+then this page is where the application says what it does.
+
+A decided document is not reconciled again, so a later approval does not touch its result.
+
 ## Filled from the database (WI-010b)
 
 `mda.review_inputs.reconcile_document` fills every argument from the database: the ledger's
-orders (exactly the three 5.6 names, chosen from data) and the earlier documents (by seq and
-status, so "a read that failed" and "a copy uploaded later" do not reach `prior`).
+orders (exactly the three 5.6 names, chosen from data) and `prior` (the earlier documents by
+seq and status, the later ones by K54, so "a read that failed" and "a copy uploaded later" that
+is not approved do not reach it).
 It reads all of them in one read transaction (`read_snapshot`, one point in time); WI-011's
 approve calls it inside its own `BEGIN IMMEDIATE` write transaction, which is then the
 snapshot. `docs/RUN_CASE.md` has the details, the functions that write edits, choices and

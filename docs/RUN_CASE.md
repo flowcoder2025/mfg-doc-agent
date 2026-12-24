@@ -107,6 +107,11 @@ transaction (`BEGIN IMMEDIATE`):
      tests the outbound side).
      `qty_from_text(text)` turns the text of a form field or a step's `qty` into that
      integer: ASCII digits only, any length.
+   All three also take `row_version=`, the one the caller's screen showed. When it is given
+   and the document has another one now, the call raises `WriteConflict` (a `WriteRefused`)
+   and writes nothing. The document's status and `extraction_version` are checked first, so
+   a screen from before a re-read gets a plain `WriteRefused`. Only the screen passes it (`docs/WEB.md`); `run-case` acts on the
+   document as it is (K27) and does not.
 4. The row is appended and `Document.row_version` goes up by one (5.8). The function
    returns the new `row_version`.
 
@@ -156,11 +161,13 @@ order line, added in Python with `Fraction` (`docs/LEDGER.md`).
 
 `prior_for` takes the documents with a smaller `seq` whose status is review, approved or
 held, by seq and status only (K17: read_failed, not_target, queued and reading documents are
-not there, whatever their file hash). A document under review is
+not there, whatever their file hash), and the approved documents with a larger `seq` that are
+the same file or have the same normalized partner number as this document now (K54,
+`docs/RECONCILE.md`). A document under review is
 `prior_doc(sha256, route_of(doc, choices), doc)` with its own inputs.
 
 Approved and held documents are never reconciled again (5.6): `reconcile_document` returns
-their `DecisionSnapshot` result, and an earlier approved or held document's route in `prior`
+their `DecisionSnapshot` result, and an approved or held document's route in `prior`
 comes from that snapshot (K17: one held after a failed read or as not_target has its file
 hash only). A decided document without a readable snapshot raises `DecisionMissing`
 (`docs/LEDGER.md`).

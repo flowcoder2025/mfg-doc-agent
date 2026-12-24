@@ -1,5 +1,6 @@
-"""G3 and G4 over HTTP (``docs/WEB.md``): two separately started ``manage.py runserver``
-processes on one file database, the same moment, the forms a browser would send.
+"""G3 and G4, and two writes from one screen, over HTTP (``docs/WEB.md``): two separately
+started ``manage.py runserver`` processes on one file database, the same moment, the forms a
+browser would send.
 
 The tests know nothing of the application's insides beyond its URLs and the form fields of
 ``docs/LEDGER.md``: the row version, digest and token come from the review page itself, the
@@ -32,7 +33,7 @@ from django.contrib.auth.models import User
 from mdcontract.enums import DocStatus
 
 from mda.master import load_master
-from mda.models import Document, Event
+from mda.models import Choice, ConfirmedQty, Document, Event
 from tests.ledger_builders import REASON, allocated, fresh, note, read_note, state
 from tests.reconcile_builders import world
 from tests.test_ledger_process import _env, _orders, _rows
@@ -262,6 +263,29 @@ def _g4_one_after_the_other(browser: Browser, ports: list[int], n: int) -> None:
     # From the screen as it is now, with the reason, it goes through.
     assert browser.post(ports[1], path, browser.form(ports[1], second, REASON)) == 302
     assert allocated(f"{po}#1") == 80
+
+
+def test_a_unit_and_a_quantity_from_one_screen_at_once(app_db: Path) -> None:
+    """A unit choice and a quantity typed for the unit shown before it: one is written."""
+    load_master(world(), _orders(ROUNDS))
+    with servers(app_db) as ports:
+        browser = log_in(ports[0])
+        for n in range(1, ROUNDS + 1):
+            document = read_note(note(5, f"TS-HC-{n}", po_number=f"PO-R{n:02d}"))
+            seen = fresh(document).row_version
+            path = f"/documents/{document.pk}/"
+            page = page_of(browser.get(ports[0], path))
+            unit = page.form("/choice/", kind="unit") | {"value": "BOX"}
+            qty = page.form("/confirmed-qty/") | {"qty": "9"}
+            answers = at_once(
+                browser,
+                [(ports[0], f"{path}choice/", unit), (ports[1], f"{path}confirmed-qty/", qty)],
+            )
+            assert sorted(answers) == [302, 409]
+            assert fresh(document).row_version == seen + 1
+            chosen = Choice.objects.filter(document=document).count()
+            entered = ConfirmedQty.objects.filter(document=document).count()
+            assert (chosen, entered) == ((1, 0) if answers[0] == 302 else (0, 1))
 
 
 def test_the_servers_are_ended_when_a_test_fails(app_db: Path) -> None:

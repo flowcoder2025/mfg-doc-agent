@@ -12,7 +12,7 @@ never database rows. The caller (WI-010b) fills them:
 * ``MasterSnapshot``: the master data (world plus the case's initial state).
 * ``RuleConfig``: the version of the rules the result was computed under.
 * ``LedgerView``: the allocation sums of the purchase orders 5.6 names.
-* ``PriorDoc``: one per earlier document 5.6 names (``mda.reconcile.prior_doc``).
+* ``PriorDoc``: one per other document 5.6's ``prior`` names (``mda.reconcile.prior_doc``).
 
 Each value has a ``canonical`` form (``mda.canonical.Json``). ``input_hashes`` are the
 SHA-256 of these forms, so an input's version is its content, not a count (5.6). Lists whose
@@ -501,7 +501,7 @@ class LedgerView:
 
 @dataclass(frozen=True, slots=True)
 class PriorDoc:
-    """An earlier document for R10 (5.6 ``prior``, K17): its file hash, route, and the
+    """Another document for R10 (5.6 ``prior``, K17, K54): its file hash, route, and the
     normalized partner number, document number, issue date and total (``None`` where not
     determined). A document held after a failed read or as not_target has only ``sha256``.
     ``mda.reconcile.prior_doc`` derives the other values from a normalized document."""
@@ -529,5 +529,5 @@ class PriorDoc:
 
 
 def prior_canonical(prior: Sequence[PriorDoc]) -> Json:
-    """Earlier documents, sorted (their order means nothing)."""
+    """The documents of ``prior``, sorted (their order means nothing)."""
     return _rows([doc.canonical() for doc in prior])

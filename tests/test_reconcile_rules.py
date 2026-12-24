@@ -6,19 +6,29 @@ and the "못 박음" bullets, never taken from ``reconcile``'s output. The world
 PO-1, one line EX-100 60 EA x 1,000 = 60,000.
 """
 
+from collections import Counter
 from collections.abc import Mapping, Sequence
+from datetime import timedelta
 from fractions import Fraction
+from itertools import product
 
 import pytest
 from mdcontract.enums import Basis, ChoiceKind, Route, RuleId, RuleResult
 from mdcontract.extraction import Field, Line
 from mdcontract.reconcile_result import Rational, ReconcileResult
 
-from mda.reconcile import prior_doc, r10_total
-from mda.reconcile_inputs import LedgerView, MasterSnapshot, PriorDoc, ReconcileInputError
+from mda.reconcile import _duplicate, prior_doc, r10_can_match, r10_total
+from mda.reconcile_inputs import (
+    DocContext,
+    LedgerView,
+    MasterSnapshot,
+    PriorDoc,
+    ReconcileInputError,
+)
 from tests.extraction_builders import absent, read, read_ev, unreadable
 from tests.reconcile_builders import (
     ORDERS,
+    OUR,
     SHA_1,
     SHA_2,
     UNREGISTERED,
@@ -442,7 +452,8 @@ def test_t_rec_1_r9_rows4_5(unit_price: str, result: RuleResult) -> None:
 
 # --- T-REC 1, 12: R10 중복 ------------------------------------------------------
 
-_SAME_AS_DEFAULT = prior_doc(SHA_2, Route.INBOUND, doc_of(delivery()))
+_SAME_DOC = doc_of(delivery())
+_SAME_AS_DEFAULT = prior_doc(SHA_2, Route.INBOUND, _SAME_DOC)
 
 
 def test_t_rec_12_same_file() -> None:
@@ -495,6 +506,60 @@ def test_t_rec_12_selection_of_prior_is_010b() -> None:
     # Which earlier documents are in ``prior`` (seq, status; "읽기 실패한 같은 파일",
     # "뒤에 올라온 사본") is chosen by the caller (WI-010b). Here: without them, MATCH.
     assert results(run(prior=[]))["R10"] is MATCH
+
+
+def test_k54_the_narrower_prior_gives_the_same_r10() -> None:
+    """K54 takes from the later approved documents only the same file and the same partner's.
+    R10 (S10 is the same) says the same with all of them, for every combination of what it
+    looks at: file, partner, route, date, total, number, each also when not read."""
+    unread = unreadable()
+    targets = [
+        (
+            route,
+            doc_of(
+                delivery(
+                    **{} if partner else {"supplier_biz_no": unread, "buyer_biz_no": unread},
+                    **{} if issued else {"issue_date": unread},
+                    **{} if total else {"total_amount": unread},
+                    **{} if number else {"doc_number": unread},
+                )
+            ),
+        )
+        for route in (Route.INBOUND, Route.OUTBOUND)
+        for partner, issued, total, number in product((True, False), repeat=4)
+    ]
+    full = prior_doc(SHA_2, Route.INBOUND, _SAME_DOC)
+    assert full.issue_date is not None
+    assert full.total is not None
+    others = [
+        PriorDoc(sha, route, partner, number, issued, total)
+        for sha, route, partner, number, issued, total in product(
+            (SHA_1, SHA_2),
+            (Route.INBOUND, Route.OUTBOUND),
+            (A, OUR, B, None),  # the default document's supplier and buyer, another, not read
+            (full.doc_number, "TS-9999", None),
+            (full.issue_date, full.issue_date + timedelta(days=1), None),
+            (full.total, full.total + 1, None),
+        )
+    ] + [PriorDoc(SHA_1), PriorDoc(SHA_2)]
+    ctx = DocContext(seq=1, sha256=SHA_1)
+    seen: Counter[tuple[RuleResult, bool]] = Counter()
+    for route, doc in targets:
+        own = prior_doc(SHA_1, route, doc)
+        for other in others:
+            kept = r10_can_match(own, other)
+            wide = _duplicate(ctx, doc, route, [other]).result
+            assert _duplicate(ctx, doc, route, [other] if kept else []).result is wide
+            seen[wide, kept] += 1
+        # All that is kept against all there is, without the same file (row 1 hides the rest).
+        rest = [other for other in others if other.sha256 != SHA_1]
+        narrow = [other for other in rest if r10_can_match(own, other)]
+        assert len(narrow) < len(rest)
+        found = _duplicate(ctx, doc, route, narrow).result
+        assert found is _duplicate(ctx, doc, route, rest).result
+    # Every result came up, and only MATCH and NA with a document that is left out.
+    assert {result for result, _ in seen} == {MATCH, NA, HUMAN, MISMATCH}
+    assert {result for result, kept in seen if not kept} == {MATCH, NA}
 
 
 def test_r10_total_falls_through_absent_only() -> None:

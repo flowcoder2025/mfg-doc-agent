@@ -18,12 +18,17 @@ names, and calls ``mda.reconcile.reconcile``:
   digest unchanged when another partner's document is approved (5.8).
 * ``prior`` (``prior_for``): the documents with a smaller ``seq`` whose status is review,
   approved or held, chosen by seq and status only (K17: a read_failed, not_target, queued
-  or reading document is not there, whatever its file hash). A document under review is
-  given by ``prior_doc`` with its route from ``route_of`` (its own choices).
+  or reading document is not there, whatever its file hash), and the approved documents with
+  a larger ``seq`` that are the same file or have the same normalized partner number (K54: a
+  document that gets its result late, after a re-read, must still meet a later one approved
+  meanwhile). R10 can match no other later document (``mda.reconcile.r10_can_match``), and
+  leaving the others out keeps the digest unchanged when another partner's document is
+  approved (5.8). A document under review is given by ``prior_doc`` with its route from
+  ``route_of`` (its own choices).
 
 Approved and held documents (WI-011) are never reconciled again: 5.6 reads their
 ``DecisionSnapshot`` (``decision_result``). ``reconcile_document`` returns it for such a
-document, and ``prior_for`` takes an earlier approved or held document's route from it (K17:
+document, and ``prior_for`` takes an approved or held document's route from it (K17:
 one held after a failed read or as not_target has its file hash only). ``allocated_sums``
 adds up ``Allocation`` rows.
 
@@ -46,6 +51,7 @@ from fractions import Fraction
 from typing import Final
 
 from django.db import connection
+from django.db.models import Q
 from mdcontract.case import PoLineState
 from mdcontract.enums import ChoiceKind, DocStatus
 from mdcontract.extraction import ExtractionResult
@@ -57,7 +63,7 @@ from mda.master import master_snapshot
 from mda.models import Allocation, DecisionSnapshot, Document, Event, EventType
 from mda.normalize import FieldEdit as EditValue
 from mda.normalize import NormalizedDoc, normalize
-from mda.reconcile import prior_doc, reconcile, route_of
+from mda.reconcile import prior_doc, r10_can_match, reconcile, route_of
 from mda.reconcile_inputs import Choice as ChoiceValue
 from mda.reconcile_inputs import ConfirmedQty as ConfirmedQtyValue
 from mda.reconcile_inputs import (
@@ -89,7 +95,8 @@ __all__ = [
 ]
 
 PRIOR_STATUSES: Final = frozenset({DocStatus.REVIEW, DocStatus.APPROVED, DocStatus.HELD})
-"""5.6 ``prior``: earlier documents in these statuses (K17)."""
+"""5.6 ``prior``: earlier documents in these statuses (K17). An approved one can be in
+``prior`` also when it is later (K54, ``prior_for``)."""
 _NO_RESULT: Final = frozenset({DocStatus.QUEUED, DocStatus.READING, DocStatus.READ_FAILED})
 """K26: a document in these statuses has no reconcile result."""
 _DECIDED: Final = frozenset({DocStatus.APPROVED, DocStatus.HELD})
@@ -215,12 +222,15 @@ def ledger_for(
 
 
 def prior_for(document: Document, master: MasterSnapshot) -> list[PriorDoc]:
-    """5.6 ``prior``: the earlier documents in review, approved or held, in seq order."""
-    earlier = Document.objects.filter(
-        seq__lt=document.seq, status__in=[status.value for status in PRIOR_STATUSES]
-    ).order_by("seq")
+    """5.6 ``prior``, in seq order: the earlier documents in review, approved or held, and the
+    later approved ones R10 can match with this document as it is now, its corrections and
+    choices included (K54)."""
+    now = doc_inputs(document, master)
+    own = prior_doc(document.sha256, route_of(now.doc, now.choices), now.doc)
+    earlier = Q(seq__lt=document.seq, status__in=[status.value for status in PRIOR_STATUSES])
+    later = Q(seq__gt=document.seq, status=DocStatus.APPROVED.value)
     found: list[PriorDoc] = []
-    for row in earlier:
+    for row in Document.objects.filter(earlier | later).order_by("seq"):
         status = DocStatus(row.status)
         if status in _DECIDED:
             # The route comes from the snapshot; the values from the document's inputs,
@@ -234,7 +244,9 @@ def prior_for(document: Document, master: MasterSnapshot) -> list[PriorDoc]:
         else:
             inputs = doc_inputs(row, master)
             route = route_of(inputs.doc, inputs.choices)
-        found.append(prior_doc(row.sha256, route, inputs.doc))
+        other = prior_doc(row.sha256, route, inputs.doc)
+        if row.seq < document.seq or r10_can_match(own, other):
+            found.append(other)
     return found
 
 

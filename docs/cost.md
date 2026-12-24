@@ -51,7 +51,7 @@ A line that is not a JSON object with a valid `usd` makes the whole ledger
 unreadable, and then nothing is called. Fix or remove that line.
 
 Where it is kept: the read job layer, `mda.jobs._call`, which every reader goes
-through (`extract-batch` now, `run-case` and the web worker later). The
+through: `extract-batch`, `run-case` and the web worker (`manage.py worker`). The
 structure check `tools/repo_rules/extract_call_sites.py` keeps every extractor
 call in `mda/jobs.py` and every import of the provider SDK in the provider layer
 (docs/CHECKS.md).
@@ -107,7 +107,11 @@ make one call and the document's 400 s run over by the length of those steps. A 
 print and stop on; this process does not see it. An extractor that raises an
 exception reports what it has spent through `spent` (the external extractor)
 or nothing (another extractor). A cut call may in fact cost less than its
-estimate; whether the provider bills it at all was not verified.
+estimate; whether the provider bills it at all was not verified. A call that
+breaks off before the provider's first usage report leaves no line, because its
+tokens are not known (a deadline that cuts a request already sent is the case
+above: its output is estimated). A process ended by SIGKILL, the measurement
+command's timeout included, leaves no line for the call it was making.
 
 ## Spend so far
 
@@ -118,7 +122,8 @@ estimate; whether the provider bills it at all was not verified.
 | WI-008 | Tuning run (b): the same 16 reads with `max_long_edge` 1624 | (ledger) | (ledger) | 1.250 USD |
 | WI-008 | Demo reads: the six distinct page sets of the inbound demo scenes, both levels, with the tuned configuration (12 calls; `docs/REPLAY.md`) | (ledger) | (ledger) | 0.54 USD |
 | WI-014 | Demo reads: the page set of the outbound demo scene, both levels (2 calls; `docs/REPLAY.md`) | 11,962 | 2,304 | 0.09 USD |
-| Total | ledger total on 2026-12-24, after the WI-014 demo reads | | | 3.88 USD |
+| WI-013 | Inbound interim measurement (64 calls) | (ledger) | (ledger) | 3.45 USD |
+| Total | ledger total on 2026-12-24, after the WI-013 inbound interim measurement | | | 7.34 USD |
 
 ## Estimate for one read of the inbound development pack (WI-005)
 

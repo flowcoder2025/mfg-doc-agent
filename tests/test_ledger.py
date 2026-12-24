@@ -13,11 +13,13 @@ from collections.abc import Callable, Sequence
 from fractions import Fraction
 from itertools import count
 from pathlib import Path
+from typing import Final
 
 import pytest
 from django.db import IntegrityError, connection, transaction
 from mdcontract.case import PoLineState
 from mdcontract.enums import (
+    ChoiceKind,
     DocStatus,
     DocType,
     ReviewCode,
@@ -30,8 +32,9 @@ from mdcontract.extraction import ExtractionResult
 from mdcontract.reconcile_result import ReconcileResult
 
 from mda import ledger, review_inputs
+from mda.digest import page_list_sha256
 from mda.extract.fake import FakeExtractor, FakeOutcome
-from mda.jobs import run_pending, upload, worker_lock
+from mda.jobs import reread, run_pending, upload, worker_lock
 from mda.ledger import (
     AlreadyApproved,
     Approved,
@@ -60,7 +63,8 @@ from mda.review_inputs import (
     result_digest,
     review_view,
 )
-from mda.review_writes import write_confirmed_qty, write_field_edit
+from mda.review_writes import write_choice, write_confirmed_qty, write_field_edit
+from mda.run_case import GivenResult
 from tests.case_builders import FAKE, other_doc, page, read_given
 from tests.extraction_builders import extraction, header, line, read, unreadable
 from tests.ledger_builders import (
@@ -906,7 +910,8 @@ def test_another_partners_approval_leaves_the_digest(
     # first (seq earlier), is in A's prior before its decision (review) and after it (approved
     # or held) alike, with the same content: the route now comes from its snapshot, which is
     # the route it had under review, and the values from its inputs, which the decision does
-    # not change. A document that comes later is not in prior at all.
+    # not change. A document that comes later is in prior only when it is approved and the same
+    # file or the same partner's (K54), so B's is not.
     from mdcontract.case import InitialState
 
     from tests.reconcile_builders import order_row, po_line_row
@@ -976,3 +981,218 @@ def test_k17_held_documents_stay_in_prior(app_db: Path) -> None:
         "TS-K17",
     )
     assert len(prior) == 3
+
+
+# --- K54: a later document that is approved is in prior too ------------------------------------
+
+
+def _read_queued(result: ExtractionResult, data: bytes) -> None:
+    given = GivenResult(result, b"{}", page_list_sha256([data]))
+    with worker_lock() as lock:
+        assert len(run_pending(lock, given, FAKE)) == 1
+
+
+def _r10(document: Document) -> RuleResult:
+    return results(result_of(document.pk))["R10"]
+
+
+# R10's rows (5.6): the same file is MISMATCH; another file with the same partner, kind, issue
+# date, total and document number is HUMAN. Either makes the summary needs_review (5.7).
+BOTH_FILES: Final = pytest.mark.parametrize(
+    ("same_file", "expected"),
+    [(True, RuleResult.MISMATCH), (False, RuleResult.HUMAN)],
+    ids=["same-file", "same-content"],
+)
+
+
+def _is_caught(late: Document, expected: RuleResult) -> None:
+    """The document that got its result last: not approved without a reason."""
+    assert fresh(late).status == DocStatus.REVIEW.value
+    assert _r10(late) is expected
+    assert result_of(late.pk).summary.state is SummaryState.NEEDS_REVIEW
+    before = state(late)
+    assert approve_now(late) == NotApprovable(NotApprovableWhy.NO_REASON)
+    assert state(late) == before
+    assert allocated() == 40
+
+
+@BOTH_FILES
+def test_k54_a_failed_read_done_again_after_the_copy_was_approved(
+    app_db: Path, same_file: bool, expected: RuleResult
+) -> None:
+    load_master(world(), initial())
+    data, result = page(7001), note(40, "TS-K54A")
+    late = upload([UploadFile("p1.png", data)], actor=ACTOR)
+    with worker_lock() as lock:
+        run_pending(lock, FakeExtractor(FakeOutcome.TIMEOUT), FAKE)
+    assert fresh(late).status == DocStatus.READ_FAILED.value
+    copy = read_given(result, [data if same_file else page(7002)])
+    assert late.seq < copy.seq
+    assert result_of(copy.pk).summary.state is SummaryState.CLEAN  # K17: a failed read
+    assert isinstance(approve_now(copy), Approved)
+    decided = result_of(copy.pk).model_dump_json()
+    reread(late.pk, actor=ACTOR)
+    _read_queued(result, data)
+    _is_caught(late, expected)
+    # With a reason it goes through (5.8), and the first decision stays what it was.
+    assert isinstance(approve_now(late, REASON), Approved)
+    assert allocated() == 80
+    assert result_of(copy.pk).model_dump_json() == decided
+
+
+@BOTH_FILES
+def test_k54_a_document_read_again_while_the_later_one_is_approved(
+    app_db: Path, same_file: bool, expected: RuleResult
+) -> None:
+    load_master(world(), initial())
+    data, result = page(7003), note(40, "TS-K54B")
+    first = read_given(result, [data])
+    second = read_given(result, [data if same_file else page(7004)])
+    assert (_r10(first), _r10(second)) == (RuleResult.MATCH, expected)
+    reread(first.pk, actor=ACTOR)
+    assert _r10(second) is RuleResult.MATCH  # K17: a queued document is not in prior
+    assert isinstance(approve_now(second), Approved)
+    _read_queued(result, data)
+    _is_caught(first, expected)
+
+
+def test_k54_an_old_screen_is_refused_when_the_later_copy_is_approved(app_db: Path) -> None:
+    # The copy (the same file) was read as another partner's note, so its allocation is in no
+    # order of the first document's ledger: only ``prior`` can change the digest.
+    load_master(world(), initial())
+    data = page(7005)
+    first = read_given(note(40, "TS-K54C"), [data])
+    copy = read_given(_theirs("TS-K54D"), [data])
+    old = review_view(first.pk)
+    assert old.reconcile is not None
+    assert old.reconcile.summary.state is SummaryState.CLEAN
+    assert isinstance(approve_now(copy, REASON), Approved)
+    assert allocated("PO-4#1") == 60
+    before = state(first)
+    # With a reason, so that only the digest can stop it.
+    assert approve(first.pk, old.row_version, old.digest or "", REASON, ACTOR) == Conflict(
+        ConflictWhy.DIGEST
+    )
+    assert state(first) == before
+    new = result_of(first.pk)
+    assert new.input_hashes.ledger == old.reconcile.input_hashes.ledger
+    assert new.input_hashes.prior != old.reconcile.input_hashes.prior
+    assert _r10(first) is RuleResult.MISMATCH
+    assert new.summary.state is SummaryState.NEEDS_REVIEW
+    assert approve_now(first) == NotApprovable(NotApprovableWhy.NO_REASON)
+    assert isinstance(approve_now(first, REASON), Approved)
+
+
+def test_k54_which_later_documents_are_in_prior(app_db: Path) -> None:
+    load_master(world(), initial())
+    documents = [read_note(note(5, f"TS-K54-{n}")) for n in range(6)]
+    earlier_approved, earlier, target, held, approved, reviewed = documents
+    for document in (earlier_approved, approved):
+        assert isinstance(approve_now(document), Approved)
+    assert isinstance(hold_now(held), Held)
+    master = master_snapshot()
+    # Each document once, by seq; a later one (all are the same partner's) only when approved.
+    assert [p.sha256 for p in prior_for(fresh(target), master)] == [
+        earlier_approved.sha256,
+        earlier.sha256,
+        approved.sha256,
+    ]
+    # A document is never in its own prior.
+    assert [p.sha256 for p in prior_for(fresh(approved), master)] == [
+        d.sha256 for d in (earlier_approved, earlier, target, held)
+    ]
+    assert reviewed.sha256 not in {p.sha256 for p in prior_for(fresh(approved), master)}
+
+
+def _theirs(number: str) -> ExtractionResult:
+    """A note of partner B."""
+    return extraction(
+        header(
+            doc_number=read(number), supplier_biz_no=read("609-87-01234"), po_number=read("PO-4")
+        ),
+        [line()],
+    )
+
+
+def _prior_hashes(document: Document) -> list[str]:
+    return [p.sha256 for p in prior_for(fresh(document), master_snapshot())]
+
+
+def test_k54_another_partners_later_approval_is_not_in_prior(app_db: Path) -> None:
+    load_master(world(), initial())
+    first = read_note(note(40, "TS-K54E"))
+    theirs, ours = read_note(_theirs("TS-K54F")), read_note(note(5, "TS-K54G"))
+    for document in (theirs, ours):
+        assert isinstance(approve_now(document), Approved)
+    assert _prior_hashes(first) == [ours.sha256]
+
+
+def test_k54_without_a_partner_number_only_the_same_file_is_in_prior(app_db: Path) -> None:
+    load_master(world(), initial())
+    data = page(7006)
+    unread = extraction(
+        header(
+            doc_number=read("TS-K54H"),
+            supplier_biz_no=unreadable(),
+            po_number=read("PO-1001"),
+        ),
+        [line()],
+    )
+    first = read_given(unread, [data])
+    # The second is another file without a partner number: two that were not read are not equal.
+    copy, unread_too, ours = (
+        read_given(note(5, "TS-K54I"), [data]),
+        read_note(unread),
+        read_note(note(5, "TS-K54J")),
+    )
+    assert _prior_hashes(first) == []
+    # A document without a partner number is blocked, so the approved status is set directly
+    # with the snapshot approval would have written.
+    for document in (copy, ours):
+        assert isinstance(approve_now(document, REASON), Approved)
+    result = result_of(unread_too.pk)
+    DecisionSnapshot.objects.create(
+        document=unread_too, result_json=result.model_dump_json(), digest=result.digest
+    )
+    Document.objects.filter(pk=unread_too.pk).update(status=DocStatus.APPROVED.value)
+    assert _prior_hashes(first) == [copy.sha256]
+    assert _r10(first) is RuleResult.MISMATCH
+
+
+def test_k54_a_corrected_partner_number_brings_the_later_approval_in(app_db: Path) -> None:
+    # Read with B's number, the first note is not compared with A's approved one. Corrected to
+    # A's number it is its duplicate: same partner, date, total and document number.
+    load_master(world(), initial())
+    result = note(40, "TS-K54K")
+    wrong = result.model_copy(
+        update={
+            "header": result.header.model_copy(update={"supplier_biz_no": read("609-87-01234")})
+        }
+    )
+    first, second = read_note(wrong), read_note(result)
+    assert isinstance(approve_now(second), Approved)
+    assert _prior_hashes(first) == []
+    assert _r10(first) is RuleResult.MATCH
+    path = "header.supplier_biz_no"
+    write_field_edit(first.pk, path, "214-86-12345", extraction_version=1, actor=ACTOR)
+    assert _prior_hashes(first) == [second.sha256]
+    _is_caught(first, RuleResult.HUMAN)
+    write_field_edit(first.pk, path, "609-87-01234", extraction_version=1, actor=ACTOR)
+    assert _prior_hashes(first) == []
+    assert _r10(first) is RuleResult.MATCH
+
+
+def test_k54_the_chosen_kind_decides_whose_number_is_compared(app_db: Path) -> None:
+    # The first note was taken for a purchase order: the partner is its buyer (us). Chosen to
+    # be a delivery note, the partner is the supplier, as on the later approved one.
+    load_master(world(), initial())
+    result = note(40, "TS-K54L")
+    first = read_note(result.model_copy(update={"doc_type": DocType.PURCHASE_ORDER}))
+    second = read_note(result)
+    assert isinstance(approve_now(second), Approved)
+    assert _prior_hashes(first) == []
+    write_choice(
+        first.pk, ChoiceKind.DOC_TYPE, "doc", "delivery_note", extraction_version=1, actor=ACTOR
+    )
+    assert _prior_hashes(first) == [second.sha256]
+    _is_caught(first, RuleResult.HUMAN)

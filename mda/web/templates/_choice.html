@@ -1,6 +1,7 @@
 {% if groups %}
 <form method="post" action="{% url 'choice' screen.document_id %}" class="inline">{% csrf_token %}
   <input type="hidden" name="extraction_version" value="{{ screen.extraction_version }}">
+  <input type="hidden" name="row_version" value="{{ screen.row_version }}">
   <input type="hidden" name="kind" value="{{ kind }}">
   <input type="hidden" name="target" value="{{ target }}">
   <label>{{ label }}

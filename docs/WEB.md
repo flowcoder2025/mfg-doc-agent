@@ -70,9 +70,9 @@ Besides `csrfmiddlewaretoken`. The document is in the URL; the actor is the logg
 
 | Form | Fields |
 |---|---|
-| edit | `extraction_version`, `path`, `value` |
-| choice | `extraction_version`, `kind` (`po`, `item`, `po_line`, `unit`), `target`, `value` (1 to 255 characters) |
-| confirmed-qty | `extraction_version`, `line_id`, `qty` (ASCII digits, at most 32) |
+| edit | `extraction_version`, `row_version`, `path`, `value` |
+| choice | `extraction_version`, `row_version`, `kind` (`po`, `item`, `po_line`, `unit`), `target`, `value` (1 to 255 characters) |
+| confirmed-qty | `extraction_version`, `row_version`, `line_id`, `qty` (ASCII digits, at most 32) |
 | approve | `row_version`, `digest`, `reason` (may be missing or blank) |
 | hold | `row_version`, `reason` |
 | reread | `doc_type` (`delivery_note`, `purchase_order`; may be missing or empty, except from not_target) |
@@ -82,6 +82,13 @@ The hidden values are the ones the screen was drawn from: `review_screen` reads 
 the reconciliation, the ledger, `row_version`, `digest` and the extraction version in one
 read transaction (`read_snapshot`). A document kind is chosen with a re-read, not through
 `choice`. Version fields are 1 to 18 ASCII digits.
+
+Edit, choice and confirmed-qty are refused like an approval when the document's `row_version`
+is no longer the one on the screen; it is compared in the transaction that writes. What a value
+means depends on the rest of the document: "9" typed beside "EA 단위로" would be 9 BOX after
+another screen chose BOX, and a unit chosen, or a unit or item corrected, on a screen that does
+not show a quantity entered meanwhile would give that quantity another meaning. So any write in
+between refuses the next one from the old screen, one that would not have mattered included.
 
 A browser sends every line break of a form as CRLF, and drops line breaks in an `<input>` and
 the first one in a `<textarea>`. So a value that holds a line break is corrected in a
@@ -101,6 +108,7 @@ possible on the screen.
 | uploaded | 302 to the inbox | |
 | `AlreadyApproved` | 200 | the review screen with a notice |
 | `Conflict` (approve, hold) | 409 | the review screen reconciled again now, a notice, and the reason still in its form |
+| `WriteConflict` (edit, choice, confirmed-qty) | 409 | the review screen as it is now and a notice. Neither the value sent (it was meant for the old screen) nor a reason typed in another form is kept |
 | `NotApprovable`, `WriteRefused`, `RereadRefused`, a blank hold reason, a field that is missing or not usable (a version that is not a number, NUL) | 400 | the review screen with a notice (the reason stays) |
 | `UploadRejected`, or text among the `files` | 400 | the inbox with the reason; no document |
 | an upload before the master data is loaded | 503 | the inbox with a notice; no document (master data loads only into a database without one) |
@@ -238,8 +246,22 @@ has no limit; the wait for its start has 30 s), and warnings on the console.
 * Someone with the machine's account or the database file.
 * The size limit of an upload is checked before the files are read into memory, but Django
   has parsed the request by then: files over 2.5 MB are in its temporary folder (`TMPDIR`).
+* A button pressed twice sends the form twice. For edit, choice, confirmed-qty and hold the
+  second answer is a 409 that says nothing was written, though the first was. The screen under
+  the notice shows what the first one wrote.
+* Normalized values are not kept with a decision. The CSV (`mda/exports.py`), a decided
+  document's screen and its row in another document's `prior` normalize the frozen extraction
+  and corrections again with the code as it is now. A later version that normalizes otherwise
+  would give an approved document other values in those places than the person approved (in the
+  CSV every column of the document's own values, `doc_qty` and `doc_unit_price` included). The
+  rule results, the links, the confirmed and the allocated quantities come from the
+  `DecisionSnapshot` and the `Allocation` rows and stay. To be looked at with the
+  outbound export (WI-015): keep the normalized values of the decision beside its snapshot.
+* A document under review that is read again and fails, also when the cost cap or the key is
+  what stops the call, becomes read_failed: its earlier values are no longer shown or usable,
+  and only a re-read that succeeds or a hold is left (K26).
 * A re-read has no `row_version`: from an old screen it queues the document again as it is
   now, and corrections made meanwhile stay with the old extraction version.
 * Speed with many documents: the inbox reconciles every undecided document on its page, and
-  each looks at all earlier documents (about 2.5 s for 50 rows with 61 documents under review
+  each looks at all earlier documents and the later approved ones (about 2.5 s for 50 rows with 61 documents under review
   on the development machine).

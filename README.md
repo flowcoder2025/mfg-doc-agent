@@ -19,7 +19,7 @@
 | `scripts/ci_docker.sh` | 같은 CI를 리눅스 컨테이너에서 돌린다 |
 | `scripts/check_licenses.py` | 설치된 의존성에 AGPL, GPL, SSPL이 없는지 본다 |
 | `tests/` | 단위 시험, SQLite 설정 시험, 구조 검사 |
-| `data/world/`, `data/dev/`, `data/demo/`, `tests/replay/` | 뒤 작업에서 묶음 저장소로부터 동기화되는 자리(기준 데이터, 개발용 쪽 그림, 시연 장면 여섯, 재생용 응답) |
+| `data/world/`, `data/dev/`, `data/demo/`, `tests/replay/` | 합성 데이터. 묶음 저장소에서 복사한 기준 데이터와 개발용 쪽 그림, 묶음의 사례로 만든 시연 장면 여섯의 입력(`data/README.md`), 시연 장면의 쪽 그림을 외부 추출기로 읽어 저장한 재생용 응답(`docs/REPLAY.md`) |
 | `vendor/` | 계약 사본(`vendor/contract/`, 패키지 `mdcontract`)과 잠금 파일 `vendor/contract.lock.json` |
 | `THIRD_PARTY_LICENSES/` | 딸려 오는 구성요소의 라이선스 글 |
 

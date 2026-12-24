@@ -10,12 +10,14 @@ choose it. Only the development pack is used; the holdout pack never is.
 1. The main session runs the bench's measurement command (`extract-batch
    --tuning`) with this repository's `mda` and a configuration file, once at the
    clean level and once at the scan level, and scores the runs.
-2. It returns a measurement report: counts per field, and for each document the
-   paths of the wrong fields (the app's line IDs) and the values the app gave. No
-   answer value is in it (plan 3.2).
-3. The number compared is wrong + missed + invented in an empty place + wrong
+2. The scoring gives two things. The measurement report is what comes back to
+   the application side: per field how many were scored, correct, wrong and
+   without a result, and the paths of the wrong fields (the app's line IDs). No
+   answer value is in it (plan 3.2). The split into W, O, F and E is only in the
+   bench's scorecard, which the application side does not get (K46).
+3. The number compared, from the scorecard, is wrong + missed + invented in an empty place + wrong
    status + failed job (W + O + F + E + failed), summed over both levels.
-4. Rows below copy the report's counts as sent. The configuration ID is that of
+4. The main session copies the scorecard's counts into the rows below. The configuration ID is that of
    the file used; the starting file is `docs/external_start.json`.
 
 Order (plan 5.10, the brief's chapter 4):
@@ -40,8 +42,8 @@ the main session's real calls on the development document with the most lines
 
 The main session ran the tuning sample with this repository's `mda` at commit
 `b97fba1` (2026-12-01) and scored both runs. Each run read the 8 documents at
-the clean and the scan level (16 reads). Counts are copied from the measurement
-reports; the sum is wrong + missed + invented in an empty place + wrong status +
+the clean and the scan level (16 reads). W, O, F and E are copied from the
+bench's scorecards, not from the measurement reports; the sum is wrong + missed + invented in an empty place + wrong status +
 failed job over both levels.
 
 | Run | Measurement | Config ID (first 12) | Prompt | Image size | Effort | Documents (both levels) | W | O | F | E | Failed | Sum | Ledger cost |
@@ -49,7 +51,7 @@ failed job over both levels.
 | (a) | `20261201T063700Z-4eklz2` | `54bc306ea9d7` | v1 | 2296 (1,624 x 2,296 box, the start) | medium | 16 | 0 | 0 | 0 | 0 | 0 | 0 | 1.447 USD (1.614 with one separate test call of 0.167) |
 | (b) | `20261201T064231Z-7q9oyv` | `fbc754f848d8` | v1 | 1624 (1,148 x 1,624 box, half area) | medium | 16 | 0 | 0 | 0 | 0 | 0 | 0 | 1.250 USD |
 
-Both reports: every one of the 1,088 scored fields correct, no failed job, no
+Both scorecards: every one of the 1,088 scored fields correct, no failed job, no
 missed or invented line.
 
 Choices (plan 5.10 rules):

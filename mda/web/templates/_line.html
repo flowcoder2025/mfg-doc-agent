@@ -43,6 +43,7 @@
       {% if screen.editable %}
       <form method="post" action="{% url 'confirmed-qty' screen.document_id %}" class="inline">{% csrf_token %}
         <input type="hidden" name="extraction_version" value="{{ screen.extraction_version }}">
+        <input type="hidden" name="row_version" value="{{ screen.row_version }}">
         <input type="hidden" name="line_id" value="{{ line.line_id }}">
         <label>{% if line.unit is None %}단위가 정해지지 않음{% else %}{{ line.unit }} 단위로{% endif %} <input type="text" name="qty" inputmode="numeric" size="8" required></label>
         <button type="submit">확정 수량 넣기</button>

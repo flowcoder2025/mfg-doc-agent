@@ -45,6 +45,7 @@ from mda.master import MasterDataError
 from mda.pages import MAX_UPLOAD_BYTES, RejectReason, UploadFile, UploadRejected
 from mda.review_inputs import DecisionMissing
 from mda.review_writes import (
+    WriteConflict,
     WriteRefused,
     line_feeds,
     qty_from_text,
@@ -256,17 +257,24 @@ def upload(request: HttpRequest) -> HttpResponse:
 # --- what a person writes while reviewing ----------------------------------------------------
 
 
-def _write(request: HttpRequest, document_id: int, write: Callable[[int], int]) -> HttpResponse:
-    """Carry out one of ``mda.review_writes``' functions for the extraction version the screen
-    showed."""
+def _write(
+    request: HttpRequest, document_id: int, write: Callable[[int, int], int]
+) -> HttpResponse:
+    """Carry out one of ``mda.review_writes``' functions for the extraction version and the
+    ``row_version`` the screen showed. When the document has changed since, the answer is that
+    of an approval's ``Conflict``: what was typed was meant for the old screen (a quantity for
+    the unit named there), so it is not put back into the form."""
     _require_document(document_id)
     try:
         seen = _version(request, "extraction_version")
-        write(seen)
+        write(seen, _version(request, "row_version"))
     except FormError as error:
         return _review(
             request, document_id, status=400, notice=Notice(f"{error} {_NOTHING_WRITTEN}")
         )
+    except WriteConflict:
+        notice = _conflict_notice(ConflictWhy.ROW_VERSION)
+        return _review(request, document_id, status=409, notice=notice)
     except WriteRefused as error:
         detail = str(error)
 
@@ -289,11 +297,12 @@ def edit(request: HttpRequest, document_id: int) -> HttpResponse:
     return _write(
         request,
         document_id,
-        lambda seen: write_field_edit(
+        lambda seen, row_version: write_field_edit(
             document_id,
             _text(request, "path"),
             _text(request, "value"),
             extraction_version=seen,
+            row_version=row_version,
             actor=_actor(request),
             from_browser=True,
         ),
@@ -321,12 +330,13 @@ def choice(request: HttpRequest, document_id: int) -> HttpResponse:
     return _write(
         request,
         document_id,
-        lambda seen: write_choice(
+        lambda seen, row_version: write_choice(
             document_id,
             _choice_kind(request),
             _text(request, "target"),
             _choice_value(request),
             extraction_version=seen,
+            row_version=row_version,
             actor=_actor(request),
         ),
     )
@@ -348,11 +358,12 @@ def confirmed_qty(request: HttpRequest, document_id: int) -> HttpResponse:
     return _write(
         request,
         document_id,
-        lambda seen: write_confirmed_qty(
+        lambda seen, row_version: write_confirmed_qty(
             document_id,
             _text(request, "line_id"),
             _qty(request),
             extraction_version=seen,
+            row_version=row_version,
             actor=_actor(request),
         ),
     )
@@ -367,8 +378,8 @@ def _conflict_notice(why: ConflictWhy) -> Notice:
             text = "화면을 연 뒤에 이 문서가 바뀌었습니다."
         case ConflictWhy.DIGEST:
             text = (
-                "화면을 연 뒤에 대조에 쓰이는 값이 바뀌었습니다(같은 발주의 남은 수량이나 "
-                "앞선 문서)."
+                "화면을 연 뒤에 대조에 쓰이는 값이 바뀌었습니다(같은 발주의 남은 수량, "
+                "앞선 문서, 그 사이 승인된 같은 파일이나 같은 거래처의 문서)."
             )
         case ConflictWhy.STATUS:
             text = "이 문서는 지금 상태에서 보류할 수 없습니다."

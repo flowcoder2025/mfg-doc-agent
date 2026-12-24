@@ -28,7 +28,7 @@ from playwright.sync_api import Error, expect
 
 from mda.case_files import WORLD_FILE, read_world_file, read_yaml
 from mda.master import load_master
-from mda.models import FieldEdit
+from mda.models import ConfirmedQty, FieldEdit
 from tests.browser_support import Step, Visitor, browsing, visit, words, worker
 from tests.case_builders import page, read_given
 from tests.extraction_builders import extraction, header, line, read
@@ -278,6 +278,40 @@ def test_a_note_of_several_lines_sent_back_unchanged(app_db: Path) -> None:
             assert shown.endswith("사람이 고침")
     stored = [FieldEdit.objects.get(document=document).value for document in documents]
     assert stored == list(NOTES)
+
+
+def test_a_quantity_typed_on_an_old_screen(app_db: Path) -> None:
+    """Two windows, both showing EA: BOX chosen in the one, then 9 typed in the other."""
+    load_master(world(), initial())
+    address = f"/documents/{read_note(note(5, 'TS-B9')).pk}/"
+    with visit(app_db) as visitor:
+        visitor.open(address)
+        old = visitor.page
+        visitor.page = old.context.new_page()
+        visitor.open(address)
+        unit = visitor.page.locator('form:has(input[name="kind"][value="unit"])')
+        unit.locator("select").select_option("BOX")
+        visitor.press(unit.get_by_role("button", name="고르기"))
+        assert visitor.cell("confirmed") == "5 BOX"
+        visitor.page.close()
+        visitor.page = old
+        qty = old.locator('form[action$="/confirmed-qty/"]')
+        assert "EA 단위로" in words(qty)
+        qty.locator('[name="qty"]').fill("9")
+        with old.expect_navigation() as following:
+            qty.get_by_role("button", name="확정 수량 넣기").click()
+        assert following.value.status == 409
+        visitor.look()
+        assert "이 문서가 바뀌었습니다" in words(old.get_by_role("alert"))
+        assert visitor.cell("confirmed") == "5 BOX"
+        # The console names the refused answer, and nothing else.
+        assert all("409" in error for error in visitor.errors)
+        visitor.errors.clear()
+        assert "BOX 단위로" in words(qty)
+        qty.locator('[name="qty"]').fill("9")
+        visitor.press(qty.get_by_role("button", name="확정 수량 넣기"))
+        assert visitor.cell("confirmed") == "9 BOX"
+    assert ConfirmedQty.objects.get().qty == "9"  # one row: the refused one is not there
 
 
 def test_the_export_is_downloaded(app_db: Path) -> None:

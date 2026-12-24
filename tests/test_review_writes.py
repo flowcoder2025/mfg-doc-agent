@@ -7,6 +7,7 @@ Expected rule results are read from RULES.md 5.6 by hand for the default deliver
 
 from collections.abc import Callable
 from pathlib import Path
+from typing import Final
 
 import pytest
 from mdcontract.enums import Basis, ChoiceKind, DocStatus, DocType, RuleId, RuleResult
@@ -19,6 +20,7 @@ from mda.models import Choice, ConfirmedQty, Document, FieldEdit
 from mda.pages import UploadFile
 from mda.review_inputs import reconcile_document
 from mda.review_writes import (
+    WriteConflict,
     WriteRefused,
     qty_from_text,
     write_choice,
@@ -288,6 +290,37 @@ def test_only_review_and_not_target_documents_take_writes(doc: Document, status:
         with pytest.raises(WriteRefused, match=status.value):
             write(doc.pk)
     assert (counts(), fresh(doc).row_version) == before
+
+
+SCREEN_WRITES: Final[list[Callable[[int, int], int]]] = [
+    lambda pk, seen: write_field_edit(
+        pk, "line:p1-1.unit", "BOX", extraction_version=1, actor=ACTOR, row_version=seen
+    ),
+    lambda pk, seen: write_choice(
+        pk, ChoiceKind.UNIT, "p1-1", "BOX", extraction_version=1, actor=ACTOR, row_version=seen
+    ),
+    lambda pk, seen: write_confirmed_qty(
+        pk, "p1-1", 9, extraction_version=1, actor=ACTOR, row_version=seen
+    ),
+]
+
+
+@pytest.mark.parametrize("write", SCREEN_WRITES, ids=["edit", "choice", "quantity"])
+def test_a_value_written_on_an_older_row_version_is_a_conflict(
+    doc: Document, write: Callable[[int, int], int]
+) -> None:
+    seen = fresh(doc).row_version
+    write_field_edit(doc.pk, "line:p1-1.note", "x", extraction_version=1, actor=ACTOR)
+    before = (counts(), fresh(doc).row_version)
+    assert before[1] == seen + 1
+    for other in (seen, seen + 2, 10**5000):
+        with pytest.raises(WriteConflict, match="was changed"):
+            write(doc.pk, other)
+    with pytest.raises(WriteRefused, match="an integer"):
+        write(doc.pk, True)
+    assert (counts(), fresh(doc).row_version) == before
+    assert write(doc.pk, seen + 1) == seen + 2
+    assert sum(counts()) == sum(before[0]) + 1
 
 
 def test_a_not_target_document_takes_a_doc_type_choice(app_db: Path) -> None:
