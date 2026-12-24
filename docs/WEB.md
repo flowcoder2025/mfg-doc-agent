@@ -139,8 +139,9 @@ Everything but the 302 rows writes nothing.
   `DecisionSnapshot` under "승인 때" or "보류 때", with who, when and why, no form except the
   logout, and separately "지금 장부": the order line's approved sum, remaining and over
   quantity now (K15). It is never reconciled again.
-* An outbound document shows its values, checks and summary and can be corrected, read again
-  or held; its rules and its own layout are WI-015.
+* An outbound document shows its values, rule results, checks and summary and can be corrected,
+  read again, approved or held. Its own layout (choices, the price list row) and its CSV are
+  still to come (WI-015).
 * The inbox's "어긋난 곳" is the number of `blocking` and `review_reasons` items of the
   summary (from the snapshot for a decided document), empty where there is no result.
 

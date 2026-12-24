@@ -1,5 +1,6 @@
 """Links, confirmed quantities and the summary (RULES.md 5.7, K1, K8, K11, K12, K19, K26, K31,
-K33, K34): T-REC 14 (inbound), the end of T-NORM 6, not_target and the outbound placeholder.
+K33, K34): T-REC 14 (inbound), the end of T-NORM 6 and not_target. The outbound summary is in
+``tests/test_reconcile_outbound.py``.
 
 Expected items are worked out by hand from the 5.7 table (top row first; K12: a blocked
 summary lists every blocking condition and no review reason) and K33's order.
@@ -251,7 +252,7 @@ def test_t_norm_6_evidence_mismatch_fixed_is_clean() -> None:
     assert state(run(doc, edits=[("line:p1-1.qty", "60")])) == CLEAN
 
 
-# --- K26: not_target; the outbound placeholder --------------------------------
+# --- K26: not_target ----------------------------------------------------------
 
 
 def test_k26_not_target_minimal_result() -> None:
@@ -271,35 +272,6 @@ def test_k20_doc_type_choice_routes_inbound() -> None:
     res = run(delivery([], DocType.OTHER), choices=[(DOC_TYPE, "doc", "delivery_note")])
     assert res.route is Route.INBOUND
     assert [rule.rule.value for rule in res.header_rules] == ["R1", "R2", "R3", "R4", "R10"]
-
-
-def test_outbound_runs_no_rule_and_is_blocked() -> None:
-    res = run(delivery([priced_line("60", "1000")], DocType.PURCHASE_ORDER))
-    assert res.route is Route.OUTBOUND
-    assert (res.header_rules, res.line_rules, res.links) == ([], [], [])
-    assert [c.check.value for c in res.checks] == ["C1", "C2", "C3", "C4"]
-    assert (state(res), reasons(res)) == (BLOCKED, [("customer_not_matched", "S2", None)])
-    assert ReconcileResult.model_validate(res.model_dump()) == res
-
-
-def test_outbound_lists_the_conditions_that_need_no_rule() -> None:
-    res = run(delivery([priced_line("0", "1000")], DocType.PURCHASE_ORDER))
-    assert reasons(res) == [
-        ("customer_not_matched", "S2", None),
-        ("qty_unreadable_or_zero", None, "p1-1"),
-    ]
-    res = run(delivery([], DocType.PURCHASE_ORDER))
-    assert reasons(res) == [("no_lines", None, None), ("customer_not_matched", "S2", None)]
-
-
-def test_outbound_by_choice_ignores_inbound_choices() -> None:
-    res = run(
-        delivery([priced_line("60", "1000")]),
-        choices=[(DOC_TYPE, "doc", "purchase_order"), (ChoiceKind.ITEM, "p1-1", "NOPE")],
-    )
-    assert res.route is Route.OUTBOUND
-    assert res.invalid_choices == []
-    assert state(res) == BLOCKED
 
 
 # --- K26, K33: lines not in page order ------------------------------------------------------
@@ -338,13 +310,6 @@ def test_k26_lines_not_in_page_order_inbound() -> None:
     assert all(getattr(res, key) == getattr(same, key) for key in keys)
     assert line_rule(res, RuleId.R6, "p2-1").detail.po_line == "PO-1#2"
     assert reasons(res) == [("confirmed_qty_differs", None, "p2-1")]
-
-
-def test_k26_lines_not_in_page_order_outbound() -> None:
-    res = run(delivery(OUT_OF_ORDER, DocType.PURCHASE_ORDER, **TOTALS))
-    assert res.route is Route.OUTBOUND
-    assert [check.line_id for check in res.checks] == ["p1-1", "p2-1", None, None, None]
-    assert state(res) == BLOCKED
 
 
 def test_k26_lines_not_in_page_order_not_target() -> None:

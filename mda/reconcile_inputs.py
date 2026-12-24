@@ -29,7 +29,7 @@ The module is pure (``tools/repo_rules/reconcile_purity.py``).
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping, Sequence, Set
 from dataclasses import dataclass
 from datetime import date
 from fractions import Fraction
@@ -41,7 +41,7 @@ from mdcontract.case import InitialState
 from mdcontract.enums import DOC_TARGET_CHOICES, ChoiceKind, Route
 from mdcontract.extraction import Field
 from mdcontract.reconcile_result import line_key
-from mdcontract.world import PurchaseOrder, PurchaseOrderLine, WorldFile
+from mdcontract.world import PriceList, PurchaseOrder, PurchaseOrderLine, WorldFile
 
 from mda.canonical import (
     Json,
@@ -71,6 +71,7 @@ __all__ = [
     "effective_choices",
     "effective_confirmed",
     "parse_po_line",
+    "price_row",
     "prior_canonical",
 ]
 
@@ -288,7 +289,9 @@ def _master_problems(world: WorldFile) -> list[str]:
     """What the rules need to compute exactly (beyond K29, which ``WorldFile`` checks):
     every conversion factor is positive and the base unit's is 1 (5.6: "기본 단위는 계수 1의
     환산이 있는 단위다"); every alias names an item; every purchase order line names an item
-    and a unit with a conversion (4장 invariant), so its quantities convert to base units."""
+    and a unit with a conversion (4장 invariant), so its quantities convert to base units; the
+    price lists keep the same invariant and have at most one row for a partner, an item and a
+    day (``_price_list_problems``), so ``price_row`` has one answer."""
     problems: list[str] = []
     base_units = {item.code: item.base_unit for item in world.items}
     factors: dict[tuple[str, str], Fraction] = {}
@@ -311,7 +314,43 @@ def _master_problems(world: WorldFile) -> list[str]:
                 problems.append(
                     f"purchase order line {order.number}#{line.line_no}: unit without conversion"
                 )
+    return problems + _price_list_problems(world.price_lists, base_units, set(factors))
+
+
+def _price_list_problems(
+    rows: Sequence[PriceList], base_units: Mapping[str, str], converted: Set[tuple[str, str]]
+) -> list[str]:
+    """The 4장 invariants of the price lists: a row names an item, its unit is that item's base
+    unit or has a conversion, and the periods of one partner and item do not overlap. Both
+    ends of a period belong to it, so rows that share one day overlap and rows on two days in
+    a row do not."""
+    problems: list[str] = []
+    for number, row in enumerate(rows, start=1):
+        where = f"price list row {number} ({row.partner} {row.item})"
+        base = base_units.get(row.item)
+        if base is None:
+            problems.append(f"{where}: no item")
+        elif row.unit != base and (row.item, row.unit) not in converted:
+            problems.append(f"{where}: unit {row.unit} is neither the base unit nor converted")
+        problems += [
+            f"{where}: period {row.valid_from}..{row.valid_to} overlaps "
+            f"{other.valid_from}..{other.valid_to}"
+            for other in rows[: number - 1]
+            if (other.partner, other.item) == (row.partner, row.item)
+            and row.valid_from <= other.valid_to
+            and other.valid_from <= row.valid_to
+        ]
     return problems
+
+
+def price_row(rows: Sequence[PriceList], partner: str, item: str, on: date) -> PriceList | None:
+    """The price list row of a customer and an item that applies on a day (S9: the purchase
+    order's ``issue_date``), or None. Both ends of a period are included (5.6).
+    ``MasterSnapshot`` refuses overlapping periods, so at most one row applies."""
+    for row in rows:
+        if row.partner == partner and row.item == item and row.valid_from <= on <= row.valid_to:
+            return row
+    return None
 
 
 def _rows(rows: Sequence[Json]) -> list[Json]:

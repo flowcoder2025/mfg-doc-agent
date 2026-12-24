@@ -58,7 +58,7 @@ from tests.ledger_builders import (
     read_note,
     state,
 )
-from tests.reconcile_builders import world
+from tests.reconcile_builders import customer_order, outbound_world, priced_line, world
 from tests.samples import A4, make_pdf, png
 from tests.test_ledger import purchase_order
 from tests.web_support import (
@@ -937,9 +937,12 @@ def test_an_outbound_document_opens_and_can_be_held(app_db: Path) -> None:
     assert page.cell("flow") == "수주"
     assert page.cell("model", data_path="line:p1-1.qty") == "60"
     assert page.cell("result", data_rule="C1") == "통과 (pass)"
-    assert page.cell("summary") == "승인할 수 없음 (blocked)"
+    # This world has no price list: S9 finds no row, and a person decides.
+    assert page.cell("result", data_rule="S2") == "일치 (MATCH)"
+    assert page.cell("result", data_rule="S9") == "사람이 판단 (HUMAN)"
+    assert page.cell("summary") == "사유를 적어야 승인됨 (needs_review)"
     actions = {f.action.rsplit("/", 2)[1] for f in page.forms()}
-    assert actions == {"logout", "edit", "reread", "hold"}
+    assert actions == {"logout", "edit", "reread", "approve", "hold"}
     before = state(document)
     fields = _writes(before[2], "")["confirmed-qty"]
     status, refused = post(client, document, "confirmed-qty", fields)
@@ -948,6 +951,44 @@ def test_an_outbound_document_opens_and_can_be_held(app_db: Path) -> None:
     assert state(document) == before
     assert post(client, document, "hold", page.form("/hold/") | {"reason": REASON})[0] == 302
     assert open_review(client, document.pk).cell("status") == "보류"
+
+
+@pytest.mark.parametrize(
+    "order",
+    [
+        customer_order(),  # clean
+        customer_order([]),  # no line
+        customer_order(  # no customer; an item and a unit for a person to decide; qty 0
+            [priced_line("0", "1000", code="km100"), priced_line("5", "9", index=2, unit="통")],
+            buyer_biz_no=unreadable(),
+        ),
+        customer_order(  # S1 NA; a price that differs and an item without a price list row
+            [priced_line("60", "1100"), priced_line("5", "9", index=2, code="EX-300")],
+            supplier_biz_no=absent(),
+        ),
+    ],
+)
+def test_an_outbound_document_with_choices_opens_before_and_after_a_decision(
+    app_db: Path, order: ExtractionResult
+) -> None:
+    load_master(outbound_world(), initial())
+    document = read_given(order, shade=9110)
+    client = reviewer()
+    for kind, target, value in [
+        (ChoiceKind.PO, "doc", "PO-1"),
+        (ChoiceKind.DOC_TYPE, "doc", "purchase_order"),
+        *((ChoiceKind.PO_LINE, found.line_id, "PO-1#1") for found in order.lines),
+    ]:
+        write_choice(document.pk, kind, target, value, extraction_version=1, actor="tester")
+    page = open_review(client, document.pk)
+    assert page.cell("flow") == "수주"
+    assert client.get("/").status_code == 200
+    decision = "approve" if any(f.action.endswith("/approve/") for f in page.forms()) else "hold"
+    fields = page.form(f"/{decision}/") | {"reason": REASON}
+    assert post(client, document, decision, fields)[0] == 302
+    decided = "승인" if decision == "approve" else "보류"
+    assert open_review(client, document.pk).cell("status") == decided
+    assert client.get("/").status_code == 200
 
 
 def test_a_not_target_document_is_read_again_with_a_kind(app_db: Path) -> None:

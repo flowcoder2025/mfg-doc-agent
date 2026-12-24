@@ -30,8 +30,8 @@ The screen (WI-012) and ``mda run-case`` (plan 5.2: "고르기는 화면이 쓰�
 4. A confirmed quantity is refused unless the document's route is inbound now (the
    extraction's kind, or a valid ``doc_type`` choice; K20): 5.6 "수주에는 수량 규칙, 확정
    수량, 배분 기록이 없다". A quantity written while the route was inbound stays when a
-   later ``doc_type`` choice makes it outbound; no outbound rule uses it, though it still
-   enters ``input_hashes.confirmed`` (WI-015 tests the outbound side).
+   later ``doc_type`` choice makes it outbound; no outbound rule, summary or link uses it,
+   though it still enters ``input_hashes.confirmed``.
 5. The row is appended, and the document's ``row_version`` goes up by one (5.8).
 
 What is not refused, because it is a rule outcome and not a malformed input: a choice

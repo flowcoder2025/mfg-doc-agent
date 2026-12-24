@@ -1,11 +1,12 @@
-"""The five inbound demonstration scenes (``data/demo/scene-1..5``) run end to end by
-``mda run-case`` with the replay configuration (``docs/REPLAY.md``, ``tests/replay/``), at
-both levels: exit 0 and a run folder ``load_run_dir`` reads.
+"""The six demonstration scenes (``data/demo/scene-1..6``: five inbound, one outbound) run end
+to end by ``mda run-case`` with the replay configuration (``docs/REPLAY.md``,
+``tests/replay/``), at both levels: exit 0 and a run folder ``load_run_dir`` reads.
 
 Beyond that, each scene is checked only for what plan 7's T-E2E sentence for it says
 (T-E2E 1 to 5; which scene is which follows from its steps and initial state). Nothing else
-of the scene's steps is turned into an expected value here. WI-012 drives the same scenes
-through the browser.
+of the scene's steps is turned into an expected value here. WI-012 drives the inbound scenes
+through the browser. Scene 6 is checked for its own approve step, whose reason is null: approved
+means clean (5.8 step 4). Its T-E2E sentence (the screen and the export) is WI-015b's.
 """
 
 from pathlib import Path
@@ -13,7 +14,15 @@ from typing import Final
 
 import pytest
 from mdcontract.case import CaseInput, EditStep
-from mdcontract.enums import ActionOutcome, Basis, CheckId, CheckResult, RuleId, RuleResult
+from mdcontract.enums import (
+    ActionOutcome,
+    Basis,
+    CheckId,
+    CheckResult,
+    Route,
+    RuleId,
+    RuleResult,
+)
 from mdcontract.layout import load_run_dir
 from mdcontract.reconcile_result import ReconcileResult
 from mdcontract.run import RunOutput, StepOutput
@@ -135,3 +144,12 @@ def test_scene_5_the_order_chosen_from_the_candidates(tmp_path: Path, level: str
     (after,) = [r for r in _result(run.steps[1]).header_rules if r.rule is RuleId.R3]
     assert before.result is RuleResult.HUMAN
     assert (after.result, after.basis) == (RuleResult.MATCH, Basis.HUMAN)
+
+
+@pytest.mark.parametrize("level", ["clean", "scan"])
+def test_scene_6_a_customers_order_is_approved(tmp_path: Path, level: str) -> None:
+    run = _run("scene-6", level, tmp_path)
+    assert run.steps[-1].outcome is ActionOutcome.APPROVED
+    assert all(_result(step).route is Route.OUTBOUND for step in run.steps)
+    # Nothing is allocated: every order line is as it was before the approval (K15).
+    assert run.steps[-1].po_lines == run.steps[0].po_lines

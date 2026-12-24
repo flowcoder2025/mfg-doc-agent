@@ -9,7 +9,9 @@ from pathlib import Path
 import pytest
 import yaml
 from mdcontract.case import InitialState
+from mdcontract.enums import RuleResult
 from mdcontract.world import WorldFile
+from pydantic import JsonValue
 
 from mda.canonical import sha256_json
 from mda.case_files import WORLD_FILE, read_world_file
@@ -21,10 +23,25 @@ from mda.master import (
     master_version,
 )
 from mda.models import Item, MasterVersion, Partner, PurchaseOrder, PurchaseOrderLine, Tolerance
-from mda.reconcile_inputs import MasterSnapshot
+from mda.reconcile_inputs import LedgerView, MasterSnapshot, ReconcileInputError
 from tests.case_builders import INITIAL, read_given
-from tests.extraction_builders import extraction
-from tests.reconcile_builders import A, K, order_row, po_line_row, world
+from tests.extraction_builders import extraction, read
+from tests.reconcile_builders import (
+    K2,
+    TOLERANCES,
+    A,
+    B,
+    K,
+    customer_order,
+    delivery,
+    order_row,
+    outbound_world,
+    po_line_row,
+    priced_line,
+    results,
+    run,
+    world,
+)
 
 MDA = Path(sys.executable).parent / "mda"
 
@@ -187,6 +204,159 @@ def test_load_refuses_a_price_list_overlap_between_world_and_initial_state(app_d
     load_master(WorldFile.model_validate(data), fits)
 
 
+def test_honest_price_lists_load(app_db: Path) -> None:
+    # Periods that meet without sharing a day, the same period for another customer and for
+    # another item, one day long, and a row in a unit with a conversion.
+    data = outbound_world().model_dump(mode="json")
+    whole_year = ("2026-01-01", "2026-12-31")
+    data["price_lists"] = [
+        price_row(K, "EA", "2026-01-01", "2026-06-30"),
+        price_row(K, "BOX", "2026-07-01", "2026-12-30"),
+        price_row(K, "EA", "2026-12-31", "2026-12-31"),
+        price_row(K2, "EA", *whole_year),
+        price_row(K, "EA", *whole_year) | {"item": "EX-200"},
+    ]
+    load_master(WorldFile.model_validate(data))
+    assert len(master_snapshot().world.price_lists) == 5
+
+
+@pytest.mark.parametrize(
+    ("row", "message"),
+    [
+        (price_row(K, "EA", "2027-01-01", "2027-12-31") | {"item": "EX-999"}, "no item"),
+        (price_row(K, "GALLON", "2027-01-01", "2027-12-31"), "neither the base unit"),
+        # One shared day at either end of K's 2026-07-01..2026-12-31, and one inside it.
+        (price_row(K, "EA", "2026-12-31", "2027-12-31"), "overlaps"),
+        (price_row(K, "EA", "2026-07-01", "2026-07-01"), "overlaps"),
+        (price_row(K, "BOX", "2026-09-01", "2026-09-02"), "overlaps"),
+    ],
+)
+def test_a_snapshot_refuses_price_lists_the_rules_cannot_use(
+    row: dict[str, str], message: str
+) -> None:
+    source = outbound_world()
+    initial = InitialState.model_validate({"purchase_orders": [], "price_lists": [row]})
+    with pytest.raises(ReconcileInputError, match=message):
+        MasterSnapshot.from_world(source, initial)
+    data = source.model_dump(mode="json")
+    data["price_lists"].insert(0, row)  # whichever row comes first
+    with pytest.raises(ReconcileInputError, match=message):
+        MasterSnapshot(WorldFile.model_validate(data))
+
+
+def test_a_base_unit_needs_no_conversion_row(app_db: Path) -> None:
+    # 4장: the unit is the base unit, or has a conversion. EX-900 has no conversion row at all.
+    data = outbound_world().model_dump(mode="json")
+    data["items"].append({"code": "EX-900", "name": "핀", "spec": "", "base_unit": "EA"})
+    price = price_row(K, "EA", "2026-01-01", "2026-12-31") | {"item": "EX-900"}
+    data["price_lists"].append(price)
+    line = po_line_row(1, "EX-900", "EA", "7", "300")
+    data["purchase_orders"].append(order_row("PO-9", A, "2026-10-30", [line]))
+    source = WorldFile.model_validate(data)
+    load_master(source)
+    snapshot = master_snapshot()
+    assert snapshot.world == source
+    # And the rules compute with it: 1,000 against the price list's 1,000 (S9), 300 against
+    # the order's 300 (R9).
+    order = customer_order([priced_line("5", "1000", code="EX-900")])
+    assert results(run(order, master=snapshot))["S9:p1-1"] is RuleResult.MATCH
+    note = delivery([priced_line("7", "300", code="EX-900")], po_number=read("PO-9"))
+    assert results(run(note, master=snapshot))["R9:p1-1"] is RuleResult.MATCH
+
+
+# A row of each table (its index in ``_every_table``) and, for each column, another value that
+# still makes master data ``MasterSnapshot`` takes.
+OTHER_VALUES: dict[tuple[str | int, ...], dict[str, JsonValue]] = {
+    ("company",): {"biz_no": "1111111111", "name": "딴회사"},
+    ("partners", 0): {
+        "biz_no": "1111111111",
+        "name": "딴회사",
+        "is_customer": True,
+        "is_supplier": False,
+    },
+    ("items", 3): {"code": "EX-901", "name": "못", "spec": "M9", "base_unit": "SET"},
+    ("pack_conversions", 4): {"item": "EX-300", "unit": "PK", "per_base": "6"},
+    ("unit_aliases", 5): {"raw": "상자", "unit": "EA"},
+    ("item_aliases", 1): {"partner": A, "partner_code": "KM-1", "item": "EX-200"},
+    ("price_lists", 1): {
+        "partner": A,
+        "item": "EX-300",
+        "unit": "BOX",
+        "unit_price": "1001",
+        "valid_from": "2026-07-02",
+        "valid_to": "2026-12-30",
+    },
+    ("purchase_orders", 0): {
+        "number": "PO-1X",
+        "partner": B,
+        "order_date": "2026-10-02",
+        "closed": True,
+    },
+    ("purchase_orders", 0, "lines", 0): {
+        "line_no": 9,
+        "item": "EX-300",
+        "unit": "BOX",
+        "qty": "101",
+        "unit_price": "1001",
+        "due_date": None,
+        "initial_received_qty": "1",
+    },
+    ("tolerances", 0): {"kind": "price", "partner": None, "item": None, "pct": "11", "abs": "5"},
+}
+
+
+def _every_table() -> dict[str, JsonValue]:
+    """The outbound world with tolerances and an item no other row needs, as plain data."""
+    data = outbound_world(TOLERANCES).model_dump(mode="json")
+    data["items"].append({"code": "EX-900", "name": "핀", "spec": "M5", "base_unit": "EA"})
+    data["pack_conversions"].append({"item": "EX-900", "unit": "BOX", "per_base": "5"})
+    return data
+
+
+def _row(data: dict[str, JsonValue], path: tuple[str | int, ...]) -> dict[str, JsonValue]:
+    row: JsonValue = data
+    for step in path:
+        if isinstance(step, int):
+            assert isinstance(row, list)
+            row = row[step]
+        else:
+            assert isinstance(row, dict)
+            row = row[step]
+    assert isinstance(row, dict)
+    return row
+
+
+def test_other_values_name_every_table_and_column() -> None:
+    data = _every_table()
+    assert {path[0] for path in OTHER_VALUES} == set(data)
+    for path, changes in OTHER_VALUES.items():
+        columns = {key for key, value in _row(data, path).items() if not isinstance(value, list)}
+        assert set(changes) == columns, path
+
+
+@pytest.mark.parametrize(
+    ("path", "column"),
+    [(path, column) for path, changes in OTHER_VALUES.items() for column in changes],
+    ids=lambda value: value if isinstance(value, str) else "-".join(map(str, value)),
+)
+def test_every_column_is_in_the_master_hash(path: tuple[str | int, ...], column: str) -> None:
+    # 5.6: an input's version is the hash of its content. A column left out of it would let a
+    # decision be made on a screen drawn from other master data.
+    def hashes(data: dict[str, JsonValue]) -> dict[str, str]:
+        master = MasterSnapshot(WorldFile.model_validate(data))
+        ledger = LedgerView(po_numbers=frozenset(), allocated={})
+        res = run(customer_order(), master=master, ledger=ledger)
+        return res.input_hashes.model_dump()
+
+    before = hashes(_every_table())
+    changed = _every_table()
+    row = _row(changed, path)
+    assert row[column] != OTHER_VALUES[path][column]
+    row[column] = OTHER_VALUES[path][column]
+    after = hashes(changed)
+    assert {key for key in before if before[key] != after[key]} == {"master"}
+
+
 def test_rows_changed_after_loading_are_not_used(app_db: Path) -> None:
     load_master(world())
     Item.objects.filter(code="EX-100").update(spec="SUS304 3T")
@@ -264,6 +434,25 @@ def test_load_master_refuses_a_file_that_is_not_a_world(tmp_path: Path, content:
     data = tmp_path / "data"
     done = _load([str(bad)], _env(data))
     assert done.returncode == 2
+    assert not data.exists()
+
+
+def test_load_master_refuses_a_world_whose_price_lists_overlap(tmp_path: Path) -> None:
+    rows = [
+        price_row(K, "EA", "2026-01-01", "2026-06-30"),
+        price_row(K, "EA", "2026-06-30", "2026-12-31"),
+    ]
+    source = tmp_path / "world.yaml"
+    text = yaml.safe_dump(world(price_lists=rows).model_dump(mode="json"), allow_unicode=True)
+    source.write_text(text, encoding="utf-8")
+    data = tmp_path / "data"
+    done = _load([str(source)], _env(data))
+    assert done.returncode == 2
+    # The row, its customer and item, and both periods: enough to find it in the file.
+    assert done.stderr.strip() == (
+        f"mda load-master: price list row 2 ({K} EX-100): "
+        "period 2026-06-30..2026-12-31 overlaps 2026-01-01..2026-06-30"
+    )
     assert not data.exists()
 
 

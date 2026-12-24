@@ -9,8 +9,8 @@ the result), `mda/reconcile_inputs.py` (the input values and their canonical con
 WI-010a built the function and its inputs. WI-010b fills the inputs from the database
 (master data tables, `load-master`, `run-case`, the functions that write edits, choices and
 confirmed quantities). WI-011 reads `DecisionSnapshot` instead of reconciling approved and
-held documents, and approval writes the allocations (`docs/LEDGER.md`). WI-015 adds the
-outbound rules.
+held documents, and approval writes the allocations (`docs/LEDGER.md`). WI-015 added the
+outbound rules (`tests/test_reconcile_outbound.py`).
 
 ## The function
 
@@ -58,7 +58,9 @@ What the value types check on construction: `Choice` targets (`doc` for `po` and
 and `PriorDoc` hashes (64 lowercase hex digits), `LedgerView` keys (a line of a covered
 order) and sums (`Fraction` >= 0 with a finite decimal form), `MasterSnapshot` numbers
 (conversion factors > 0, the base unit's factor 1, every alias names an item, every
-purchase order line has an item and a convertible unit). `reconcile` also refuses a choice or
+purchase order line has an item and a convertible unit, every price list row has an item and a
+convertible unit, and no two rows of one partner and item share a day: both ends of a period
+belong to it). `reconcile` also refuses a choice or
 confirmed quantity for a line the document does not have, and a remaining quantity for an
 order the ledger does not cover.
 
@@ -68,6 +70,10 @@ Helpers for the caller, using the same code as the rules:
 * `partner_biz_no(doc, route)`, `r10_total(doc)`, `prior_doc(sha256, route, doc)`: R10's
   values of a document.
 * `MasterSnapshot.unit_aliases()`: the mapping `normalize` takes.
+* `mda.reconcile_inputs.price_row(rows, partner, item, on)`: the price list row S9 uses, or
+  None. `partner` is the customer S2 found, `on` the purchase order's `issue_date`. It is in
+  the inputs module so that a screen or an export can show the same row without
+  `mda.reconcile`.
 
 ## Input hashes and the digest
 
@@ -90,7 +96,7 @@ denominator, and escapes everything outside ASCII. Integers are written in chunk
 digits, so numbers with more digits than Python's integer string limit (640 at the lowest)
 do not raise.
 
-R9's `unit_price_base` and `ref_unit_price_base` are each left out when the numerator or the
+R9's and S9's `unit_price_base` and `ref_unit_price_base` are each left out when the numerator or the
 denominator of that unit price per base unit has more than `RATIONAL_MAX_DIGITS` = 500
 digits (`mda.reconcile`). Why a fixed bound: whoever turns the text back into a number with
 `int()` fails beyond the interpreter's integer string limit (4,300 by default, 640 at the
@@ -99,24 +105,42 @@ lowest, set by `PYTHONINTMAXSTRDIGITS` or `sys.set_int_max_str_digits`), as the 
 would make the result and the digest depend on that setting; 500 is below every limit a process can set, so the
 same input gives the same bytes under any setting
 (`tests/test_reconcile_digest.py::test_same_result_under_any_integer_digit_limit`). Only the
-detail is left out; the rule result is the same. Such numbers come only from very long
-decimal parts.
+detail is left out; the rule result is the same. Such numbers come from very long
+decimal parts, and from very long whole numbers in the master data (a unit price or a conversion
+factor; a document's number has at most 15 digits before the point, 5.4).
 
 ## Routes
 
 * inbound: R1 to R10, checks, links, the summary of 5.7.
 * not_target (K26): no rules, checks or links; blocked with `not_target` only.
-* outbound: the outbound rules S1 to S10 are WI-015. Until then the result has the checks,
-  no rule results and no links, and is always blocked, never clean or needs_review. The
-  closest shape the contract allows: `customer_not_matched` naming S2 (S2 has no result, so it
-  is not MATCH), plus the outbound conditions that need no rule: `no_lines`, and
-  `qty_unreadable_or_zero` for each line whose qty is not read or 0.
+* outbound: S1, S2, S5, S7, S9 and S10, checks, the outbound conditions of 5.7. `links` is
+  always empty: there is no quantity rule, confirmed quantity or allocation (5.6). A
+  `ConfirmedQty` row written while the document was inbound changes `input_hashes.confirmed`
+  (and so the digest) and nothing else.
 
-In not_target and outbound results `invalid_choices` judges the `doc_type` choice only; the
-other kinds belong to rules that do not run there. That is the scope of this work item:
-WI-015 lists invalid `item` and `unit` choices of outbound documents together with S5 and S7,
-which use them. A not_target document has no lines, so no line choice can target it, and a
-`po` choice's partner condition (R2) cannot be decided there.
+What 5.6 says is the same on both routes is one function in `mda/reconcile.py`: finding the item
+(R5, S5), the unit rows (R7, S7), the price tolerance (R9, S9), the duplicate (R10, S10), the
+checks. S9 looks in this order:
+
+1. NA: S2, S5 or S7 is not MATCH, or `issue_date` or `unit_price` is not read
+2. HUMAN: the customer has no price list row for the item on the issue date
+3. MATCH: the same unit price per base unit
+4. NA: the tolerance that applies has an `abs` and qty is not read
+5. WITHIN or MISMATCH
+
+5.6 skips a tolerance row that names a partner while S2 is not MATCH. On an outbound document
+no result shows it, because S9 is NA then (1).
+
+In a not_target result `invalid_choices` judges the `doc_type` choice only; the other kinds
+belong to rules that do not run there. A not_target document has no lines, so no line choice
+can target it, and a `po` choice's partner condition (R2) cannot be decided there.
+
+In an outbound result every kind is judged (K55, decided by the main session, 2026-12-24; not
+yet in `vendor/contract/RULES.md`). `item`, `unit` and `doc_type` are judged as on an inbound
+document. A `po` choice, left from a time the document was inbound, is valid when its order
+exists: there is no R2, so the partner is not looked at, and no rule uses the choice. A
+`po_line` choice is always invalid, because there is no order of R3. Neither changes a rule
+result or the summary.
 
 ## Line order
 
@@ -132,7 +156,7 @@ These are the narrower reading each time; they are also in the module docstring 
 `mda/reconcile.py`.
 
 * A `po_line` choice is valid only while R3 and R5 of its line are MATCH; a `unit` choice
-  only while R5 of its line is MATCH ("그 품목"). Otherwise it is invalid and listed, and
+  only while R5 (outbound: S5) of its line is MATCH ("그 품목"). Otherwise it is invalid and listed, and
   valid again once the condition holds (K3).
 * R5 candidates by name and spec need both read on the document.
 * R10's total from line amounts when the document has no line: 0.
@@ -140,7 +164,8 @@ These are the narrower reading each time; they are also in the module docstring 
 * `detail` keys: R3 MATCH `po`, R3 HUMAN `candidates`; R5 MATCH `item`, R5 HUMAN
   `candidates`; R6 MATCH `po_line` (a HUMAN R6 links nothing); R7 MATCH `unit` and
   `converted`; R8 other than NA the three quantities and, for MATCH, `partial`; R9 past its
-  first row the two unit prices per base unit.
+  first row the two unit prices per base unit. S5 as R5; S7 MATCH `unit` only (`converted` is about
+  the purchase order line, so R7's); S9 as R9, but S9 HUMAN `unit_price_base` only.
 * Summary items: a failed C1 is an item for its line; failed document checks are one item
   without a line; "확인 필요" is one item for the header and one per line.
 

@@ -32,13 +32,16 @@ from mda.reconcile_inputs import (
 from tests.extraction_builders import read_ev
 from tests.reconcile_builders import (
     MASTER,
+    OUTBOUND,
     SHA_1,
     SHA_2,
     SHA_3,
+    customer_order,
     delivery,
     doc_of,
     full_ledger,
     line_rule,
+    outbound_world,
     priced_line,
     run,
     world,
@@ -104,9 +107,49 @@ def g2_digest() -> str:
     return g2_result().digest
 
 
-def _shuffled_master(seed: int) -> MasterSnapshot:
+def g2_outbound(
+    master: MasterSnapshot = OUTBOUND,
+    prior: Sequence[PriorDoc] | None = None,
+    choices: Sequence[tuple[ChoiceKind, str, str]] | None = None,
+) -> ReconcileResult:
+    """A customer's purchase order whose rules read the aliases, the price lists, choices and
+    earlier documents."""
+    return run(
+        customer_order(
+            [
+                priced_line("30", "1000", index=1, code="KM-100"),
+                priced_line("10", "2100", page=2, index=1, code="EX-200", unit="SET"),
+            ]
+        ),
+        choices=G2_OUTBOUND_CHOICES if choices is None else choices,
+        confirmed=[("p1-1", 29)],
+        master=master,
+        prior=g2_outbound_prior() if prior is None else prior,
+    )
+
+
+G2_OUTBOUND_CHOICES = [
+    (UNIT, "p2-1", "EA"),
+    (PO, "doc", "PO-1"),
+    (PO_LINE, "p1-1", "PO-1#1"),
+]
+
+
+def g2_outbound_prior() -> list[PriorDoc]:
+    return [
+        PriorDoc(sha256=SHA_3),
+        prior_doc(SHA_2, Route.OUTBOUND, doc_of(customer_order())),
+        prior_doc("4" * 64, Route.INBOUND, doc_of(delivery())),
+    ]
+
+
+def g2_outbound_digest() -> str:
+    return g2_outbound().digest
+
+
+def _shuffled_master(seed: int, source: WorldFile | None = None) -> MasterSnapshot:
     rng = random.Random(seed)
-    data = world().model_dump()
+    data = (world() if source is None else source).model_dump()
     for key in (
         "partners",
         "items",
@@ -140,6 +183,29 @@ def test_g2_one_digest_in_100_runs() -> None:
     assert {g2_result().model_dump_json() for _ in range(10)} == {first.model_dump_json()}
 
 
+def test_g2_outbound_one_digest_in_100_runs() -> None:
+    first = g2_outbound()
+    # S10 finds the earlier order, S9 both price list rows (2,100 against 2,000: MISMATCH).
+    assert first.header_rules[-1].result is RuleResult.HUMAN
+    assert [line_rule(first, RuleId.S9, line_id).result for line_id in ("p1-1", "p2-1")] == [
+        RuleResult.MATCH,
+        RuleResult.MISMATCH,
+    ]
+    assert {g2_outbound().digest for _ in range(100)} == {first.digest}
+    assert {g2_outbound().model_dump_json() for _ in range(10)} == {first.model_dump_json()}
+
+
+@pytest.mark.parametrize("seed", range(5))
+def test_g2_outbound_meaningless_orders_do_not_change_the_digest(seed: int) -> None:
+    rng = random.Random(seed)
+    prior = g2_outbound_prior()
+    rng.shuffle(prior)
+    choices = list(G2_OUTBOUND_CHOICES)  # one per (kind, target): any order means the same
+    rng.shuffle(choices)
+    got = g2_outbound(_shuffled_master(seed, outbound_world()), prior, choices)
+    assert got.model_dump_json() == g2_outbound().model_dump_json()
+
+
 @pytest.mark.parametrize("seed", range(5))
 def test_g2_meaningless_orders_do_not_change_the_digest(seed: int) -> None:
     rng = random.Random(seed)
@@ -171,7 +237,10 @@ def test_g2_reversed_mappings_do_not_change_the_digest() -> None:
 @pytest.mark.parametrize("seed", ["0", "1", "12345"])
 def test_g2_same_digest_in_other_processes(seed: str) -> None:
     env = dict(os.environ) | {"PYTHONHASHSEED": seed}
-    script = "from tests.test_reconcile_digest import g2_digest; print(g2_digest())"
+    script = (
+        "from tests.test_reconcile_digest import g2_digest, g2_outbound_digest; "
+        "print(g2_digest(), g2_outbound_digest())"
+    )
     out = subprocess.run(
         [sys.executable, "-c", script],
         cwd=REPO_ROOT,
@@ -180,7 +249,7 @@ def test_g2_same_digest_in_other_processes(seed: str) -> None:
         text=True,
         check=True,
     )
-    assert out.stdout.strip() == g2_result().digest
+    assert out.stdout.split() == [g2_result().digest, g2_outbound().digest]
 
 
 # --- what each input hash covers -----------------------------------------------------------------

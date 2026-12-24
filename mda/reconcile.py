@@ -1,10 +1,13 @@
 """Reconciliation rules as a pure function (RULES.md 5.6 and 5.7).
 
 ``reconcile(ctx, doc, choices, confirmed, master, rules, ledger, prior)`` decides the route,
-runs the inbound rules R1 to R10 in the order of the 5.6 table (the first row that fits is the
-result), decides which choices are valid, links lines to purchase order lines, works out the
-confirmed quantities and the summary, and returns the contract's ``ReconcileResult`` with
-``input_hashes`` and ``digest``. The input values and their canonical content are in
+runs that route's rules in the order of the 5.6 tables (the first row that fits is the
+result): R1 to R10 for a delivery note (inbound), S1, S2, S5, S7, S9 and S10 for a customer's
+purchase order (outbound). It decides which choices are valid, links inbound lines to purchase
+order lines, works out the confirmed quantities (inbound) and the summary, and returns the
+contract's ``ReconcileResult`` with ``input_hashes`` and ``digest``. What 5.6 says is the same
+on both routes is one function here (R5 and S5, R7's and S7's unit, the price comparison of R9
+and S9, R10 and S10, the checks). The input values and their canonical content are in
 ``mda/reconcile_inputs.py``; ``docs/RECONCILE.md`` says what the caller fills in.
 
 This module must not import the database, the clock, randomness, the network or the
@@ -16,11 +19,6 @@ reach the output, and the digest is the SHA-256 of the canonical serialization
 
 What is not here:
 
-* The outbound rules S1 to S10 (WI-015, not written yet). A document whose route is
-  outbound gets no rule results, its checks, no links, and a ``blocked`` summary. Among the
-  shapes the contract allows, the closest is: ``customer_not_matched`` naming S2 (S2 has no
-  result, so it is not MATCH), plus ``no_lines`` and ``qty_unreadable_or_zero`` where those
-  hold. It never says clean or needs_review while the outbound rules are missing.
 * Choosing the ledger and ``prior`` from the database, and reading a ``DecisionSnapshot``
   instead of reconciling an approved or held document: ``mda/review_inputs.py``.
 
@@ -31,6 +29,10 @@ How the rules are read where RULES.md leaves a detail open (the narrower reading
   품목이 R5의 품목"); a ``unit`` choice only while R5 of its line is MATCH ("그 품목의
   기본 단위이거나 환산이 있는 단위"). Otherwise it is invalid and listed. K3: it becomes
   valid again when the condition holds again.
+* K55, a purchase order choice left on an outbound document: a ``po`` choice is valid when the
+  order exists and no rule uses it; a ``po_line`` choice is always invalid (no R3). ``item`` and
+  ``unit`` choices are judged as on an inbound document (a ``unit`` choice only while S5 of
+  its line is MATCH).
 * A choice or confirmed quantity for a line the document does not have, and a ledger that
   does not cover a purchase order the rules look at, are input errors
   (``ReconcileInputError``), not rule outcomes.
@@ -43,15 +45,17 @@ How the rules are read where RULES.md leaves a detail open (the narrower reading
   ``candidates``; R6 MATCH ``po_line`` (a HUMAN R6 links nothing); R7 MATCH ``unit`` and
   ``converted``; R8 other than NA the three quantities and, for MATCH, ``partial``; R9 past
   its first row the two unit prices per base unit (each left out when its numerator or
-  denominator has more than ``RATIONAL_MAX_DIGITS`` digits; see ``_rational``).
+  denominator has more than ``RATIONAL_MAX_DIGITS`` digits; see ``_rational``). S5 as R5; S7
+  MATCH ``unit`` only; S9 as R9, except that S9 HUMAN (no price list row) has the document's
+  unit price per base unit only.
 * Lines in the result (``line_rules``, ``links``, the C1 checks) come in line key order (page,
   then the line's place on its page; K33), also for an extraction whose lines are not in page
   order (a valid ``ExtractionResult``; K26: such a document still gets its result).
 * Summary items (K33, "(조건, 규칙, 줄)마다 하나"): a failed C1 is an item for its line, failed
   document checks one item without a line; "확인 필요" is one item for the header and one per
   line.
-* ``invalid_choices`` of a not_target or outbound result hold only an invalid ``doc_type``
-  choice: the other kinds belong to rules that do not run there.
+* ``invalid_choices`` of a not_target result hold only an invalid ``doc_type`` choice: the
+  other kinds belong to rules that do not run there.
 """
 
 from __future__ import annotations
@@ -92,7 +96,7 @@ from mdcontract.reconcile_result import (
     line_key,
     reason_key,
 )
-from mdcontract.world import Item, PurchaseOrder, PurchaseOrderLine, Tolerance
+from mdcontract.world import Item, PriceList, PurchaseOrder, PurchaseOrderLine, Tolerance
 from pydantic import BaseModel
 
 from mda.canonical import Json, decimal_fraction, decimal_text, int_text, sha256_json
@@ -112,6 +116,7 @@ from mda.reconcile_inputs import (
     effective_choices,
     effective_confirmed,
     parse_po_line,
+    price_row,
     prior_canonical,
 )
 
@@ -145,10 +150,14 @@ _CHOOSABLE_DOC_TYPES: Final = frozenset({DocType.DELIVERY_NOTE.value, DocType.PU
 _KIND_ORDER: Final = {kind: index for index, kind in enumerate(ChoiceKind)}
 
 
+type _Chosen = dict[tuple[ChoiceKind, str], Choice]
+"""The choices in effect by (kind, target)."""
+
+
 # --- helpers for 010b: route, R10's values of a document ------------------------------------
 
 
-def _route(doc: NormalizedDoc, chosen: dict[tuple[ChoiceKind, str], Choice]) -> Route:
+def _route(doc: NormalizedDoc, chosen: _Chosen) -> Route:
     """K20: a valid doc_type choice, else the extraction's doc_type."""
     choice = chosen.get((ChoiceKind.DOC_TYPE, "doc"))
     if choice is not None and choice.value in _CHOOSABLE_DOC_TYPES:
@@ -257,11 +266,13 @@ def _per_base(price: Fraction, factor: Fraction) -> Fraction:
 class _Master:
     company_biz_no: str
     suppliers: frozenset[str]
+    customers: frozenset[str]
     items: dict[str, Item]
     factors: dict[tuple[str, str], Fraction]
     aliases: dict[tuple[str, str], str]
     orders: dict[str, PurchaseOrder]
     po_lines: dict[str, _PoLine]
+    price_lists: Sequence[PriceList]
     tolerances: dict[tuple[ToleranceKind, str | None, str | None], _Limit]
 
     def factor(self, item: str, unit: str) -> Fraction | None:
@@ -274,7 +285,8 @@ class _Master:
 
     def tolerance(self, kind: ToleranceKind, partner: str | None, item: str) -> _Limit:
         """(partner and item), partner, item, default (both null), else pct 0 and no abs
-        (5.6, K37). Rows naming a partner are skipped when R2 is not MATCH (``partner`` None)."""
+        (5.6, K37). Rows naming a partner are skipped when R2 (outbound: S2) is not MATCH
+        (``partner`` None)."""
         keys: list[tuple[str | None, str | None]] = []
         if partner is not None:
             keys += [(partner, item), (partner, None)]
@@ -300,11 +312,13 @@ def _index(master: MasterSnapshot) -> _Master:
     index = _Master(
         company_biz_no=world.company.biz_no,
         suppliers=frozenset(p.biz_no for p in world.partners if p.is_supplier),
+        customers=frozenset(p.biz_no for p in world.partners if p.is_customer),
         items=items,
         factors=factors,
         aliases={(a.partner, a.partner_code): a.item for a in world.item_aliases},
         orders={order.number: order for order in world.purchase_orders},
         po_lines={},
+        price_lists=world.price_lists,
         tolerances={(t.kind, t.partner, t.item): _limit(t) for t in world.tolerances},
     )
     for order in world.purchase_orders:
@@ -347,8 +361,8 @@ limit (4,300 digits by default, 640 at the lowest a process can set,
 ``PYTHONINTMAXSTRDIGITS``); the contract's ``Rational`` validator did so before 0.3.0.
 Whether a detail key is written must not depend on that setting (5.6: the same input content
 gives the same bytes), so the bound is fixed here, well below 640. A longer unit price per
-base unit (a very long decimal part) is left out of the detail; the rule result does not
-change."""
+base unit (a very long decimal part or whole number) is left out of the detail; the rule
+result does not change."""
 _RATIONAL_LIMIT: Final = 10**RATIONAL_MAX_DIGITS
 
 
@@ -358,6 +372,15 @@ def _rational(value: Fraction) -> Rational | None:
     if value.numerator >= _RATIONAL_LIMIT or value.denominator >= _RATIONAL_LIMIT:
         return None
     return Rational(num=int_text(value.numerator), den=int_text(value.denominator))
+
+
+def _factor(item: str, unit: str, m: _Master) -> Fraction:
+    """``_Master.factor`` where a conversion is known to exist: a unit R7 or S7 matched, or a
+    price list row's (``MasterSnapshot`` refuses one without)."""
+    factor = m.factor(item, unit)
+    if factor is None:  # pragma: no cover - see above
+        raise AssertionError(f"unit {unit} of {item} has no conversion")
+    return factor
 
 
 # --- one rule's outcome ------------------------------------------------------------------------
@@ -391,30 +414,30 @@ class _Line:
     remaining: Fraction | None = None
 
 
-# --- the inbound rules ---------------------------------------------------------------------------
+# --- rules both routes share ---------------------------------------------------------------------
 
 
-def _r1(head: NormalizedHeader, m: _Master) -> _Outcome:
-    buyer = head.buyer_biz_no.as_text()
-    if buyer is None:
+def _our_side(number: str | None, m: _Master) -> _Outcome:
+    """R1 (the buyer's number) and S1 (the supplier's)."""
+    if number is None:
         return _Outcome(NA)
-    return _Outcome(MATCH if buyer == m.company_biz_no else MISMATCH)
+    return _Outcome(MATCH if number == m.company_biz_no else MISMATCH)
 
 
-def _r2(head: NormalizedHeader, m: _Master) -> tuple[_Outcome, str | None]:
-    """R2 and the partner it found (MATCH only): the partner of tolerances and aliases (K7)."""
-    supplier = head.supplier_biz_no.as_text()
-    if supplier is None:
+def _partner(number: str | None, registered: frozenset[str]) -> tuple[_Outcome, str | None]:
+    """R2 (the supplier's number among the suppliers) and S2 (the buyer's among the customers),
+    and the partner found (MATCH only): the partner of tolerances and aliases (K7)."""
+    if number is None:
         return _Outcome(NA), None
-    if supplier in m.suppliers:
-        return _Outcome(MATCH), supplier
+    if number in registered:
+        return _Outcome(MATCH), number
     return _Outcome(MISMATCH), None
 
 
 def _item_candidates(line: NormalizedLine, partner: str | None, m: _Master) -> list[str]:
-    """R5 candidates (5.6, K33): items whose ``code_key`` is the document code's (our code, or
-    the R2 partner's alias code), in code order; then items whose name and spec are the
-    document's exactly, in code order; an item already listed is not repeated."""
+    """R5 and S5 candidates (5.6, K33): items whose ``code_key`` is the document code's (our
+    code, or the R2 or S2 partner's alias code), in code order; then items whose name and spec
+    are the document's exactly, in code order; an item already listed is not repeated."""
     by_key: list[str] = []
     code = line.item_code.as_code()
     if code is not None:
@@ -438,7 +461,8 @@ def _item_candidates(line: NormalizedLine, partner: str | None, m: _Master) -> l
 def _r5(
     line: NormalizedLine, chosen_item: str | None, partner: str | None, m: _Master
 ) -> tuple[_Outcome, str | None]:
-    """R5 and the item it found (MATCH only). ``chosen_item`` is a valid item choice."""
+    """R5 (S5 is the same) and the item it found (MATCH only). ``chosen_item`` is a valid item
+    choice; ``partner`` is the partner R2 (S2) found."""
     if chosen_item is not None:
         return _human_match(RuleDetail(item=chosen_item)), chosen_item
     code = line.item_code.as_code()
@@ -451,6 +475,48 @@ def _r5(
         if aliased is not None:
             return _Outcome(MATCH, detail=RuleDetail(item=aliased)), aliased
     return _Outcome(HUMAN, detail=RuleDetail(candidates=_item_candidates(line, partner, m))), None
+
+
+def _unit(
+    line: NormalizedLine, item: str, chosen_unit: str | None, m: _Master
+) -> tuple[RuleResult, Basis, str | None]:
+    """The rows of R7 and S7 after their first: the result, its basis and the unit the line's
+    quantities and prices are converted with (MATCH only; K19). ``chosen_unit`` is a valid unit
+    choice."""
+    if chosen_unit is not None:
+        return MATCH, Basis.HUMAN, chosen_unit
+    written = line.unit.as_unit()
+    # Two rows give HUMAN: the unit not read or unknown, then a unit without conversion.
+    if written is None or written.unit is None or m.factor(item, written.unit) is None:
+        return HUMAN, Basis.AUTO, None
+    return MATCH, Basis.AUTO, written.unit
+
+
+def _price(
+    line: NormalizedLine,
+    document: Fraction,
+    reference: Fraction,
+    factor: Fraction,
+    limit: _Limit,
+) -> _Outcome:
+    """The last rows of R9 and S9: the document's unit price per base unit against the
+    reference's (a purchase order line or a price list row). ``factor`` is the base units in
+    one unit of the line, ``limit`` the price tolerance that applies."""
+    detail = RuleDetail(
+        unit_price_base=_rational(document), ref_unit_price_base=_rational(reference)
+    )
+    if document == reference:
+        return _Outcome(MATCH, detail=detail)
+    qty = line.qty.as_number()  # K18: the document's quantity, not the confirmed one
+    if limit.abs is not None and qty is None:
+        return _Outcome(NA, detail=detail)
+    difference = abs(document - reference)
+    amount = difference * (Fraction(0) if qty is None else qty * factor)
+    within = _within(limit, share=difference, of=reference, against_abs=amount)
+    return _Outcome(WITHIN if within else MISMATCH, detail=detail)
+
+
+# --- the inbound rules ---------------------------------------------------------------------------
 
 
 def _order_candidates(
@@ -572,28 +638,17 @@ def _r7(entry: _Line, chosen_unit: str | None, m: _Master) -> None:
     if entry.r6.result is not MATCH or entry.po_line is None or entry.item is None:
         entry.r7 = _Outcome(NA)
         return
-    po_unit = entry.po_line.line.unit
-    if chosen_unit is not None:
-        detail = RuleDetail(unit=chosen_unit, converted=chosen_unit != po_unit)
-        entry.r7, entry.unit = _human_match(detail), chosen_unit
-        return
-    written = entry.line.unit.as_unit()
-    # Two rows give HUMAN: the unit not read or unknown, then a unit without conversion.
-    if written is None or written.unit is None or m.factor(entry.item, written.unit) is None:
-        entry.r7 = _Outcome(HUMAN)
-    else:
-        detail = RuleDetail(unit=written.unit, converted=written.unit != po_unit)
-        entry.r7, entry.unit = _Outcome(MATCH, detail=detail), written.unit
+    result, basis, unit = _unit(entry.line, entry.item, chosen_unit, m)
+    converted = None if unit is None else unit != entry.po_line.line.unit
+    entry.r7 = _Outcome(result, basis, RuleDetail(unit=unit, converted=converted))
+    entry.unit = unit
 
 
 def _line_factor(entry: _Line, m: _Master) -> Fraction:
     """Base units in one unit of the line's unit (R7 MATCH only)."""
     if entry.item is None or entry.unit is None:  # pragma: no cover - callers check R7
         raise AssertionError("the line has no unit to convert")
-    factor = m.factor(entry.item, entry.unit)
-    if factor is None:  # pragma: no cover - R7 MATCH means a conversion exists
-        raise AssertionError("the line's unit has no conversion")
-    return factor
+    return _factor(entry.item, entry.unit, m)
 
 
 def _r8(entry: _Line, partner: str | None, m: _Master, ledger: LedgerView) -> None:
@@ -640,23 +695,48 @@ def _r9(entry: _Line, partner: str | None, m: _Master) -> None:
         entry.r9 = _Outcome(NA)
         return
     factor = _line_factor(entry, m)
-    document = _per_base(price, factor)
-    reference = entry.po_line.price_base
-    detail = RuleDetail(
-        unit_price_base=_rational(document), ref_unit_price_base=_rational(reference)
-    )
-    if document == reference:
-        entry.r9 = _Outcome(MATCH, detail=detail)
-        return
     limit = m.tolerance(ToleranceKind.PRICE, partner, entry.po_line.line.item)
-    qty = entry.line.qty.as_number()  # K18: the document's quantity, not the confirmed one
-    if limit.abs is not None and qty is None:
-        entry.r9 = _Outcome(NA, detail=detail)
-        return
-    difference = abs(document - reference)
-    amount = difference * (Fraction(0) if qty is None else qty * factor)
-    within = _within(limit, share=difference, of=reference, against_abs=amount)
-    entry.r9 = _Outcome(WITHIN if within else MISMATCH, detail=detail)
+    entry.r9 = _price(entry.line, _per_base(price, factor), entry.po_line.price_base, factor, limit)
+
+
+# --- the outbound rules --------------------------------------------------------------------------
+
+
+def _s7(
+    line: NormalizedLine, item: str | None, chosen_unit: str | None, m: _Master
+) -> tuple[_Outcome, str | None]:
+    """S7 and the unit it found (MATCH only). ``item`` is the item of an S5 MATCH."""
+    if item is None:
+        return _Outcome(NA), None
+    result, basis, unit = _unit(line, item, chosen_unit, m)
+    return _Outcome(result, basis, RuleDetail(unit=unit)), unit
+
+
+def _s9(
+    line: NormalizedLine,
+    issued: date | None,
+    partner: str | None,
+    item: str | None,
+    unit: str | None,
+    m: _Master,
+) -> _Outcome:
+    """S9: the unit price per base unit against the customer's price list on the purchase
+    order's issue date. ``partner``, ``item`` and ``unit`` are what S2, S5 and S7 found, each
+    None when that rule is not MATCH."""
+    price = line.unit_price.as_number()
+    if partner is None or item is None or unit is None or issued is None or price is None:
+        return _Outcome(NA)
+    factor = _factor(item, unit, m)
+    document = _per_base(price, factor)
+    row = price_row(m.price_lists, partner, item, issued)
+    if row is None:
+        return _Outcome(HUMAN, detail=RuleDetail(unit_price_base=_rational(document)))
+    reference = _per_base(decimal_fraction(row.unit_price), _factor(item, row.unit, m))
+    limit = m.tolerance(ToleranceKind.PRICE, partner, item)
+    return _price(line, document, reference, factor, limit)
+
+
+# --- R10 and S10 ---------------------------------------------------------------------------------
 
 
 def _duplicate(
@@ -728,33 +808,30 @@ def _reviewed(items: list[tuple[ReviewCode, RuleId | None, str | None]]) -> Summ
     )
 
 
-_HUMAN_BLOCKS: Final = frozenset({RuleId.R3, RuleId.R5, RuleId.R6, RuleId.R7})
-_HUMAN_REVIEWS: Final = frozenset({RuleId.R8, RuleId.R10})
+type _Results = list[tuple[RuleId, str | None, _Outcome]]
+"""Every rule result with its line (None: a document rule), header rules first."""
+
+_HUMAN_BLOCKS: Final = frozenset({RuleId.R3, RuleId.R5, RuleId.R6, RuleId.R7, RuleId.S5, RuleId.S7})
+_HUMAN_REVIEWS: Final = frozenset({RuleId.R8, RuleId.R10, RuleId.S9, RuleId.S10})
 
 
-def _inbound_summary(
-    doc: NormalizedDoc,
-    results: list[tuple[RuleId, str | None, _Outcome]],
-    entries: list[_Line],
-    check_entries: list[CheckEntry],
-    confirmed: dict[str, int],
-) -> Summary:
-    """5.7, top row first. K12: every blocking condition that holds; K31: every line."""
+def _shared_blocking(
+    doc: NormalizedDoc, results: _Results
+) -> list[tuple[BlockingCode, RuleId | None, str | None]]:
+    """The blocking conditions of 5.7 that do not depend on the route."""
     blocking: list[tuple[BlockingCode, RuleId | None, str | None]] = []
     if not doc.lines:
         blocking.append((BlockingCode.NO_LINES, None, None))
     for rule, line_id, outcome in results:
         if rule in _HUMAN_BLOCKS and outcome.result is HUMAN:
             blocking.append((BlockingCode.HUMAN_UNRESOLVED, rule, line_id))
-        if rule is RuleId.R3 and outcome.result is not MATCH:
-            blocking.append((BlockingCode.PO_NOT_MATCHED, rule, None))
-        if rule is RuleId.R6 and outcome.result is not MATCH:
-            blocking.append((BlockingCode.LINE_NOT_LINKED, rule, line_id))
-    for entry in entries:
-        if confirmed_quantity(entry.line, confirmed) is None:
-            blocking.append((BlockingCode.CONFIRMED_QTY_EMPTY, None, entry.line.line_id))
-    if blocking:
-        return _blocked(blocking)
+    return blocking
+
+
+def _shared_review(
+    doc: NormalizedDoc, results: _Results, check_entries: list[CheckEntry]
+) -> list[tuple[ReviewCode, RuleId | None, str | None]]:
+    """The needs_review conditions of 5.7 that do not depend on the route."""
     review: list[tuple[ReviewCode, RuleId | None, str | None]] = []
     for rule, line_id, outcome in results:
         if outcome.result is MISMATCH:
@@ -769,10 +846,52 @@ def _inbound_summary(
     for line in doc.lines:
         if line.needs_check_in_summary():
             review.append((ReviewCode.NEEDS_CHECK, None, line.line_id))
+    return review
+
+
+def _inbound_summary(
+    doc: NormalizedDoc,
+    results: _Results,
+    entries: list[_Line],
+    check_entries: list[CheckEntry],
+    confirmed: dict[str, int],
+) -> Summary:
+    """5.7, top row first. K12: every blocking condition that holds; K31: every line."""
+    blocking = _shared_blocking(doc, results)
+    for rule, line_id, outcome in results:
+        if rule is RuleId.R3 and outcome.result is not MATCH:
+            blocking.append((BlockingCode.PO_NOT_MATCHED, rule, None))
+        if rule is RuleId.R6 and outcome.result is not MATCH:
+            blocking.append((BlockingCode.LINE_NOT_LINKED, rule, line_id))
+    for entry in entries:
+        if confirmed_quantity(entry.line, confirmed) is None:
+            blocking.append((BlockingCode.CONFIRMED_QTY_EMPTY, None, entry.line.line_id))
+    if blocking:
+        return _blocked(blocking)
+    review = _shared_review(doc, results, check_entries)
+    for line in doc.lines:
         qty = line.qty.as_number()
         if line.line_id in confirmed and (qty is None or Fraction(confirmed[line.line_id]) != qty):
             review.append((ReviewCode.CONFIRMED_QTY_DIFFERS, None, line.line_id))
     return _reviewed(review)
+
+
+def _outbound_summary(
+    doc: NormalizedDoc, results: _Results, check_entries: list[CheckEntry]
+) -> Summary:
+    """5.7 for a customer's purchase order: no confirmed quantity (5.6), so a qty not read or 0
+    blocks, on every line of the document."""
+    blocking = _shared_blocking(doc, results)
+    for rule, _, outcome in results:
+        if rule is RuleId.S2 and outcome.result is not MATCH:
+            blocking.append((BlockingCode.CUSTOMER_NOT_MATCHED, rule, None))
+    for line in doc.lines:
+        qty = line.qty.as_number()
+        if qty is None or qty == 0:
+            blocking.append((BlockingCode.QTY_UNREADABLE_OR_ZERO, None, line.line_id))
+    if blocking:
+        return _blocked(blocking)
+    return _reviewed(_shared_review(doc, results, check_entries))
 
 
 # --- assembling the result ----------------------------------------------------------------------
@@ -805,12 +924,54 @@ def _checks_in_order(doc: NormalizedDoc) -> list[CheckEntry]:
     return by_line + [entry for entry in entries if entry.line_id is None]
 
 
-def _doc_type_invalid(chosen: dict[tuple[ChoiceKind, str], Choice]) -> list[Choice]:
+def _header_rules(results: _Results) -> list[HeaderRule]:
+    return [
+        HeaderRule(rule=rule, result=o.result, basis=o.basis, detail=o.detail)
+        for rule, line_id, o in results
+        if line_id is None
+    ]
+
+
+def _line_rules(results: _Results) -> list[LineRule]:
+    return [
+        LineRule(line_id=line_id, rule=rule, result=o.result, basis=o.basis, detail=o.detail)
+        for rule, line_id, o in results
+        if line_id is not None
+    ]
+
+
+def _valid_item(chosen: _Chosen, line_id: str, m: _Master, invalid: list[Choice]) -> str | None:
+    """The line's item choice when it names an item; one that does not is added to
+    ``invalid``."""
+    choice = chosen.get((ChoiceKind.ITEM, line_id))
+    if choice is None:
+        return None
+    if choice.value in m.items:
+        return choice.value
+    invalid.append(choice)
+    return None
+
+
+def _valid_unit(
+    chosen: _Chosen, line_id: str, item: str | None, m: _Master, invalid: list[Choice]
+) -> str | None:
+    """The line's unit choice when it is a unit of ``item`` (R5's or S5's, None when that is not
+    MATCH); one that is not is added to ``invalid``."""
+    choice = chosen.get((ChoiceKind.UNIT, line_id))
+    if choice is None:
+        return None
+    if item is not None and m.factor(item, choice.value) is not None:
+        return choice.value
+    invalid.append(choice)
+    return None
+
+
+def _doc_type_invalid(chosen: _Chosen) -> list[Choice]:
     choice = chosen.get((ChoiceKind.DOC_TYPE, "doc"))
     return [] if choice is None or choice.value in _CHOOSABLE_DOC_TYPES else [choice]
 
 
-def _not_target(chosen: dict[tuple[ChoiceKind, str], Choice]) -> _Parts:
+def _not_target(chosen: _Chosen) -> _Parts:
     """K26: no rules, checks or links; blocked with the one reason not_target."""
     return _Parts(
         header_rules=[],
@@ -822,34 +983,52 @@ def _not_target(chosen: dict[tuple[ChoiceKind, str], Choice]) -> _Parts:
     )
 
 
-def _outbound(doc: NormalizedDoc, chosen: dict[tuple[ChoiceKind, str], Choice]) -> _Parts:
-    """The outbound rules are WI-015. Until then: the checks, no rule results, and blocked
-    (see the module docstring): ``customer_not_matched`` naming S2, which has no result and so
-    is not MATCH, and the outbound conditions that need no rule (no lines; a qty not read or
-    0)."""
-    blocking: list[tuple[BlockingCode, RuleId | None, str | None]] = [
-        (BlockingCode.CUSTOMER_NOT_MATCHED, RuleId.S2, None)
-    ]
-    if not doc.lines:
-        blocking.append((BlockingCode.NO_LINES, None, None))
-    for line in doc.lines:
-        qty = line.qty.as_number()
-        if qty is None or qty == 0:
-            blocking.append((BlockingCode.QTY_UNREADABLE_OR_ZERO, None, line.line_id))
+def _outbound(
+    ctx: DocContext,
+    doc: NormalizedDoc,
+    chosen: _Chosen,
+    m: _Master,
+    prior: Sequence[PriorDoc],
+) -> _Parts:
+    """S1 to S10. No quantity rule, confirmed quantity, link or allocation (5.6), so neither the
+    confirmed quantities nor the ledger are given."""
+    head = doc.header
+    invalid = _doc_type_invalid(chosen)
+    s1 = _our_side(head.supplier_biz_no.as_text(), m)
+    s2, partner = _partner(head.buyer_biz_no.as_text(), m.customers)
+    s10 = _duplicate(ctx, doc, Route.OUTBOUND, prior)
+    results: _Results = [(RuleId.S1, None, s1), (RuleId.S2, None, s2), (RuleId.S10, None, s10)]
+
+    # K55: a po choice needs its order only, and nothing uses it; a po_line choice needs the
+    # order of R3, which does not run.
+    po_choice = chosen.get((ChoiceKind.PO, "doc"))
+    if po_choice is not None and po_choice.value not in m.orders:
+        invalid.append(po_choice)
+    invalid += [choice for (kind, _), choice in chosen.items() if kind is ChoiceKind.PO_LINE]
+
+    issued = head.issue_date.as_date()
+    for line in _in_line_order(doc.lines):
+        line_id = line.line_id
+        s5, item = _r5(line, _valid_item(chosen, line_id, m, invalid), partner, m)
+        s7, unit = _s7(line, item, _valid_unit(chosen, line_id, item, m, invalid), m)
+        s9 = _s9(line, issued, partner, item, unit, m)
+        results += [(RuleId.S5, line_id, s5), (RuleId.S7, line_id, s7), (RuleId.S9, line_id, s9)]
+
+    check_entries = _checks_in_order(doc)
     return _Parts(
-        header_rules=[],
-        line_rules=[],
-        checks=_checks_in_order(doc),
+        header_rules=_header_rules(results),
+        line_rules=_line_rules(results),
+        checks=check_entries,
         links=[],
-        invalid=_doc_type_invalid(chosen),
-        summary=_blocked(blocking),
+        invalid=invalid,
+        summary=_outbound_summary(doc, results, check_entries),
     )
 
 
 def _inbound(
     ctx: DocContext,
     doc: NormalizedDoc,
-    chosen: dict[tuple[ChoiceKind, str], Choice],
+    chosen: _Chosen,
     confirmed: dict[str, int],
     m: _Master,
     ledger: LedgerView,
@@ -857,18 +1036,12 @@ def _inbound(
 ) -> _Parts:
     head = doc.header
     invalid = _doc_type_invalid(chosen)
-    r1 = _r1(head, m)
-    r2, partner = _r2(head, m)
+    r1 = _our_side(head.buyer_biz_no.as_text(), m)
+    r2, partner = _partner(head.supplier_biz_no.as_text(), m.suppliers)
 
     entries = [_Line(line) for line in _in_line_order(doc.lines)]
     for entry in entries:
-        choice = chosen.get((ChoiceKind.ITEM, entry.line.line_id))
-        chosen_item = None
-        if choice is not None:
-            if choice.value in m.items:
-                chosen_item = choice.value
-            else:
-                invalid.append(choice)
+        chosen_item = _valid_item(chosen, entry.line.line_id, m, invalid)
         entry.r5, entry.item = _r5(entry.line, chosen_item, partner, m)
 
     po_choice = chosen.get((ChoiceKind.PO, "doc"))
@@ -897,13 +1070,7 @@ def _inbound(
     _r6(entries, found_order, chosen_lines, m)
 
     for entry in entries:
-        choice = chosen.get((ChoiceKind.UNIT, entry.line.line_id))
-        chosen_unit = None
-        if choice is not None:
-            if entry.item is not None and m.factor(entry.item, choice.value) is not None:
-                chosen_unit = choice.value
-            else:
-                invalid.append(choice)
+        chosen_unit = _valid_unit(chosen, entry.line.line_id, entry.item, m, invalid)
         _r7(entry, chosen_unit, m)
         _r8(entry, partner, m, ledger)
         _r9(entry, partner, m)
@@ -911,9 +1078,7 @@ def _inbound(
     r10 = _duplicate(ctx, doc, Route.INBOUND, prior)
 
     header = [(RuleId.R1, r1), (RuleId.R2, r2), (RuleId.R3, r3), (RuleId.R4, r4), (RuleId.R10, r10)]
-    results: list[tuple[RuleId, str | None, _Outcome]] = [
-        (rule, None, outcome) for rule, outcome in header
-    ]
+    results: _Results = [(rule, None, outcome) for rule, outcome in header]
     for entry in entries:
         for rule, outcome in (
             (RuleId.R5, entry.r5),
@@ -942,16 +1107,8 @@ def _inbound(
 
     check_entries = _checks_in_order(doc)
     return _Parts(
-        header_rules=[
-            HeaderRule(rule=rule, result=o.result, basis=o.basis, detail=o.detail)
-            for rule, line_id, o in results
-            if line_id is None
-        ],
-        line_rules=[
-            LineRule(line_id=line_id, rule=rule, result=o.result, basis=o.basis, detail=o.detail)
-            for rule, line_id, o in results
-            if line_id is not None
-        ],
+        header_rules=_header_rules(results),
+        line_rules=_line_rules(results),
         checks=check_entries,
         links=links,
         invalid=invalid,
@@ -1003,7 +1160,7 @@ def reconcile(
         case Route.NOT_TARGET:
             parts = _not_target(chosen)
         case Route.OUTBOUND:
-            parts = _outbound(doc, chosen)
+            parts = _outbound(ctx, doc, chosen, _index(master), prior)
         case Route.INBOUND:
             parts = _inbound(ctx, doc, chosen, confirmed_now, _index(master), ledger, prior)
         case _:

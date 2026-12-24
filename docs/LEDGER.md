@@ -198,6 +198,5 @@ null>}`; for an edit `written` or `refused` with the message.
 
 ## Not here
 
-The screen and the export (`docs/WEB.md`), the outbound rules (WI-015: an outbound result is
-blocked until then, and its approval allocates nothing), releasing a hold, approving part
-of a document's lines.
+The screen and the export (`docs/WEB.md`), releasing a hold, approving part of a document's
+lines.

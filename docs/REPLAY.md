@@ -127,8 +127,9 @@ and checks that replaying them gives the same results.
 
 ## Shared post-processing
 
-`mda/extract/finish.py` turns the model's text into a stored result, for every
-extractor (replay now; external and local later):
+`mda/extract/finish.py` turns the model's text into a stored result. The replay, external
+and fake extractors (`mda/extract/replay.py`, `external.py`, `fake.py`) all call its
+`outcome_from_model_output`:
 
 1. `json.loads` (not JSON: malformed; so are the decoder's limits, a
    `ValueError` such as Python's 4,300-digit integer limit and a
@@ -161,6 +162,7 @@ as the first, so it has the same key and uses the same record.
 | 6 (outbound) | 2 | 2026-12-24 | `db928519…` | 0.3.0 | `e5b9d7c` |
 
 All were read by `mda extract-batch` and built with `python -m mda.replay_build`.
-Replaying the records gives the same extraction results as those reads. No test
-runs scene 6 yet (T-E2E 6 comes with the outbound flow, WI-015). Plan 5.2: WI-016
+Replaying the records gives the same extraction results as those reads.
+`tests/test_demo_scenes.py` runs all six scenes through `mda run-case` (scene 6 on
+the screen, T-E2E 6, is still to come with the outbound screen and CSV, WI-015). Plan 5.2: WI-016
 replaces all 14 with the responses of the frozen configuration.

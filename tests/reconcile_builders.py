@@ -49,6 +49,7 @@ OUR = "1058123456"
 A = "2148612345"
 B = "6098701234"
 K = "3128145678"
+K2 = "5038691727"
 UNREGISTERED = "2128140633"
 
 SHA_1: Final = "1" * 64
@@ -114,6 +115,7 @@ TOLERANCES: Final = [
 def world(
     orders: Sequence[Mapping[str, object]] = ORDERS,
     tolerances: Sequence[Mapping[str, object]] = TOLERANCES,
+    price_lists: Sequence[Mapping[str, object]] = (),
 ) -> WorldFile:
     return WorldFile.model_validate(
         {
@@ -146,7 +148,7 @@ def world(
                 {"partner": A, "partner_code": "SM-77", "item": "EX-100"},
                 {"partner": K, "partner_code": "KM-100", "item": "EX-100"},
             ],
-            "price_lists": [],
+            "price_lists": list(price_lists),
             "purchase_orders": list(orders),
             "tolerances": list(tolerances),
         }
@@ -154,6 +156,51 @@ def world(
 
 
 MASTER: Final = MasterSnapshot(world())
+
+
+# --- the outbound world: price lists and a second customer ----------------------------------
+
+
+def price_list_row(
+    partner: str, item: str, unit: str, unit_price: str, start: str, end: str
+) -> dict[str, object]:
+    return {
+        "partner": partner,
+        "item": item,
+        "unit": unit,
+        "unit_price": unit_price,
+        "valid_from": start,
+        "valid_to": end,
+    }
+
+
+PRICE_LISTS: Final = [
+    price_list_row(K, "EX-100", "BOX", "10800", "2026-01-01", "2026-06-30"),  # 900 per EA
+    price_list_row(K, "EX-100", "EA", "1000", "2026-07-01", "2026-12-31"),
+    price_list_row(K, "EX-200", "EA", "2000", "2026-01-01", "2026-12-31"),
+    price_list_row(K2, "EX-100", "BOX", "10000", "2026-01-01", "2026-12-31"),  # 2500/3 per EA
+]
+"""K's EX-100 has a row per half year; EX-300 has none. K2's EX-100 does not divide by 12."""
+
+
+def outbound_world(
+    tolerances: Sequence[Mapping[str, object]] = (),
+    price_lists: Sequence[Mapping[str, object]] = PRICE_LISTS,
+) -> WorldFile:
+    """``world`` with a second customer K2 (예시설비), whose code ``KM-100`` is EX-200 (K's
+    ``KM-100`` is EX-100) and whose ``KM-200`` K does not have, and customer price lists."""
+    data = world(tolerances=tolerances, price_lists=price_lists).model_dump()
+    data["partners"].append(
+        {"biz_no": K2, "name": "예시설비", "is_customer": True, "is_supplier": False}
+    )
+    data["item_aliases"] += [
+        {"partner": K2, "partner_code": "KM-100", "item": "EX-200"},
+        {"partner": K2, "partner_code": "KM-200", "item": "EX-200"},
+    ]
+    return WorldFile.model_validate(data)
+
+
+OUTBOUND: Final = MasterSnapshot(outbound_world())
 
 
 def full_ledger(
@@ -175,6 +222,20 @@ def delivery(
     line is EX-100 브래킷 SUS304 2T, 60 EA x 1,000 = 60,000 (supply 60,000, tax 6,000, total
     66,000)."""
     return extraction(header(**({"po_number": read("PO-1")} | fields)), lines, doc_type)
+
+
+def customer_order(lines: list[Line] | None = None, /, **fields: Field) -> ExtractionResult:
+    """A purchase order KO-1 from customer K to us, issued 2026-11-13; ``fields`` replace header
+    fields. The default line is ``delivery``'s: EX-100, 60 EA x 1,000 (K's price list then)."""
+    head: dict[str, Field] = {
+        "doc_number": read("KO-1"),
+        "po_number": read("KO-1"),
+        "supplier_name": read("예시정밀 주식회사"),
+        "supplier_biz_no": read(OUR),
+        "buyer_name": read("예시기계"),
+        "buyer_biz_no": read(K),
+    }
+    return extraction(header(**(head | fields)), lines, DocType.PURCHASE_ORDER)
 
 
 def priced_line(

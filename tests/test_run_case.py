@@ -17,6 +17,7 @@ from pathlib import Path
 
 import mdcontract
 import pytest
+import yaml
 from mdcontract.case import PoLineState
 from mdcontract.enums import (
     ActionOutcome,
@@ -40,6 +41,7 @@ from mdcontract.reconcile_result import Link, ReconcileResult, RuleDetail
 from mdcontract.run import RunOutput, StepOutput
 from pydantic import JsonValue
 
+from mda import case_files
 from mda.canonical import sha256_json
 from mda.case_files import (
     WORLD_FILE,
@@ -48,6 +50,7 @@ from mda.case_files import (
     read_world_file,
     read_yaml,
 )
+from mda.cli import main
 from mda.config import AppConfig, parse_config
 from mda.digest import page_list_sha256, sha256_hex
 from mda.extract import ExtractOptions, Extractor, Failure, Success
@@ -57,7 +60,7 @@ from mda.reconcile_inputs import MasterSnapshot
 from mda.run_case import GivenResult, RunCaseError, run_case
 from tests.case_builders import FAKE, other_doc, page, write_case
 from tests.extraction_builders import extraction, header, line, read, read_ev
-from tests.reconcile_builders import line_rule, reasons, results, world
+from tests.reconcile_builders import K, line_rule, reasons, results, world
 from tests.samples import png
 
 MDA = Path(sys.executable).parent / "mda"
@@ -860,6 +863,73 @@ def test_run_case_command_refuses_a_case_input_that_cannot_run(tmp_path: Path) -
     assert "r5t2v" in done.stderr
     assert not out.exists()
     assert list((tmp_path / "tmpdir").iterdir()) == []
+
+
+def _price_row(start: str, end: str) -> dict[str, JsonValue]:
+    """A price list row of a customer of the test world."""
+    return {
+        "partner": K,
+        "item": "EX-100",
+        "unit": "EA",
+        "unit_price": "1000",
+        "valid_from": start,
+        "valid_to": end,
+    }
+
+
+@pytest.mark.parametrize(
+    ("in_world", "added", "message"),
+    [
+        # The world's own rows among themselves: MasterSnapshot finds it.
+        (
+            [_price_row("2026-01-01", "2026-06-30"), _price_row("2026-06-30", "2026-12-31")],
+            [],
+            f"price list row 2 ({K} EX-100): period 2026-06-30..2026-12-31 overlaps "
+            "2026-01-01..2026-06-30",
+        ),
+        (
+            [_price_row("2026-01-01", "2026-06-30") | {"unit": "GALLON"}],
+            [],
+            "neither the base unit",
+        ),
+        ([_price_row("2026-01-01", "2026-06-30") | {"item": "EX-999"}], [], "no item"),
+        # An added row against the world's: the contract's initial_state_errors finds it.
+        (
+            [_price_row("2026-01-01", "2026-06-30")],
+            [_price_row("2026-06-30", "2026-12-31")],
+            "overlaps 2026-01-01..2026-06-30 in the world",
+        ),
+    ],
+)
+def test_run_case_refuses_price_lists_that_break_the_invariants(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    in_world: list[dict[str, JsonValue]],
+    added: list[dict[str, JsonValue]],
+    message: str,
+) -> None:
+    source = tmp_path / "world.yaml"
+    text = yaml.safe_dump(world().model_dump(mode="json") | {"price_lists": in_world})
+    source.write_text(text, encoding="utf-8")
+    monkeypatch.setattr(case_files, "WORLD_FILE", source)
+    folder, oracle_dir = write_case(
+        tmp_path / "case",
+        steps=[PROCESS],
+        pages={"d1": [page(1)]},
+        initial={"purchase_orders": [], "price_lists": list[JsonValue](added)},
+        oracle={"d1": extraction()},
+    )
+    config = tmp_path / "config.json"
+    config.write_text('{"extractor": "fake"}', encoding="utf-8")
+    out = tmp_path / "out"
+    args = [str(folder), "--level", "clean", "--config", str(config), "--out", str(out)]
+    assert main(["run-case", *args, "--oracle", str(oracle_dir)]) == 4
+    error = capsys.readouterr().err
+    assert error.startswith("mda run-case: initial_state: ")
+    assert message in error
+    assert error.endswith("; nothing written\n")
+    assert not out.exists()
 
 
 def test_an_edit_step_is_stored_as_the_case_gives_it(tmp_path: Path, app_db: Path) -> None:

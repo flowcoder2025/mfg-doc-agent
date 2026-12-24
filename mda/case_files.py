@@ -7,8 +7,8 @@
   the stored ``ExtractionResult`` shape). Everything is checked here, so a case that
   cannot run is refused before a database is made and before any step runs.
 * ``master_data_problems``: the world with the case's initial state added must be master
-  data the application loads (``mdcontract.case.initial_state_errors``, the checks of
-  ``MasterSnapshot``, and the 4장 invariants of the price lists over the merged tables).
+  data the application loads (``mdcontract.case.initial_state_errors``, then the checks of
+  ``MasterSnapshot`` over the merged tables, the price lists' 4장 invariants among them).
 
 YAML is read with PyYAML's safe loader (plain data only, no tags that build objects) that
 also refuses a key repeated in one mapping (a second ``partners:`` or ``steps:`` would
@@ -135,47 +135,22 @@ def read_world_file(path: Path) -> WorldFile:
     return WorldFile.model_validate(read_yaml(path))
 
 
-def price_list_problems(world: WorldFile) -> list[str]:
-    """The 4장 invariants ("세계가 지키는 불변식") of the price lists, over every row: the
-    unit of a row is its item's base unit or has a conversion, and the periods of one
-    partner and item do not overlap (both ends included)."""
-    problems: list[str] = []
-    base_units = {item.code: item.base_unit for item in world.items}
-    converted = {(c.item, c.unit) for c in world.pack_conversions}
-    for number, row in enumerate(world.price_lists, start=1):
-        where = f"price list row {number} ({row.partner} {row.item})"
-        if row.item not in base_units:
-            problems.append(f"{where}: item {row.item} is not in the master data")
-        elif row.unit != base_units[row.item] and (row.item, row.unit) not in converted:
-            problems.append(f"{where}: unit {row.unit} is neither the base unit nor converted")
-        for other in world.price_lists[: number - 1]:
-            if (other.partner, other.item) == (row.partner, row.item) and (
-                row.valid_from <= other.valid_to and other.valid_from <= row.valid_to
-            ):
-                problems.append(
-                    f"{where}: period {row.valid_from}..{row.valid_to} overlaps "
-                    f"{other.valid_from}..{other.valid_to}"
-                )
-    return problems
-
-
 def master_data_problems(world: WorldFile, initial: InitialState | None) -> list[str]:
     """Why the world with this initial state cannot be loaded, or nothing.
 
     ``initial_state_errors`` (the contract: K30, units with a conversion, price list
     periods against the world's, partners and items that exist, the partners' roles), then
-    what ``MasterSnapshot`` needs to compute with (conversion factors above 0, the base
-    unit's factor 1, aliases and purchase order lines that name items), then the price
-    list invariants over the merged tables (``price_list_problems``: the world's own rows
-    included, which ``initial_state_errors`` does not compare among themselves)."""
+    what ``MasterSnapshot`` needs over the merged tables, the world's own rows included
+    (``mda.reconcile_inputs``: conversion factors above 0, the base unit's factor 1, aliases
+    and purchase order lines that name items, and the 4장 invariants of the price lists)."""
     problems = [] if initial is None else initial_state_errors(world, initial)
     if problems:
         return problems
     try:
-        merged = MasterSnapshot.from_world(world, initial)
+        MasterSnapshot.from_world(world, initial)
     except (ReconcileInputError, ValidationError) as error:
         return [str(error)]
-    return price_list_problems(merged.world)
+    return []
 
 
 @dataclass(frozen=True)

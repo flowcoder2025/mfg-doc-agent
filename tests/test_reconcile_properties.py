@@ -24,15 +24,20 @@ from mda.reconcile_inputs import MasterSnapshot, PriorDoc
 from tests.extraction_builders import absent, read
 from tests.reconcile_builders import (
     ORDERS,
+    OUTBOUND,
     SHA_2,
     SHA_3,
     A,
+    K,
+    customer_order,
     delivery,
     doc_of,
     full_ledger,
     line_rule,
     order_row,
+    outbound_world,
     po_line_row,
+    price_list_row,
     priced_line,
     run,
     world,
@@ -53,6 +58,11 @@ type ChoiceRow = tuple[ChoiceKind, str, str]
 DOC = delivery(
     [priced_line("30", "1000", index=1), priced_line("10", "2000", index=2, code="X9")],
     po_number=absent(),
+)
+
+# The same kind of document from a customer: every choice left on it is judged by K55.
+ORDER_DOC = customer_order(
+    [priced_line("30", "1000", index=1), priced_line("10", "2000", index=2, code="X9")],
 )
 
 POOL: list[ChoiceRow] = (
@@ -83,28 +93,32 @@ def _decisions(res: ReconcileResult) -> tuple[object, ...]:
     return (res.route, res.header_rules, res.line_rules, res.checks, res.links, res.summary)
 
 
+DOCS = st.sampled_from([DOC, ORDER_DOC])
+
+
 @PROPERTY
-@given(st.lists(st.sampled_from(POOL), max_size=12), st.data())
+@given(DOCS, st.lists(st.sampled_from(POOL), max_size=12), st.data())
 def test_only_the_last_choice_of_each_kind_and_target_counts(
-    choices: list[ChoiceRow], data: st.DataObject
+    doc: ExtractionResult, choices: list[ChoiceRow], data: st.DataObject
 ) -> None:
     in_effect = data.draw(st.permutations(_last_per_key(choices)))
-    assert run(DOC, choices=choices) == run(DOC, choices=in_effect)
+    assert run(doc, choices=choices, master=OUTBOUND) == run(
+        doc, choices=in_effect, master=OUTBOUND
+    )
 
 
 @PROPERTY
-@given(st.lists(st.sampled_from(POOL), max_size=10), st.sampled_from(ALWAYS_INVALID))
+@given(DOCS, st.lists(st.sampled_from(POOL), max_size=10), st.sampled_from(ALWAYS_INVALID))
 def test_an_invalid_choice_is_the_same_as_no_choice(
-    choices: list[ChoiceRow], bad: ChoiceRow
+    doc: ExtractionResult, choices: list[ChoiceRow], bad: ChoiceRow
 ) -> None:
     key = (bad[0], bad[1])
     without = [c for c in choices if (c[0], c[1]) != key]
-    with_bad = run(DOC, choices=[*choices, bad])
-    assert _decisions(with_bad) == _decisions(run(DOC, choices=without))
+    with_bad = run(doc, choices=[*choices, bad], master=OUTBOUND)
+    assert _decisions(with_bad) == _decisions(run(doc, choices=without, master=OUTBOUND))
     listed = {(c.kind, c.target, c.value) for c in with_bad.invalid_choices}
-    # Outbound and not_target results judge the doc_type choice only (mda/reconcile.py).
-    judged = with_bad.route is Route.INBOUND or bad[0] is DOC_TYPE
-    assert (bad in listed) is judged
+    assert with_bad.route is not Route.NOT_TARGET
+    assert bad in listed
 
 
 @PROPERTY
@@ -173,6 +187,41 @@ def test_price_tolerance_boundary_plus_one_turns_within_into_mismatch(
         assert (r9(1000 + largest), r9(1001 + largest)) == (RuleResult.WITHIN, RuleResult.MISMATCH)
 
 
+@PROPERTY
+@given(
+    qty=st.integers(min_value=1, max_value=200),
+    abs_=st.integers(min_value=1, max_value=5000),
+    pct=st.integers(min_value=1, max_value=20),
+    unit=st.sampled_from([("EA", 1), ("BOX", 12)]),
+)
+def test_s9_price_tolerance_boundary_plus_one_turns_within_into_mismatch(
+    qty: int, abs_: int, pct: int, unit: tuple[str, int]
+) -> None:
+    # Price list 1,000 per EA; the document's unit holds ``holds`` EA, so its unit price is
+    # 1,000 x holds + d and the difference per EA is d / holds. pct alone: d / holds <=
+    # 10 x pct. abs alone: d / holds x (qty x holds) = d x qty <= abs.
+    name, holds = unit
+    prices = [price_list_row(K, "EX-100", "EA", "1000", "2026-01-01", "2026-12-31")]
+    for row, largest in (
+        ({"pct": str(pct), "abs": None}, 10 * pct * holds),
+        ({"pct": None, "abs": str(abs_)}, abs_ // qty),
+    ):
+        if largest < 1:
+            continue
+        tolerance = {"kind": "price", "partner": K, "item": None} | row
+        master = MasterSnapshot(outbound_world([tolerance], prices))
+
+        def s9(extra: int, master: MasterSnapshot = master) -> RuleResult:
+            doc = customer_order([priced_line(str(qty), str(1000 * holds + extra), unit=name)])
+            return line_rule(run(doc, master=master), RuleId.S9).result
+
+        assert (s9(0), s9(largest), s9(largest + 1)) == (
+            RuleResult.MATCH,
+            RuleResult.WITHIN,
+            RuleResult.MISMATCH,
+        )
+
+
 TABLES = (
     "partners",
     "items",
@@ -222,6 +271,30 @@ def test_meaningless_input_orders_do_not_change_the_digest(data: st.DataObject) 
     assert got == expected
 
 
+@PROPERTY
+@given(st.data())
+def test_meaningless_input_orders_do_not_change_the_outbound_digest(data: st.DataObject) -> None:
+    prior = [
+        PriorDoc(sha256=SHA_2),
+        prior_doc(SHA_3, Route.OUTBOUND, doc_of(ORDER_DOC)),
+        prior_doc("4" * 64, Route.INBOUND, doc_of(delivery())),
+    ]
+    choices = [(ITEM, "p1-2", "EX-200"), (UNIT, "p1-1", "EA")]
+    expected = run(ORDER_DOC, choices=choices, prior=prior, master=OUTBOUND)
+    assert expected.header_rules[-1].result is RuleResult.HUMAN  # S10 compares them
+    assert line_rule(expected, RuleId.S9, "p1-2").result is RuleResult.MATCH  # a price list row
+    tables = outbound_world().model_dump()
+    for table in TABLES:
+        tables[table] = data.draw(st.permutations(tables[table]))
+    got = run(
+        ORDER_DOC,
+        choices=data.draw(st.permutations(choices)),
+        master=MasterSnapshot(WorldFile.model_validate(tables)),
+        prior=data.draw(st.permutations(prior)),
+    )
+    assert got == expected
+
+
 def test_digest_property_has_earlier_documents_with_every_value() -> None:
     full = [
         doc for doc in PRIOR[1:4] if None not in (doc.route, doc.partner_biz_no, doc.doc_number)
@@ -253,7 +326,8 @@ DOC_UNREGISTERED = delivery(
 
 @PROPERTY
 @given(
-    st.sampled_from([DOC, DOC_UNREGISTERED]), st.lists(st.sampled_from(CONTEXT_POOL), max_size=12)
+    st.sampled_from([DOC, DOC_UNREGISTERED, ORDER_DOC]),
+    st.lists(st.sampled_from(CONTEXT_POOL), max_size=12),
 )
 def test_dropping_the_listed_invalid_choices_changes_no_judgment(
     doc: ExtractionResult, choices: list[ChoiceRow]

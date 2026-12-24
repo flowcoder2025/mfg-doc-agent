@@ -11,8 +11,8 @@
 
 Any failure is ``MalformedOutput``; ``outcome_from_model_output`` turns it, and
 any other exception raised while checking, into a ``malformed`` failure that keeps
-the raw response, usage and provider metadata. The replay extractor uses this
-now; the external (WI-008) and local (WI-017A) extractors use the same functions.
+the raw response, usage and provider metadata. The replay, external
+and fake extractors all end here, and the local one (WI-017A) will.
 """
 
 import json

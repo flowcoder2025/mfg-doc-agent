@@ -171,8 +171,8 @@ def test_a_doc_type_choice_decides_the_route_for_a_confirmed_quantity(doc: Docum
     with pytest.raises(WriteRefused, match="outbound"):
         write_confirmed_qty(doc.pk, "p1-1", 40, extraction_version=1, actor=ACTOR)
     assert (counts(), fresh(doc).row_version) == before
-    # The quantity written while inbound stays as a row (the outbound reconciliation does
-    # not use it; WI-015).
+    # The quantity written while inbound stays as a row; the outbound reconciliation does not
+    # use it (tests/test_ledger.py::test_k55_a_note_made_an_order_after_choices_and_a_quantity).
     assert [(c.line_id, c.qty) for c in current_inputs(fresh(doc)).confirmed] == [("p1-1", "50")]
     # An invalid doc_type choice (other) leaves the extraction's kind: inbound again.
     write_choice(doc.pk, ChoiceKind.DOC_TYPE, "doc", "other", extraction_version=1, actor=ACTOR)

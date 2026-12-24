@@ -57,6 +57,7 @@ from mda.reconcile_inputs import ConfirmedQty as ConfirmedQtyValue
 from mda.reconcile_inputs import DocContext, LedgerView, MasterSnapshot, PriorDoc, RuleConfig
 from mda.review_inputs import (
     DecisionMissing,
+    decision_result,
     po_line_states,
     prior_for,
     reconcile_document,
@@ -79,7 +80,17 @@ from tests.ledger_builders import (
     read_note,
     state,
 )
-from tests.reconcile_builders import OUR, B, K, line_rule, reasons, results, world
+from tests.reconcile_builders import (
+    OUR,
+    B,
+    K,
+    customer_order,
+    line_rule,
+    outbound_world,
+    reasons,
+    results,
+    world,
+)
 
 OTHER_SHADES = count(5000)
 
@@ -567,22 +578,92 @@ def purchase_order() -> ExtractionResult:
     )
 
 
-def test_tapr7_an_outbound_document_allocates_nothing(
-    app_db: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    load_master(world(), initial())
-    document = read_given(purchase_order(), shade=next(OTHER_SHADES))
+def read_order(result: ExtractionResult) -> Document:
+    return read_given(result, shade=next(OTHER_SHADES))
+
+
+def test_tapr7_a_clean_order_is_approved_without_a_reason(app_db: Path) -> None:
+    load_master(outbound_world(), initial())
+    document = read_order(customer_order())
     result = result_of(document.pk)
-    assert result.route is Route.OUTBOUND
-    # Until WI-015 an outbound result is always blocked: not approvable, nothing written.
+    assert (result.route, result.summary.state) == (Route.OUTBOUND, SummaryState.CLEAN)
+    assert isinstance(approve_now(document), Approved)
+    assert fresh(document).status == DocStatus.APPROVED.value
+    # 5.6: "수주에는 수량 규칙, 확정 수량, 배분 기록이 없다".
+    assert (Allocation.objects.count(), DecisionSnapshot.objects.count()) == (0, 1)
+    # The snapshot reads back as the result it was decided on, also after a later order of the
+    # same customer, date and total (whose own S10 finds this one).
+    copy = read_order(customer_order())
+    assert results(result_of(copy.pk))["S10"] is RuleResult.HUMAN
+    assert decision_result(fresh(document)) == result
+    assert result_of(document.pk) == result
+
+
+def test_tapr7_an_order_that_needs_review_needs_a_reason(app_db: Path) -> None:
+    # The world without price lists: S9 has no row (HUMAN).
+    load_master(world(), initial())
+    document = read_order(customer_order())
+    assert reasons(result_of(document.pk)) == [("human", "S9", "p1-1")]
+    before = state(document)
+    assert approve_now(document) == NotApprovable(NotApprovableWhy.NO_REASON)
+    assert state(document) == before
+    assert isinstance(approve_now(document, REASON), Approved)
+    assert EventText.objects.get().text == REASON
+    assert Allocation.objects.count() == 0
+
+
+def test_tapr7_a_blocked_order_is_only_held(app_db: Path) -> None:
+    load_master(outbound_world(), initial())
+    document = read_order(customer_order(buyer_biz_no=unreadable()))
+    result = result_of(document.pk)
+    assert reasons(result) == [("customer_not_matched", "S2", None)]
     before = state(document)
     assert approve_now(document, REASON) == NotApprovable(NotApprovableWhy.BLOCKED)
     assert state(document) == before
     assert isinstance(hold_now(document), Held)
+    assert result_of(document.pk) == result
     assert Allocation.objects.count() == 0
-    # An approvable outbound result (WI-015) allocates nothing either (5.6: "수주에는 ...
-    # 배분 기록이 없다"). Stand-in: a clean inbound result with links, relabelled outbound,
-    # is what approve recomputes; the approval goes through and writes no allocation.
+
+
+def test_k55_a_note_made_an_order_after_choices_and_a_quantity(app_db: Path) -> None:
+    """Read as a delivery note, a purchase order gets a po, a po_line and a confirmed quantity;
+    then its kind is corrected. The application's own write functions write all of it."""
+    load_master(outbound_world(), initial())
+    order = customer_order()
+    document = read_order(order.model_copy(update={"doc_type": DocType.DELIVERY_NOTE}))
+    twin = read_order(customer_order(doc_number=read("KO-2")))  # nothing left on it
+
+    def choose(kind: ChoiceKind, target: str, value: str) -> None:
+        write_choice(document.pk, kind, target, value, extraction_version=1, actor=ACTOR)
+
+    choose(ChoiceKind.PO, "doc", "PO-1")
+    choose(ChoiceKind.PO_LINE, "p1-1", "PO-1#1")
+    write_confirmed_qty(document.pk, "p1-1", 55, extraction_version=1, actor=ACTOR)
+    assert result_of(document.pk).route is Route.INBOUND
+    choose(ChoiceKind.DOC_TYPE, "doc", "purchase_order")
+    result = result_of(document.pk)
+    # The order PO-1 exists, so the po choice is valid (and unused); a po_line never is.
+    assert [(c.kind, c.value) for c in result.invalid_choices] == [(ChoiceKind.PO_LINE, "PO-1#1")]
+    clean = result_of(twin.pk)
+    assert (result.header_rules, result.line_rules) == (clean.header_rules, clean.line_rules)
+    assert result.links == []
+    assert result.summary.state is SummaryState.CLEAN  # 55 against 60 is no condition here
+    choose(ChoiceKind.PO, "doc", "PO-NONE")
+    assert [c.kind for c in result_of(document.pk).invalid_choices] == [
+        ChoiceKind.PO,
+        ChoiceKind.PO_LINE,
+    ]
+    assert isinstance(approve_now(document), Approved)
+    assert Allocation.objects.count() == 0
+
+
+def test_tapr7_approval_looks_at_the_route_not_at_the_links(
+    app_db: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # An outbound result has no links, so the tests above would also pass if approval wrote
+    # one allocation per link whatever the route. Stand-in: a clean inbound result with links,
+    # relabelled outbound, is what approve recomputes; no allocation is written.
+    load_master(world(), initial())
     inbound = read_note(note(60, "TS-7A"))
     relabelled = result_of(inbound.pk).model_copy(update={"route": Route.OUTBOUND})
     assert relabelled.links

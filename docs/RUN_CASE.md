@@ -42,11 +42,12 @@ as `master_version`.
   `mdcontract.case.initial_state_errors` finds fault with the initial state (K30, units,
   price list periods, partners and items that exist, the partners' roles), and when
   `MasterSnapshot` cannot compute with the result (a conversion factor that is not above
-  0, a base unit whose factor is not 1, an alias or order line of no item), and when the
-  price lists of the merged tables break the 4장 invariants ("세계가 지키는 불변식": a row's
+  0, a base unit whose factor is not 1, an alias or order line of no item) or the price
+  lists of the merged tables break the 4장 invariants ("세계가 지키는 불변식": a row's
   unit is its item's base unit or has a conversion; the periods of one partner and item do
   not overlap, both ends included), the world's own rows among themselves included, which
-  `initial_state_errors` does not compare (`mda.case_files.master_data_problems`). It
+  `initial_state_errors` does not compare. `MasterSnapshot` checks both, so S9 finds at most
+  one row; `mda.case_files.master_data_problems` runs it after `initial_state_errors`. It
   writes the world with the initial state's orders and price list rows added
   (`MasterSnapshot.from_world`) and returns the version.
 * `master_version` is the SHA-256 of `MasterSnapshot.canonical()`
@@ -103,8 +104,8 @@ transaction (`BEGIN IMMEDIATE`):
      valid `doc_type` choice (K20), computed with `route_of` as `reconcile` does. 5.6:
      "수주에는 수량 규칙, 확정 수량, 배분 기록이 없다". A quantity written while the route
      was inbound stays as a row when a later `doc_type` choice makes the route outbound;
-     no outbound rule uses it, though it still enters `input_hashes.confirmed` (WI-015
-     tests the outbound side).
+     no outbound rule, summary or link uses it, though it still enters
+     `input_hashes.confirmed`.
      `qty_from_text(text)` turns the text of a form field or a step's `qty` into that
      integer: ASCII digits only, any length.
    All three also take `row_version=`, the one the caller's screen showed. When it is given
@@ -207,7 +208,7 @@ In this order; each refusal writes nothing and makes no database.
 | 4 | the oracle folder has an entry that is not `<doc_id>.json`, lacks a document the mode reads from it, or holds a file that is not an `ExtractionResult` (only the files the mode reads are opened) |
 | 4 | a given result (a document read from the oracle folder) fails the semantic checks for the document's page count (`mdcontract.semantic.semantic_errors`, as the worker applies them), or lacks a line a step for that document names (a choice's line target, an edit path's line, a confirmed quantity's line). A document the configured extractor reads (the last one with `--oracle-before-last`, every one without `--oracle`) is not checked: its lines are the model's, and a write to a line it did not give is refused at run time |
 | 1 | the application's own `data/world/world.yaml` does not read (a repeated key included) |
-| 4 | the initial state does not fit that world (`master_data_problems`: `initial_state_errors`, the `MasterSnapshot` checks, the price list invariants over the merged tables) |
+| 4 | the initial state does not fit that world (`master_data_problems`: `initial_state_errors`, then the `MasterSnapshot` checks over the merged tables, the price list invariants among them) |
 | 2 | only when a document is to be read by the configured extractor (no `--oracle`, or the last document with `--oracle-before-last`): its environment is missing (`mda.config.require_environment`, the external extractor: no `ANTHROPIC_API_KEY`, `ANTHROPIC_CUSTOM_HEADERS` or `ANTHROPIC_LOG` set, `MDA_COST_LEDGER` not set, not absolute, not an existing file or not readable), or the extractor cannot be made. The message ends `nothing called or written`, as for `extract-batch`; no request is sent and no temporary database is made. With every document given (`--oracle` alone) neither variable is needed: a given read does not go through the cost gate (below) |
 
 After that, the run makes a new temporary folder (from `TMPDIR`) for the database and data

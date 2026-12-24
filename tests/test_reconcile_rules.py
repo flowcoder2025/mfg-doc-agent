@@ -42,6 +42,7 @@ from tests.reconcile_builders import (
     order_row,
     po_line_row,
     priced_line,
+    reasons,
     results,
     run,
     world,
@@ -251,6 +252,30 @@ def test_t_rec_1_r5_row5_another_partners_alias() -> None:
 def test_k7_alias_needs_r2_match() -> None:
     res = run(delivery([priced_line("60", "1000", code="SM-77")], supplier_biz_no=absent()))
     assert pick(res, "R2", "R5:p1-1") == [NA, HUMAN]
+
+
+def test_k7_a_partner_that_is_no_supplier_does_not_lend_its_alias() -> None:
+    # K is registered, as a customer only: R2 MISMATCH, though K's table has KM-100. PO-1 is
+    # A's, so R3 is MISMATCH.
+    line_ = priced_line("60", "1000", code="KM-100", item_name=read("모름"))
+    res = run(delivery([line_], supplier_biz_no=read(biz(K))))
+    r5 = line_rule(res, RuleId.R5)
+    assert results(res)["R2"] is MISMATCH
+    assert (r5.result, r5.detail.candidates) == (HUMAN, [])
+    assert reasons(res) == [
+        ("human_unresolved", "R5", "p1-1"),
+        ("po_not_matched", "R3", None),
+        ("line_not_linked", "R6", "p1-1"),
+    ]
+
+
+@pytest.mark.parametrize("code", ["EX-100", "SM-77"])  # our code, A's code: both EX-100
+def test_r5_a_choice_comes_before_the_code_as_written(code: str) -> None:
+    doc = delivery([priced_line("10", "2000", code=code)])
+    res = run(doc, choices=[(ITEM, "p1-1", "EX-200")])
+    r5 = line_rule(res, RuleId.R5)
+    assert (r5.result, r5.basis, r5.detail.item) == (MATCH, Basis.HUMAN, "EX-200")
+    assert line_rule(res, RuleId.R6).detail.po_line == "PO-1#2"  # the EX-200 line
 
 
 def test_t_norm_5_same_code_key_is_a_candidate_not_a_match() -> None:
@@ -729,6 +754,15 @@ def test_t_rec_4_price_abs_uses_base_quantity(abs_: str, result: RuleResult) -> 
     master = master_with(tolerances=[price(A, None, "2", abs_)])
     doc = delivery([priced_line("5", "12240", unit="BOX")], po_number=read("PO-2"))
     res = run(doc, master=master)
+    assert pick(res, "R7:p1-1", "R8:p1-1", "R9:p1-1") == [MATCH, MATCH, result]
+
+
+@pytest.mark.parametrize(("abs_", "result"), [("1200", WITHIN), ("1199", MISMATCH)])
+def test_k19_price_abs_uses_the_quantity_in_the_chosen_unit(abs_: str, result: RuleResult) -> None:
+    # As above, but the document says 5 EA and a person picks BOX.
+    master = master_with(tolerances=[price(A, None, "2", abs_)])
+    doc = delivery([priced_line("5", "12240")], po_number=read("PO-2"))
+    res = run(doc, master=master, choices=[(UNIT, "p1-1", "BOX")])
     assert pick(res, "R7:p1-1", "R8:p1-1", "R9:p1-1") == [MATCH, MATCH, result]
 
 
