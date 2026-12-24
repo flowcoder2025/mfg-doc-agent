@@ -1,0 +1,55 @@
+{
+  "format_version": 2,
+  "key": "e7288e785c0258ce74d5f7a0715ab034f2631b0654816859f06eac81de6d6492",
+  "page_sha256": [
+    "16bb64d89c49ce2e8e494b499c32c86ec3cda8357753a23879994bce16ed8b7c"
+  ],
+  "outcome": "success",
+  "detail": null,
+  "model_output_text": "{\"doc_type\":\"purchase_order\",\"header\":{\"buyer_biz_no\":{\"evidence_text\":\"617-81-26587\",\"page\":1,\"status\":\"read\",\"value\":\"617-81-26587\"},\"buyer_name\":{\"evidence_text\":\"두더지공업\",\"page\":1,\"status\":\"read\",\"value\":\"두더지공업\"},\"delivery_place\":{\"evidence_text\":\"가공동 출하장\",\"page\":1,\"status\":\"read\",\"value\":\"가공동 출하장\"},\"doc_number\":{\"evidence_text\":\"DO-2702-3789\",\"page\":1,\"status\":\"read\",\"value\":\"DO-2702-3789\"},\"due_date\":{\"evidence_text\":\"2027. 3. 3.\",\"page\":1,\"status\":\"read\",\"value\":\"2027-03-03\"},\"issue_date\":{\"evidence_text\":\"2027. 2. 17.\",\"page\":1,\"status\":\"read\",\"value\":\"2027-02-17\"},\"po_number\":{\"evidence_text\":null,\"page\":null,\"status\":\"absent\",\"value\":null},\"supplier_biz_no\":{\"evidence_text\":\"134-81-58279\",\"page\":1,\"status\":\"read\",\"value\":\"134-81-58279\"},\"supplier_name\":{\"evidence_text\":\"토끼별정밀 주식회사\",\"page\":1,\"status\":\"read\",\"value\":\"토끼별정밀 주식회사\"},\"supply_amount\":{\"evidence_text\":\"490,572원\",\"page\":1,\"status\":\"read\",\"value\":\"490572\"},\"tax_amount\":{\"evidence_text\":\"49,057원\",\"page\":1,\"status\":\"read\",\"value\":\"49057\"},\"total_amount\":{\"evidence_text\":\"539,629원\",\"page\":1,\"status\":\"read\",\"value\":\"539629\"}},\"lines\":[{\"amount\":{\"evidence_text\":\"222,572\",\"page\":1,\"status\":\"read\",\"value\":\"222572\"},\"item_code\":{\"evidence_text\":\"DJ-JIG-A\",\"page\":1,\"status\":\"read\",\"value\":\"DJ-JIG-A\"},\"item_name\":{\"evidence_text\":\"검사 지그 세트\",\"page\":1,\"status\":\"read\",\"value\":\"검사 지그 세트\"},\"note\":{\"evidence_text\":null,\"page\":null,\"status\":\"absent\",\"value\":null},\"page\":1,\"qty\":{\"evidence_text\":\"4\",\"page\":1,\"status\":\"read\",\"value\":\"4\"},\"spec\":{\"evidence_text\":\"JS-A\",\"page\":1,\"status\":\"read\",\"value\":\"JS-A\"},\"unit\":{\"evidence_text\":\"SET\",\"page\":1,\"status\":\"read\",\"value\":\"SET\"},\"unit_price\":{\"evidence_text\":\"55,643\",\"page\":1,\"status\":\"read\",\"value\":\"55643\"}},{\"amount\":{\"evidence_text\":\"268,000\",\"page\":1,\"status\":\"read\",\"value\":\"268000\"},\"item_code\":{\"evidence_text\":\"AS-5501\",\"page\":1,\"status\":\"read\",\"value\":\"AS-5501\"},\"item_name\":{\"evidence_text\":\"교체용 패드 세트\",\"page\":1,\"status\":\"read\",\"value\":\"교체용 패드 세트\"},\"note\":{\"evidence_text\":null,\"page\":null,\"status\":\"absent\",\"value\":null},\"page\":1,\"qty\":{\"evidence_text\":\"10\",\"page\":1,\"status\":\"read\",\"value\":\"10\"},\"spec\":{\"evidence_text\":\"PD-4\",\"page\":1,\"status\":\"read\",\"value\":\"PD-4\"},\"unit\":{\"evidence_text\":\"SET\",\"page\":1,\"status\":\"read\",\"value\":\"SET\"},\"unit_price\":{\"evidence_text\":\"26,800\",\"page\":1,\"status\":\"read\",\"value\":\"26800\"}}],\"schema_version\":\"1\"}",
+  "raw_response": {
+    "id": "msg_011CiKedtBv1EQ94A3mEBRrX",
+    "container": null,
+    "content": [
+      {
+        "text": "{\"doc_type\":\"purchase_order\",\"header\":{\"buyer_biz_no\":{\"evidence_text\":\"617-81-26587\",\"page\":1,\"status\":\"read\",\"value\":\"617-81-26587\"},\"buyer_name\":{\"evidence_text\":\"두더지공업\",\"page\":1,\"status\":\"read\",\"value\":\"두더지공업\"},\"delivery_place\":{\"evidence_text\":\"가공동 출하장\",\"page\":1,\"status\":\"read\",\"value\":\"가공동 출하장\"},\"doc_number\":{\"evidence_text\":\"DO-2702-3789\",\"page\":1,\"status\":\"read\",\"value\":\"DO-2702-3789\"},\"due_date\":{\"evidence_text\":\"2027. 3. 3.\",\"page\":1,\"status\":\"read\",\"value\":\"2027-03-03\"},\"issue_date\":{\"evidence_text\":\"2027. 2. 17.\",\"page\":1,\"status\":\"read\",\"value\":\"2027-02-17\"},\"po_number\":{\"evidence_text\":null,\"page\":null,\"status\":\"absent\",\"value\":null},\"supplier_biz_no\":{\"evidence_text\":\"134-81-58279\",\"page\":1,\"status\":\"read\",\"value\":\"134-81-58279\"},\"supplier_name\":{\"evidence_text\":\"토끼별정밀 주식회사\",\"page\":1,\"status\":\"read\",\"value\":\"토끼별정밀 주식회사\"},\"supply_amount\":{\"evidence_text\":\"490,572원\",\"page\":1,\"status\":\"read\",\"value\":\"490572\"},\"tax_amount\":{\"evidence_text\":\"49,057원\",\"page\":1,\"status\":\"read\",\"value\":\"49057\"},\"total_amount\":{\"evidence_text\":\"539,629원\",\"page\":1,\"status\":\"read\",\"value\":\"539629\"}},\"lines\":[{\"amount\":{\"evidence_text\":\"222,572\",\"page\":1,\"status\":\"read\",\"value\":\"222572\"},\"item_code\":{\"evidence_text\":\"DJ-JIG-A\",\"page\":1,\"status\":\"read\",\"value\":\"DJ-JIG-A\"},\"item_name\":{\"evidence_text\":\"검사 지그 세트\",\"page\":1,\"status\":\"read\",\"value\":\"검사 지그 세트\"},\"note\":{\"evidence_text\":null,\"page\":null,\"status\":\"absent\",\"value\":null},\"page\":1,\"qty\":{\"evidence_text\":\"4\",\"page\":1,\"status\":\"read\",\"value\":\"4\"},\"spec\":{\"evidence_text\":\"JS-A\",\"page\":1,\"status\":\"read\",\"value\":\"JS-A\"},\"unit\":{\"evidence_text\":\"SET\",\"page\":1,\"status\":\"read\",\"value\":\"SET\"},\"unit_price\":{\"evidence_text\":\"55,643\",\"page\":1,\"status\":\"read\",\"value\":\"55643\"}},{\"amount\":{\"evidence_text\":\"268,000\",\"page\":1,\"status\":\"read\",\"value\":\"268000\"},\"item_code\":{\"evidence_text\":\"AS-5501\",\"page\":1,\"status\":\"read\",\"value\":\"AS-5501\"},\"item_name\":{\"evidence_text\":\"교체용 패드 세트\",\"page\":1,\"status\":\"read\",\"value\":\"교체용 패드 세트\"},\"note\":{\"evidence_text\":null,\"page\":null,\"status\":\"absent\",\"value\":null},\"page\":1,\"qty\":{\"evidence_text\":\"10\",\"page\":1,\"status\":\"read\",\"value\":\"10\"},\"spec\":{\"evidence_text\":\"PD-4\",\"page\":1,\"status\":\"read\",\"value\":\"PD-4\"},\"unit\":{\"evidence_text\":\"SET\",\"page\":1,\"status\":\"read\",\"value\":\"SET\"},\"unit_price\":{\"evidence_text\":\"26,800\",\"page\":1,\"status\":\"read\",\"value\":\"26800\"}}],\"schema_version\":\"1\"}",
+        "type": "text"
+      }
+    ],
+    "diagnostics": null,
+    "model": "claude-opus-5-5",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "inference_geo": "global",
+      "input_tokens": 5981,
+      "output_tokens": 1152,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard",
+      "speed": "standard"
+    }
+  },
+  "usage": {
+    "input_tokens": 5981,
+    "output_tokens": 1152,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0,
+    "thinking_tokens": 0
+  },
+  "provider_meta": {
+    "provider_host": "api.anthropic.com",
+    "model_id": "claude-opus-5-5",
+    "request_id": null
+  }
+}

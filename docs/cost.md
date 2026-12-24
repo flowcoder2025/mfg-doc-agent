@@ -117,7 +117,8 @@ estimate; whether the provider bills it at all was not verified.
 | WI-008 | Tuning run (a): the 8 tuning documents at both levels (16 reads), prompt v1, `max_long_edge` 2296, medium; plus one test call (0.167 USD) | (ledger) | (ledger) | 1.614 USD |
 | WI-008 | Tuning run (b): the same 16 reads with `max_long_edge` 1624 | (ledger) | (ledger) | 1.250 USD |
 | WI-008 | Demo reads: the six distinct page sets of the inbound demo scenes, both levels, with the tuned configuration (12 calls; `docs/REPLAY.md`) | (ledger) | (ledger) | 0.54 USD |
-| Total | ledger total on 2026-12-03, after the WI-008 demo reads (3.25 USD after the tuning runs) | | | 3.79 USD |
+| WI-014 | Demo reads: the page set of the outbound demo scene, both levels (2 calls; `docs/REPLAY.md`) | 11,962 | 2,304 | 0.09 USD |
+| Total | ledger total on 2026-12-24, after the WI-014 demo reads | | | 3.88 USD |
 
 ## Estimate for one read of the inbound development pack (WI-005)
 

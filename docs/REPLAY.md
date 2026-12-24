@@ -150,12 +150,17 @@ Otherwise the job fails as malformed.
 
 ## Stored records
 
-`tests/replay/` holds 12 records: the six distinct page sets of the five inbound
-demo scenes (`data/demo/`), clean and scan. The scenes name seven documents: the
+`tests/replay/` holds 14 records: the seven distinct page sets of the six demo
+scenes (`data/demo/`), clean and scan. The scenes name eight documents: the
 second document of the scene that uploads the same file again has the same bytes
-as the first, so it has the same key and uses the same record. They were read on 2026-12-03 with the
-tuned configuration `docs/external_tuned.json` (config ID `fbc754f8…` at that time, with
-contract 0.2.0; app commit `3d3b1e8`) by `mda extract-batch` and built with `python -m mda.replay_build`.
-Replaying them gives the same extraction results as those reads. The outbound scene
-(`scene-6`) has no record yet. Plan 5.2: WI-016
-replaces them with the responses of the frozen configuration.
+as the first, so it has the same key and uses the same record.
+
+| Scenes | Records | Read on | Config ID of `docs/external_tuned.json` | Contract | App commit |
+|---|---|---|---|---|---|
+| 1 to 5 (inbound) | 12 | 2026-12-03 | `fbc754f8…` | 0.2.0 | `3d3b1e8` |
+| 6 (outbound) | 2 | 2026-12-24 | `db928519…` | 0.3.0 | `e5b9d7c` |
+
+All were read by `mda extract-batch` and built with `python -m mda.replay_build`.
+Replaying the records gives the same extraction results as those reads. No test
+runs scene 6 yet (T-E2E 6 comes with the outbound flow, WI-015). Plan 5.2: WI-016
+replaces all 14 with the responses of the frozen configuration.
