@@ -1,5 +1,6 @@
-"""Extractor call sites and provider SDK imports (``tools/repo_rules/extract_call_sites.py``):
-the repository passes, honest code passes, planted violations are caught."""
+"""Extractor call sites, and imports of the provider SDK and the local model's packages
+(``tools/repo_rules/extract_call_sites.py``): the repository passes, honest code passes,
+planted violations are caught."""
 
 from pathlib import Path
 
@@ -10,6 +11,7 @@ from tools.repo_rules.common import REPO_ROOT
 
 CALL = extract_call_sites.CALL_SITE
 SDK = extract_call_sites.SDK_SITE
+RUNNER = extract_call_sites.RUNNER_SITE
 
 
 def test_repository_calls_extractors_only_in_the_job_layer() -> None:
@@ -17,12 +19,20 @@ def test_repository_calls_extractors_only_in_the_job_layer() -> None:
 
 
 def test_the_rules_have_something_to_find_in_the_repository() -> None:
-    """The two allowed places do what the rules are about (so a pass means
-    something): the job layer calls extract, the provider layer imports the SDK."""
+    """The three allowed places do what the rules are about (so a pass means something):
+    the job layer calls extract, the provider layer imports the SDK, the runner imports
+    the local model's packages."""
     jobs = (REPO_ROOT / CALL).read_text(encoding="utf-8")
     sdk = (REPO_ROOT / SDK).read_text(encoding="utf-8")
     assert extract_call_sites.check_source(jobs, "mda/web/views.py") != []
     assert extract_call_sites.check_source(sdk, "mda/extract/external.py") != []
+    runner = (REPO_ROOT / RUNNER).read_text(encoding="utf-8")
+    found = extract_call_sites.check_source(runner, "mda/extract/local.py")
+    assert {v.message.split(" ")[0].split(".")[0] for v in found} == {
+        "huggingface_hub",
+        "mlx",
+        "mlx_vlm",
+    }
 
 
 HONEST = [
@@ -31,6 +41,15 @@ HONEST = [
         "mda/extract/provider_anthropic.py",
         "import anthropic\nimport httpx2\nfrom anthropic.types import X\n",
     ),
+    (
+        "mda/extract/runner_mlx.py",
+        "import importlib\ndef load():\n    import mlx.core\n    import transformers\n"
+        "    return importlib.import_module('mlx_vlm.utils')\n",
+    ),
+    ("mda/config.py", "from mda.extract import runner_mlx\nx = runner_mlx.RUNNER\n"),
+    ("mda/config.py", "import importlib.metadata\nv = importlib.metadata.version('mlx')\n"),
+    ("mda/batch.py", "mlx = 'transformers'\nx = {'mlx_vlm': 1}\n"),
+    ("tests/test_x.py", "import mlx_vlm\n"),
     ("mda/extract/fake.py", "class F:\n    def extract(self, pages, opts):\n        return None\n"),
     ("mda/extract/__init__.py", "class E:\n    def extract(self, pages, opts) -> None: ...\n"),
     ("mda/config.py", "import mda.extract.fake\nx = mda.extract.fake.FakeExtractor()\n"),
@@ -75,6 +94,16 @@ PLANTED = [
     ("mda/web/x.py", "import importlib\ndef f(n):\n    return importlib.import_module(n)\n"),
     ("mda/web/x.py", "def f():\n    import anthropic\n    return anthropic\n"),
     ("scripts/y.py", "from httpx2 import Client\n"),
+    ("mda/extract/local.py", "import mlx\n"),
+    ("mda/extract/local.py", "import mlx.core as mx\n"),
+    ("mda/extract/local.py", "from mlx_vlm import load\n"),
+    ("mda/extract/local.py", "from mlx_vlm.generate import stream_generate\n"),
+    ("mda/config.py", "def f():\n    import transformers\n    return transformers\n"),
+    ("mda/web/x.py", "import importlib\nm = importlib.import_module('llguidance.hf')\n"),
+    ("scripts/x.py", "m = __import__('huggingface_hub')\n"),
+    ("mda/extract/provider_anthropic.py", "import huggingface_hub\n"),
+    ("mda/extract/runner_mlx.py", "import anthropic\n"),
+    ("mda/extract/runner_mlx.py", "import importlib\ndef f(n):\n    importlib.import_module(n)\n"),
 ]
 
 

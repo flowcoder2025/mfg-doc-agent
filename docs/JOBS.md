@@ -5,7 +5,8 @@ Plan 5.9 and the transitions of plan 4 that reading makes. Code:
 re-read, the worker), `mda/management/commands/worker.py`, `mda/batch.py` and
 `mda/cli.py` (`extract-batch`), `mda/rawfiles.py`, `mda/config.py`, `mda/cost.py`,
 `mda/extract/`. The replay store and the shared post-processing are in
-`docs/REPLAY.md`; the external extractor in `docs/EXTERNAL.md`; the cost ledger
+`docs/REPLAY.md`; the external extractor in `docs/EXTERNAL.md`; the local
+one in `docs/local.md`; the cost ledger
 in `docs/cost.md`.
 
 ## Upload
@@ -105,7 +106,7 @@ version, and `doc_type` choices of any version. The worker passes the last
 `python manage.py worker --config <file> [--once] [--poll SECONDS]`. As a
 management command it runs the system checks, so `MDA_SECRET_KEY` (or
 `MDA_DEBUG=1`) must be set. A configuration that does not load, or the external
-extractor without its key or cost ledger, ends it before any call with one line
+extractor without its key or cost ledger, or the local one without its packages or weights, ends it before any call with one line
 (`CommandError: not started: ...`) and exit code 1.
 
 1. It takes an exclusive `flock` on `<data folder>/worker.lock` without waiting.
@@ -170,7 +171,7 @@ One JSON object (`mdcontract.layout.read_config`).
 
 | Key | Value |
 |---|---|
-| `extractor` | required: `replay`, `fake` or `external` (the external extractor's keys, all required: docs/EXTERNAL.md) |
+| `extractor` | required: `replay`, `fake`, `external` or `local` (the keys of the last two, all required: docs/EXTERNAL.md, docs/local.md) |
 | `max_long_edge` | optional positive integer, default 2296; passed on as `ExtractOptions.max_long_edge` |
 | `prompt` | optional text, recorded only (`replay` and `fake`) |
 | `replay_dir` | `replay` only: the store folder, absolute or relative to the repository root; default `tests/replay` |
@@ -188,7 +189,8 @@ ensure_ascii=False, allow_nan=False)` encoded as UTF-8. The same content in
 another key order or layout gives the same ID; any changed value gives another.
 For the external extractor every item of plan 5.1 ("구성 ID에 드는 것") is a
 required key, and the runner and contract versions must equal the installed ones
-(docs/EXTERNAL.md), so the ID describes what runs.
+(docs/EXTERNAL.md), so the ID describes what runs. The same holds for the local
+extractor's packages, weights and quantization (docs/local.md).
 
 ## `mda extract-batch`
 
@@ -215,7 +217,9 @@ mda extract-batch <batch folder> --config <file> --out <folder>
   `ANTHROPIC_CUSTOM_HEADERS` or `ANTHROPIC_LOG` set, or with a ledger that is not
   set, not absolute, not an existing file, or does not open and read, it calls
   nothing, writes nothing and exits with 2
-  (`mda extract-batch: <what is wrong>; nothing called or written`). It sets up Django itself on a
+  (`mda extract-batch: <what is wrong>; nothing called or written`). The local
+  extractor needs neither variable; without its packages or weights the command ends
+  the same way. It sets up Django itself on a
   new temporary folder (from `TMPDIR`) for the database and the data folder,
   ignoring `MDA_DATA_DIR`, `MDA_DEBUG` and `DJANGO_SETTINGS_MODULE` from its
   environment, with a random secret key for the process; the system checks run
@@ -228,11 +232,12 @@ mda extract-batch <batch folder> --config <file> --out <folder>
   bench's input, and there is no failure kind for it.
 * `raw-<id>.json` (contract `RawResponses`, `mda/rawfiles.py`) holds, for every
   document, the provider's responses of its newest job: every call in order for
-  the external extractor (docs/EXTERNAL.md), one attempt with the job's outcome
+  the external and local extractors (docs/EXTERNAL.md, docs/local.md), one attempt with the job's outcome
   for the fake and replay extractors, none when no raw response was stored. No
   request, header or key. `mdcontract.layout.load_raw_responses` reads them.
 * `doc-<id>.json` comes from the stored state: review or not_target gives the
   newest extraction; read_failed gives the newest job's failure kind and detail.
+  `extract_stats` is filled for the local extractor only (docs/local.md).
   A bad answer for one document is that document's failure; it does not stop the
   batch. `run.json` holds command `extract_batch`, `config` (the file's
   content) and its `config_id`, `app_commit`, the contract version, no level and

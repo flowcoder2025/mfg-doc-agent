@@ -16,6 +16,23 @@ Every step runs even if an earlier one fails, and the script prints
 `CI FAILED: <steps>` and exits 1 at the end, or prints `CI OK`. Any runner calls
 this script and nothing else, so the steps cannot drift apart.
 
+### The local extra
+
+CI does not install the `local` extra (docs/local.md): on Linux it has nothing to install,
+and on macOS step 1 removes it. `uv sync --locked` makes the environment exactly the
+default one, so a machine that runs the local model needs
+`uv sync --locked --extra local` again after `scripts/ci.sh`. `uv run --locked` only adds
+what is missing and leaves an installed extra in place (both checked with uv 0.10.8).
+
+mypy, the tests and the license check pass with and without the extra. The tests of
+`tests/test_runner_mlx.py` that use the real processor are skipped, with the reason, where
+the extra or the downloaded snapshot is missing; run them with
+
+```sh
+uv sync --locked --extra local
+uv run --locked pytest tests/test_runner_mlx.py
+```
+
 ### The browser tests
 
 The tests marked `browser` (`tests/test_browser.py`, `docs/WEB.md`) drive the Chromium of the

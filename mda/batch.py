@@ -15,6 +15,9 @@ input and every page there is a PNG that fits the box.
 
 Each document also gets ``raw-<doc_id>.json`` (``mda.rawfiles``): the provider's
 responses of its newest job, every call in order, with no request, header or key.
+
+With the local extractor ``doc-<id>.json`` also holds how the read went
+(``read_stats``); with every other extractor ``extract_stats`` is null.
 """
 
 import contextlib
@@ -26,6 +29,7 @@ import subprocess
 import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import timedelta
 from pathlib import Path
 
 import mdcontract
@@ -35,6 +39,7 @@ from mdcontract.layout import batch_doc_dir, batch_docs, page_files
 from mdcontract.run import (
     RUN_FILE,
     DocOutput,
+    ExtractStats,
     Failure,
     PageHash,
     RawResponses,
@@ -44,7 +49,7 @@ from mdcontract.run import (
 )
 
 from mda.cli import OutputPathError, hold_off_sigterm, output_problem, output_target
-from mda.config import REPO_ROOT, AppConfig
+from mda.config import REPO_ROOT, AppConfig, ExtractorKind
 from mda.extract import Extractor
 from mda.jobs import data_dir, run_pending, upload, worker_lock
 from mda.models import Document, Extraction, Job, JobStatus, Page
@@ -136,6 +141,39 @@ def doc_raw_responses(ident: str, document: Document) -> RawResponses:
         return raw_responses(ident, job, data_dir())
     except (OSError, ValueError) as error:
         raise BatchError(f"{ident}: raw response file: {error}") from error
+
+
+# How mda.jobs marks a failed read whose raw response could not be written.
+RESPONSE_NOT_STORED = "(raw response not stored: "
+
+
+def _response_lost(job: Job) -> bool:
+    """The job made calls (it has their tokens, or says so) but has no raw response."""
+    if job.raw_response_path is not None:
+        return False
+    return job.usage is not None or RESPONSE_NOT_STORED in (job.failure_detail or "")
+
+
+def read_stats(ident: str, document: Document, config: AppConfig) -> ExtractStats | None:
+    """How the document's newest read went, for the local extractor only (``None`` for
+    every other one): the attempts of its raw response, and the wall time of its job,
+    model loading and re-asks included. A read that made no attempt (the limit passed
+    while the model was loading) has 0 calls. ``None`` too when the number of calls is
+    not known: a read cut off by a fault of this machine (``interrupted``: a page file
+    or the storing of the response or the result), or one whose response was not kept."""
+    if config.extractor is not ExtractorKind.LOCAL:
+        return None
+    job = Job.objects.filter(document=document).order_by("-id").first()
+    if job is None or job.started_at is None or job.finished_at is None:
+        raise BatchError(f"{ident}: no finished read job")
+    if job.failure_kind == FailureKind.INTERRUPTED.value or _response_lost(job):
+        return None
+    attempts = doc_raw_responses(ident, document).attempts
+    return ExtractStats(
+        first_response_ok=bool(attempts) and attempts[0].outcome == "success",
+        calls=len(attempts),
+        elapsed_ms=max(0, (job.finished_at - job.started_at) // timedelta(milliseconds=1)),
+    )
 
 
 def _remove_staging(staging: Path) -> str | None:
@@ -234,7 +272,9 @@ def run_extract_batch(
     hashes: list[PageHash] = []
     for doc in docs:
         document = Document.objects.get(pk=documents[doc.ident].pk)
-        outputs.append(doc_output(doc.ident, document))
+        stats = read_stats(doc.ident, document, config)
+        output = doc_output(doc.ident, document)
+        outputs.append(output.model_copy(update={"extract_stats": stats}))
         raws.append(doc_raw_responses(doc.ident, document))
         for page in Page.objects.filter(document=document).order_by("no"):
             hashes.append(PageHash(doc=doc.ident, page=page.no, sha256=page.sha256))

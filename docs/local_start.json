@@ -1,0 +1,25 @@
+{
+  "extractor": "local",
+  "runner": "mlx-vlm",
+  "runner_versions": {
+    "mlx-vlm": "0.8.0",
+    "mlx": "0.32.4",
+    "transformers": "5.24.0",
+    "llguidance": "1.9.1"
+  },
+  "model_id": "mlx-community/gemma-4-12B-it-4bit",
+  "weights_revision": "73bcf09092aa277861d5a191b989b666f7f32e8f",
+  "quantization": {
+    "bits": 4,
+    "group_size": 64,
+    "mode": "affine"
+  },
+  "prompt_version": "v2",
+  "local_prompt_version": "v1",
+  "max_long_edge": 2296,
+  "image_tokens": 1120,
+  "output_format": "json_schema",
+  "thinking": "off",
+  "max_tokens": 12000,
+  "contract_version": "0.3.0"
+}

@@ -22,7 +22,9 @@ state (``mda.master.load_master``), runs the steps in order and publishes the ru
   newest extraction or its read failure, its reconciliation
   (``mda.review_inputs.reconcile_document``: the decision snapshot of an approved or held
   document; none for a failed read, K26), the outcome of an approve or hold step, and every
-  purchase order line's remaining and over quantities from the ledger now (K15).
+  purchase order line's remaining and over quantities from the ledger now (K15). The
+  process step of a document the local extractor read also holds how the read went
+  (``mda.batch.read_stats``); ``extract_stats`` is null in every other step.
 * ``raw-<doc_id>.json`` (``RawResponses``, ``mda.rawfiles``, as ``extract-batch`` writes
   it) for every document the configured extractor read; none for a document given with
   ``--oracle``.
@@ -54,6 +56,7 @@ from mdcontract.layout import load_run_dir
 from mdcontract.run import (
     RUN_FILE,
     DocOutput,
+    ExtractStats,
     PageHash,
     RunInfo,
     RunOutput,
@@ -64,7 +67,7 @@ from mdcontract.run import (
 from mdcontract.run import Failure as ReadFailure
 from mdcontract.world import WorldFile
 
-from mda.batch import BatchError, doc_output, doc_raw_responses, publish
+from mda.batch import BatchError, doc_output, doc_raw_responses, publish, read_stats
 from mda.case_files import CaseFiles, OracleDoc
 from mda.config import AppConfig, ExtractorKind
 from mda.digest import page_list_sha256
@@ -258,11 +261,22 @@ def _read_output(doc: str, document: Document) -> DocOutput:
     return DocOutput(doc=doc, extraction=None, failure=failure)
 
 
+def _stats(run: _Run, doc: str) -> ExtractStats | None:
+    """How the read of a process step went; none for a document given with ``--oracle``."""
+    if run.files.oracle_for(doc) is not None:
+        return None
+    try:
+        return read_stats(doc, Document.objects.get(pk=run.documents[doc]), run.config)
+    except BatchError as error:
+        raise RunCaseError(str(error)) from error
+
+
 def _step_output(
     run: _Run,
     number: int,
     step: ProcessStep | ChooseStep | EditStep | ConfirmQtyStep | ApproveStep | HoldStep,
     outcome: ActionOutcome | None,
+    stats: ExtractStats | None = None,
 ) -> StepOutput:
     document = Document.objects.get(pk=run.documents[step.doc])
     try:
@@ -283,6 +297,7 @@ def _step_output(
             reconcile=reconciled,
             outcome=outcome,
             po_lines=po_line_states(master, allocated_sums(numbers)),
+            extract_stats=stats,
         )
     except ValueError as error:  # the contract's checks of a step (K26 and the rest)
         raise RunCaseError(
@@ -346,7 +361,8 @@ def run_case(
             match step:
                 case ProcessStep():
                     _process(run, step.doc)
-                    steps.append(_step_output(run, number, step, None))
+                    stats = _stats(run, step.doc)
+                    steps.append(_step_output(run, number, step, None, stats))
                 case ChooseStep() | EditStep() | ConfirmQtyStep():
                     _write(run, number, step)
                     steps.append(_step_output(run, number, step, None))

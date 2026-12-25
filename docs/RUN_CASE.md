@@ -255,6 +255,8 @@ folder, ignoring `MDA_DATA_DIR`, `MDA_DEBUG` and `DJANGO_SETTINGS_MODULE`, exact
    from the ledger after the step (`po_line_states`, K15). An approved or held document
    shows its newest extraction, or the failure of its newest job when it was held after a
    failed read.
+   `extract_stats` is filled in the process step of a document
+   the local extractor read (docs/local.md) and is null everywhere else.
 4. `run.json` (`RunInfo`): command `run_case`, the configuration's content and its
    `config_id`, `app_commit`, the contract version, `--level`, the case's `case_id`, the
    oracle mode (`none`, `all`, `before_last`) and every stored page's SHA-256 in document

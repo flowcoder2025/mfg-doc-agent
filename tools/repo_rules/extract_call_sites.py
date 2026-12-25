@@ -1,10 +1,13 @@
-"""Where extractors are called and where the provider SDK is imported (WI-008).
+"""Where extractors are called and where the provider SDK (WI-008) and the local model's
+packages (WI-017A) are imported.
 
 The cost ceiling and the cost ledger are kept by the read job layer around each
 extractor call (``mda/jobs.py``, docs/cost.md). A call made anywhere else would
 reach the provider without the check or the ledger line, and an import of the
 provider SDK outside the provider layer could make a call that no extractor makes.
-Two rules over the application's Python files: ``mda/``, ``scripts/`` and
+The local model's packages are missing where CI runs and can reach the network unless
+they are set offline before their first import, which one module does.
+Three rules over the application's Python files: ``mda/``, ``scripts/`` and
 ``manage.py``. Tests (``tests/``) and the structure tools (``tools/``) are not the
 application and are not read; neither is ``vendor/``.
 
@@ -18,6 +21,9 @@ C2  ``anthropic``, ``httpx2`` and ``httpx`` (and their submodules) are imported
     ``from ... import``, and ``importlib.import_module`` or ``__import__`` with a
     constant name. A dynamic import whose target is not a constant cannot be
     checked and is a violation too.
+C3  ``mlx``, ``mlx_vlm``, ``transformers``, ``llguidance`` and ``huggingface_hub`` (and
+    their submodules) are imported only in ``RUNNER_SITE``
+    (``mda/extract/runner_mlx.py``), in the same import forms as C2.
 
 What it does not see (code written to hide a call gets past it; the reviews look
 for that, this check does not): an ``extract`` reached by a name built at run time
@@ -49,6 +55,8 @@ from tools.repo_rules.common import (
 CALL_SITE = "mda/jobs.py"
 SDK_SITE = "mda/extract/provider_anthropic.py"
 SDK_MODULES = ("anthropic", "httpx2", "httpx")
+RUNNER_SITE = "mda/extract/runner_mlx.py"
+RUNNER_MODULES = ("mlx", "mlx_vlm", "transformers", "llguidance", "huggingface_hub")
 EXTRACT = "extract"
 EXTRACT_PACKAGE = "mda.extract"
 APP_PREFIXES = ("mda/", "scripts/")
@@ -83,7 +91,7 @@ def extract_reads(tree: ast.AST, aliases: dict[str, str]) -> list[int]:
 def check_source(
     source: str, rel: str, current: str = "", is_package: bool = False
 ) -> list[Violation]:
-    """C1 and C2 on one application file named ``rel`` (repository-relative)."""
+    """C1, C2 and C3 on one application file named ``rel`` (repository-relative)."""
     tree = ast.parse(source, filename=rel)
     aliases = import_aliases(tree, current=current, is_package=is_package)
     found: list[Violation] = []
@@ -94,18 +102,23 @@ def check_source(
                 " (it checks the cost ceiling and writes the ledger around the call)"
             )
             found.append(Violation(rel, line, msg))
-    if rel != SDK_SITE:
-        for ref in references(tree, current=current, is_package=is_package):
-            if ref.kind == "dynamic-unknown":
+    for ref in references(tree, current=current, is_package=is_package):
+        if ref.kind == "dynamic-unknown":
+            if rel != SDK_SITE:
                 msg = (
                     "a dynamic import whose target is not a constant;"
                     f" only {SDK_SITE} may import the provider SDK"
                 )
                 found.append(Violation(rel, ref.line, msg))
-            elif ref.kind in ("import", "dynamic-import") and any(
-                matches(ref.name, module) for module in SDK_MODULES
-            ):
+        elif ref.kind in ("import", "dynamic-import"):
+            if rel != SDK_SITE and any(matches(ref.name, m) for m in SDK_MODULES):
                 msg = f"{ref.name} is imported here; only {SDK_SITE} imports the provider SDK"
+                found.append(Violation(rel, ref.line, msg))
+            if rel != RUNNER_SITE and any(matches(ref.name, m) for m in RUNNER_MODULES):
+                msg = (
+                    f"{ref.name} is imported here; only {RUNNER_SITE} imports the local"
+                    " model's packages"
+                )
                 found.append(Violation(rel, ref.line, msg))
     return found
 

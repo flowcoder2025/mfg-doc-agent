@@ -28,7 +28,7 @@ content (docs/JOBS.md).
 
 There is no key for a secret or for a path of this machine: the content is
 recorded in `run.json` and is part of what is published. The weights and
-reduction items of plan 5.1 are the local extractor's (WI-017A).
+reduction items of plan 5.1 are the local extractor's (docs/local.md).
 
 The starting configuration of the tuning (prompt v1, the pack box, medium,
 16,000 output tokens) is `docs/external_start.json`; the frozen one, used for the

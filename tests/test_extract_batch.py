@@ -88,7 +88,9 @@ def check_run(out: Path, pages: dict[str, list[bytes]], config: dict[str, JsonVa
     # The last call of a document agrees with its doc file: success for an
     # extraction, the failure's kind for a failed read, except that a complete
     # answer stays success when the job failed after it for its own reasons (its
-    # cost or result could not be recorded).
+    # cost or result could not be recorded). The local extractor can also run out of time
+    # after an answer was refused and before it asks again: the read is a timeout, and the
+    # last call keeps its own kind, malformed.
     last = {r.doc: r.attempts[-1].outcome for r in raws if r.attempts}
     after_the_call = {FailureKind.PROVIDER_ERROR, FailureKind.INTERRUPTED}
     for doc in run.docs:
@@ -98,6 +100,8 @@ def check_run(out: Path, pages: dict[str, list[bytes]], config: dict[str, JsonVa
             assert last[doc.doc] == "success"
         elif last[doc.doc] == "success":
             assert doc.failure.kind in after_the_call
+        elif (config["extractor"], doc.failure.kind) == ("local", FailureKind.TIMEOUT):
+            assert last[doc.doc] in {"timeout", "malformed"}
         else:
             assert last[doc.doc] == doc.failure.kind
     return run

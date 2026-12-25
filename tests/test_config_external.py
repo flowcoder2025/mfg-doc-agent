@@ -235,7 +235,9 @@ def test_prompt_versions_are_frozen(version: str, digest: str) -> None:
 
 
 def test_every_prompt_file_is_frozen_and_named_by_version() -> None:
+    # The local extractor's own texts (local_*.md) are pinned in tests/test_config_local.py.
     names = sorted(p.name for p in external.PROMPTS_DIR.iterdir())
+    names = [name for name in names if not name.startswith("local_")]
     assert names == sorted(f"{v}.md" for v in FROZEN_PROMPTS)
 
 

@@ -326,7 +326,7 @@ class pattern; `:=` in a lambda's body (not the class's) passing; and
 Status: runs on real code since WI-007 (`ExtractOptions`, the replay and fake
 extractors, the shared post-processing in `mda/extract/`).
 
-## Extractor call sites and the provider SDK (WI-008)
+## Extractor call sites, the provider SDK and the local model's packages (WI-008, WI-017A)
 
 `tools/repo_rules/extract_call_sites.py`, `tests/structure/test_extract_call_sites.py`.
 The cost ceiling and ledger are kept by the read job layer around each extractor
@@ -342,14 +342,18 @@ the application's Python files only: `mda/`, `scripts/` and `manage.py` (tests,
   in `mda/extract/provider_anthropic.py`, by `import`, `from ... import`, or
   `importlib.import_module` / `__import__` with a constant name. A dynamic import
   whose target is not a constant is refused, since it cannot be checked.
+* C3: `mlx`, `mlx_vlm`, `transformers`, `llguidance` and `huggingface_hub` (and
+  their submodules) are imported only in `mda/extract/runner_mlx.py`, in the same
+  import forms as C2. They are missing where CI runs, and that module sets them
+  offline before their first import.
 * Honest code that must pass (tested first): the job layer's call, the provider
-  layer's imports, `def extract` methods, `import mda.extract.fake` and its use,
+  layer's and the runner's imports, `def extract` methods, `import mda.extract.fake` and its use,
   `from mda import extract`, `importlib.metadata.version("anthropic")` (a string,
   not an import), the words in docstrings, comments and other names, and tests
   and tools that call `extract` or import `httpx2`. Planted failures: calls,
   bound-method values, `getattr`, `functools.partial` of `extract` in other
   modules (also in the extractor package, `scripts/` and `manage.py`), and each
-  import form of the three packages elsewhere, inside a function too.
+  import form of the packages of C2 and C3 elsewhere, inside a function too.
 * Not seen (code written to hide a call gets past it; the reviews look for that):
   an `extract` reached by a name built at run time, through `getattr` or
   `import_module` under another name, `operator.attrgetter`,
@@ -358,7 +362,7 @@ the application's Python files only: `mda/`, `scripts/` and `manage.py` (tests,
   `_one_call`); the SDK's names re-exported by an allowed module; the SDK reached
   through an object handed over; a library method of the same name
   (`zipfile.ZipFile.extract` would be refused; none is used).
-* Status: runs on real code (one call site, one SDK module).
+* Status: runs on real code (one call site, one SDK module, one runner module).
 
 ## The screens and the database (WI-012)
 
@@ -599,7 +603,7 @@ real code.
   `[[not_installed]]` in
   `scripts/license_allowlist.toml` with its exact version, the SPDX license read
   from its metadata (judged, must be `ok`) and a reason. Today that list holds
-  the two Windows-only packages. Where such a package is installed, its own
+  the packages of other platforms and those of the `local` extra. Where such a package is installed, its own
   metadata decides and the entry is not used.
 * `forbidden` always fails. `unknown` fails unless `[[allow]]` names the
   distribution, its exact version and a reason. An entry of either list whose
@@ -611,9 +615,9 @@ real code.
   decided with the bench repository; its dependency (pydantic and what it pulls
   in) is judged like any other.
 * The `license` of a `[[not_installed]]` entry is transcribed by a person and
-  is not compared with real metadata on the platform where it is missing. When
-  the `[local]` extra arrives (WI-017A), run the check once on macOS with it
-  installed and keep the output in `docs/local.md`.
+  is not compared with real metadata on the platform where it is missing. The
+  `local` extra was checked on macOS with it installed (`docs/local.md`); do that
+  again when its versions change.
 * Status: runs on the real environment and lock.
 
 ## Bundled license texts (T-CON 4)

@@ -13,7 +13,10 @@
 # (platform markers, extras). "license" is the SPDX expression read from the
 # package's metadata; the checker requires it to judge ok.
 
-allow = []
+[[allow]]
+name = "scipy"
+version = "1.18.1"
+reason = "Local extra (mlx-vlm). Classifier 'License :: OSI Approved :: BSD License'; the License field is the BSD 3-clause text itself, more than one line, which the checker does not judge. LICENSE.txt in the wheel is that text followed by those of bundled libraries: the macOS arm64 wheel ships libgfortran and libgcc_s (GPL-3.0-or-later WITH GCC-exception-3.1, the runtime exception for programs built with GCC) and libquadmath (LGPL-2.1-or-later). This repository does not redistribute the wheel."
 
 [[not_installed]]
 name = "colorama"
@@ -32,3 +35,306 @@ name = "httpx2-jsfetch"
 version = "1.0"
 license = "BSD-3-Clause"
 reason = "Emscripten-only dependency of httpx2 (sys_platform == 'emscripten'), which anthropic uses. Wheel METADATA (hash as in uv.lock): License-Expression BSD-3-Clause; LICENSE.md is the BSD 3-clause text."
+
+# The local extra (docs/local.md) and what it brings, read from the macOS arm64 wheels
+# that uv.lock names. Judged from their own metadata where they are installed.
+
+[[not_installed]]
+name = "annotated-doc"
+version = "0.0.7"
+license = "MIT"
+reason = "Local extra, Apple silicon only (mlx-vlm). Wheel METADATA: License-Expression MIT; LICENSE is the MIT text."
+
+[[not_installed]]
+name = "certifi"
+version = "2026.11.20"
+license = "MPL-2.0"
+reason = "Local extra, Apple silicon only (mlx-vlm). Wheel METADATA: License MPL-2.0, classifier 'License :: OSI Approved :: Mozilla Public License 2.0 (MPL 2.0)'; LICENSE is the MPL 2.0 notice."
+
+[[not_installed]]
+name = "cffi"
+version = "2.1.1"
+license = "MIT-0"
+reason = "Local extra, Apple silicon only (mlx-vlm). Wheel METADATA: License-Expression MIT-0; LICENSE is the MIT-0 text."
+
+[[not_installed]]
+name = "charset-normalizer"
+version = "3.5.3"
+license = "MIT"
+reason = "Local extra, Apple silicon only (mlx-vlm). Wheel METADATA: License MIT; LICENSE is the MIT text."
+
+[[not_installed]]
+name = "click"
+version = "8.5.1"
+license = "BSD-3-Clause"
+reason = "Local extra, Apple silicon only (mlx-vlm). Wheel METADATA: License-Expression BSD-3-Clause; LICENSE.txt is the BSD 3-clause text."
+
+[[not_installed]]
+name = "cryptography"
+version = "51.0.1"
+license = "Apache-2.0 OR BSD-3-Clause"
+reason = "Local extra, Apple silicon only (mlx-vlm). Wheel METADATA: License-Expression Apache-2.0 OR BSD-3-Clause; LICENSE offers either of LICENSE.APACHE (Apache 2.0 text) and LICENSE.BSD (BSD 3-clause text)."
+
+[[not_installed]]
+name = "datasets"
+version = "5.2.0"
+license = "Apache-2.0"
+reason = "Local extra, Apple silicon only (mlx-vlm). Wheel METADATA: License Apache 2.0, classifier 'License :: OSI Approved :: Apache Software License'; LICENSE is the Apache 2.0 text."
+
+[[not_installed]]
+name = "dill"
+version = "0.4.1"
+license = "BSD-3-Clause"
+reason = "Local extra, Apple silicon only (mlx-vlm). Wheel METADATA: License BSD-3-Clause, classifier 'License :: OSI Approved :: BSD License'; LICENSE is the BSD 3-clause text."
+
+[[not_installed]]
+name = "fastapi"
+version = "0.168.4"
+license = "MIT"
+reason = "Local extra, Apple silicon only (mlx-vlm). Wheel METADATA: License-Expression MIT; LICENSE is the MIT text."
+
+[[not_installed]]
+name = "filelock"
+version = "4.7.0"
+license = "MIT"
+reason = "Local extra, Apple silicon only (mlx-vlm). Wheel METADATA: License-Expression MIT; LICENSE is the MIT text."
+
+[[not_installed]]
+name = "fsspec"
+version = "2026.9.0"
+license = "BSD-3-Clause"
+reason = "Local extra, Apple silicon only (mlx-vlm). Wheel METADATA: License-Expression BSD-3-Clause; LICENSE is the BSD 3-clause text."
+
+[[not_installed]]
+name = "hf-xet"
+version = "1.8.2"
+license = "Apache-2.0"
+reason = "Local extra, Apple silicon only (mlx-vlm). Wheel METADATA: License-Expression Apache-2.0; LICENSE is the Apache 2.0 text."
+
+[[not_installed]]
+name = "httpcore"
+version = "1.0.9"
+license = "BSD-3-Clause"
+reason = "Local extra, Apple silicon only (mlx-vlm). Wheel METADATA: License-Expression BSD-3-Clause; LICENSE.md is the BSD 3-clause text."
+
+[[not_installed]]
+name = "httpx"
+version = "0.29.0"
+license = "BSD-3-Clause"
+reason = "Local extra, Apple silicon only (mlx-vlm). Wheel METADATA: License-Expression BSD-3-Clause; LICENSE.md is the BSD 3-clause text."
+
+[[not_installed]]
+name = "huggingface-hub"
+version = "2.8.0"
+license = "Apache-2.0"
+reason = "Local extra, Apple silicon only (mlx-vlm). Wheel METADATA: License Apache-2.0, classifier 'License :: OSI Approved :: Apache Software License'; LICENSE is the Apache 2.0 text."
+
+[[not_installed]]
+name = "jinja2"
+version = "3.1.6"
+license = "BSD-3-Clause"
+reason = "Local extra, Apple silicon only (mlx-vlm). Wheel METADATA: classifier 'License :: OSI Approved :: BSD License'; LICENSE.txt is the BSD 3-clause text."
+
+[[not_installed]]
+name = "llguidance"
+version = "1.9.1"
+license = "MIT"
+reason = "Local extra, Apple silicon only (mlx-vlm). Wheel METADATA: License-Expression MIT; LICENSE is the MIT text."
+
+[[not_installed]]
+name = "markdown-it-py"
+version = "4.4.0"
+license = "MIT"
+reason = "Local extra, Apple silicon only (mlx-vlm). Wheel METADATA: classifier 'License :: OSI Approved :: MIT License'; LICENSE is the MIT text; LICENSE.markdown-it is the MIT text."
+
+[[not_installed]]
+name = "markupsafe"
+version = "3.0.4"
+license = "BSD-3-Clause"
+reason = "Local extra, Apple silicon only (mlx-vlm). Wheel METADATA: License-Expression BSD-3-Clause; LICENSE.txt is the BSD 3-clause text."
+
+[[not_installed]]
+name = "mdurl"
+version = "0.1.2"
+license = "MIT"
+reason = "Local extra, Apple silicon only (mlx-vlm). Wheel METADATA: classifier 'License :: OSI Approved :: MIT License'; LICENSE is the MIT text."
+
+[[not_installed]]
+name = "miniaudio"
+version = "1.73"
+license = "MIT"
+reason = "Local extra, Apple silicon only (mlx-vlm). Wheel METADATA: License-Expression MIT; LICENSE is the MIT text."
+
+[[not_installed]]
+name = "mlx"
+version = "0.32.4"
+license = "MIT"
+reason = "Local extra, Apple silicon only (mlx-vlm). Wheel METADATA: License MIT; LICENSE is the MIT text."
+
+[[not_installed]]
+name = "mlx-audio"
+version = "0.6.13"
+license = "MIT"
+reason = "Local extra, Apple silicon only (mlx-vlm). Wheel METADATA: License-Expression MIT; LICENSE is the MIT text."
+
+[[not_installed]]
+name = "mlx-metal"
+version = "0.32.4"
+license = "MIT"
+reason = "Local extra, Apple silicon only (mlx-vlm). Wheel METADATA: License MIT; LICENSE is the MIT text."
+
+[[not_installed]]
+name = "mlx-vlm"
+version = "0.8.0"
+license = "MIT"
+reason = "Local extra, Apple silicon only (mlx-vlm). Wheel METADATA: License MIT, classifier 'License :: OSI Approved :: MIT License'; LICENSE is the MIT text."
+
+[[not_installed]]
+name = "multiprocess"
+version = "0.70.19"
+license = "BSD-3-Clause"
+reason = "Local extra, Apple silicon only (mlx-vlm). Wheel METADATA: License BSD-3-Clause, classifier 'License :: OSI Approved :: BSD License'; COPYING is the BSD 3-clause text; LICENSE is the BSD 3-clause text."
+
+[[not_installed]]
+name = "numpy"
+version = "2.5.5"
+license = "BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0"
+reason = "Local extra, Apple silicon only (mlx-vlm). Wheel METADATA: License-Expression BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0; LICENSE.txt is the BSD 3-clause text followed by those of bundled parts. It also names OpenBLAS and the GCC runtime library; the macOS arm64 wheel holds neither (no numpy/.dylibs folder)."
+
+[[not_installed]]
+name = "opencv-python"
+version = "5.1.0.95"
+license = "Apache-2.0"
+reason = "Local extra, Apple silicon only (mlx-vlm). Wheel METADATA: License Apache 2.0, classifier 'License :: OSI Approved :: Apache Software License'; LICENSE.txt is the MIT text (the packaging scripts) and LICENSE-3RD-PARTY.txt starts with the Apache 2.0 text (OpenCV). The macOS arm64 wheel also ships shared libraries, FFmpeg among them (LGPL-2.1, built without --enable-gpl), with the LGPL 2.1 text in LICENSE-3RD-PARTY.txt; this repository does not redistribute the wheel."
+
+[[not_installed]]
+name = "pandas"
+version = "3.1.2"
+license = "BSD-3-Clause"
+reason = "Local extra, Apple silicon only (mlx-vlm). Wheel METADATA: License-Expression BSD-3-Clause; LICENSE is the BSD 3-clause text."
+
+[[not_installed]]
+name = "pyarrow"
+version = "27.0.0"
+license = "Apache-2.0"
+reason = "Local extra, Apple silicon only (mlx-vlm). Wheel METADATA: License-Expression Apache-2.0; LICENSE.txt is the Apache 2.0 text followed by the permissive ones of bundled libraries."
+
+[[not_installed]]
+name = "pycparser"
+version = "3.12"
+license = "BSD-3-Clause"
+reason = "Local extra, Apple silicon only (mlx-vlm). Wheel METADATA: License-Expression BSD-3-Clause; LICENSE is the BSD 3-clause text."
+
+[[not_installed]]
+name = "python-dateutil"
+version = "4.0.0"
+license = "BSD-3-Clause"
+reason = "Local extra, Apple silicon only (mlx-vlm). Wheel METADATA: License-Expression BSD-3-Clause; LICENSE is the BSD 3-clause text."
+
+[[not_installed]]
+name = "python-multipart"
+version = "0.0.37"
+license = "Apache-2.0"
+reason = "Local extra, Apple silicon only (mlx-vlm). Wheel METADATA: License-Expression Apache-2.0; LICENSE.txt is the Apache 2.0 text."
+
+[[not_installed]]
+name = "regex"
+version = "2026.12.23"
+license = "Apache-2.0 AND CNRI-Python"
+reason = "Local extra, Apple silicon only (mlx-vlm). Wheel METADATA: License-Expression Apache-2.0 AND CNRI-Python; LICENSE.txt is the Apache 2.0 and CNRI Python text."
+
+[[not_installed]]
+name = "requests"
+version = "2.34.2"
+license = "Apache-2.0"
+reason = "Local extra, Apple silicon only (mlx-vlm). Wheel METADATA: License Apache-2.0, classifier 'License :: OSI Approved :: Apache Software License'; LICENSE is the Apache 2.0 text."
+
+[[not_installed]]
+name = "rich"
+version = "15.0.0"
+license = "MIT"
+reason = "Local extra, Apple silicon only (mlx-vlm). Wheel METADATA: License MIT, classifier 'License :: OSI Approved :: MIT License'; LICENSE is the MIT text."
+
+[[not_installed]]
+name = "safetensors"
+version = "0.8.0"
+license = "Apache-2.0"
+reason = "Local extra, Apple silicon only (mlx-vlm). Wheel METADATA: classifier 'License :: OSI Approved :: Apache Software License'; LICENSE is the Apache 2.0 text."
+
+[[not_installed]]
+name = "scipy"
+version = "1.18.1"
+license = "BSD-3-Clause"
+reason = "Local extra, Apple silicon only (mlx-vlm). Wheel METADATA: License holds the BSD 3-clause text, classifier 'License :: OSI Approved :: BSD License'; LICENSE.txt is the BSD 3-clause text followed by those of bundled libraries. The macOS arm64 wheel also ships GCC runtime libraries under scipy/.dylibs, named in LICENSE.txt: libgfortran and libgcc_s (GPL-3.0-or-later WITH GCC-exception-3.1, the runtime exception for programs built with GCC) and libquadmath (LGPL-2.1-or-later); this repository does not redistribute the wheel."
+
+[[not_installed]]
+name = "sentencepiece"
+version = "0.2.3"
+license = "Apache-2.0"
+reason = "Local extra, Apple silicon only (mlx-vlm). Wheel METADATA: License-Expression Apache-2.0; the wheel holds no license file, so only the metadata was read."
+
+[[not_installed]]
+name = "shellingham"
+version = "1.5.4"
+license = "ISC"
+reason = "Local extra, Apple silicon only (mlx-vlm). Wheel METADATA: License ISC License, classifier 'License :: OSI Approved :: ISC License (ISCL)'; LICENSE is the ISC text."
+
+[[not_installed]]
+name = "sounddevice"
+version = "0.5.6"
+license = "MIT"
+reason = "Local extra, Apple silicon only (mlx-vlm). Wheel METADATA: License-Expression MIT; LICENSE is the MIT text."
+
+[[not_installed]]
+name = "starlette"
+version = "1.11.2"
+license = "BSD-3-Clause"
+reason = "Local extra, Apple silicon only (mlx-vlm). Wheel METADATA: License-Expression BSD-3-Clause; LICENSE.md is the BSD 3-clause text."
+
+[[not_installed]]
+name = "tokenizers"
+version = "0.23.3"
+license = "Apache-2.0"
+reason = "Local extra, Apple silicon only (mlx-vlm). Wheel METADATA: classifier 'License :: OSI Approved :: Apache Software License'; the wheel holds no license file, so only the metadata was read."
+
+[[not_installed]]
+name = "tqdm"
+version = "4.70.2"
+license = "MPL-2.0 AND MIT"
+reason = "Local extra, Apple silicon only (mlx-vlm). Wheel METADATA: License MPL-2.0 AND MIT; LICENCE holds the MPL 2.0 notice and the MIT text."
+
+[[not_installed]]
+name = "transformers"
+version = "5.24.0"
+license = "Apache-2.0"
+reason = "Local extra, Apple silicon only (mlx-vlm). Wheel METADATA: License Apache 2.0 License; LICENSE is the Apache 2.0 text."
+
+[[not_installed]]
+name = "typer"
+version = "0.29.5"
+license = "MIT"
+reason = "Local extra, Apple silicon only (mlx-vlm). Wheel METADATA: License-Expression MIT; LICENSE is the MIT text."
+
+[[not_installed]]
+name = "urllib3"
+version = "2.8.1"
+license = "MIT"
+reason = "Local extra, Apple silicon only (mlx-vlm). Wheel METADATA: License-Expression MIT; LICENSE.txt is the MIT text."
+
+[[not_installed]]
+name = "uvicorn"
+version = "0.58.0"
+license = "BSD-3-Clause"
+reason = "Local extra, Apple silicon only (mlx-vlm). Wheel METADATA: License-Expression BSD-3-Clause; LICENSE.md is the BSD 3-clause text."
+
+[[not_installed]]
+name = "websockets"
+version = "17.4"
+license = "BSD-3-Clause"
+reason = "Local extra, Apple silicon only (mlx-vlm). Wheel METADATA: License-Expression BSD-3-Clause; LICENSE is the BSD 3-clause text."
+
+[[not_installed]]
+name = "xxhash"
+version = "4.1.0"
+license = "BSD-2-Clause"
+reason = "Local extra, Apple silicon only (mlx-vlm). Wheel METADATA: License BSD-2-Clause; LICENSE is the BSD 2-clause text."

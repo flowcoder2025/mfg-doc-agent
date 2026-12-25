@@ -6,17 +6,18 @@
 
 ## 지금 들어 있는 것
 
-뼈대와 도구, 구조 검사, 읽기 작업의 수명(올리기, 쪽 그림, 읽기 작업과 일꾼, 재생 추출기와 가짜 추출기, `mda extract-batch`), 값 다듬기와 검산, 대조 규칙(입고와 수주의 규칙과 요약, `reconcile.py`는 순수 함수), 외부 추출기(Anthropic API, 구성 키와 지시문 v1·v2, 그림 크기 손잡이, 제한 시간)와 비용 장부(읽기 작업 층의 상한 검사, 저장소 밖의 JSONL 파일 하나), 기준 데이터 적재(`mda load-master`), 고친 값·고른 것·확정 수량을 쓰는 함수, 승인과 보류(`ledger.py`: 배분 기록, 결정 스냅샷, DB 트리거), 사례 실행(`mda run-case`의 모든 걸음), 화면(로그인, 문서함과 올리기, 검토, 승인과 보류, 다시 읽기), 승인한 문서의 CSV 내보내기(입고 확인 초안과 수주 등록 초안)까지다. 로컬 추출기는 아직 없다. 외부 구성은 `docs/external_v2.json`(지시문 v2)으로 굳혔다(WI-016, `docs/extract_tuning.md`). 재생 기록(`tests/replay/`)도 이 구성으로 읽은 것이다. 입고 중간 측정(WI-013)은 v1로 읽었다.
+뼈대와 도구, 구조 검사, 읽기 작업의 수명(올리기, 쪽 그림, 읽기 작업과 일꾼, 재생 추출기와 가짜 추출기, `mda extract-batch`), 값 다듬기와 검산, 대조 규칙(입고와 수주의 규칙과 요약, `reconcile.py`는 순수 함수), 외부 추출기(Anthropic API, 구성 키와 지시문 v1·v2, 그림 크기 손잡이, 제한 시간)와 비용 장부(읽기 작업 층의 상한 검사, 저장소 밖의 JSONL 파일 하나), 기준 데이터 적재(`mda load-master`), 고친 값·고른 것·확정 수량을 쓰는 함수, 승인과 보류(`ledger.py`: 배분 기록, 결정 스냅샷, DB 트리거), 사례 실행(`mda run-case`의 모든 걸음), 화면(로그인, 문서함과 올리기, 검토, 승인과 보류, 다시 읽기), 승인한 문서의 CSV 내보내기(입고 확인 초안과 수주 등록 초안)까지다. 로컬 추출기(Apple silicon의 MLX로 도는 모델, `local` extra, `docs/local.md`)는 코드까지 있고 측정은 아직이다. 외부 구성은 `docs/external_v2.json`(지시문 v2)으로 굳혔다(WI-016, `docs/extract_tuning.md`). 재생 기록(`tests/replay/`)도 이 구성으로 읽은 것이다. 입고 중간 측정(WI-013)은 v1로 읽었다.
 
 | 자리 | 내용 |
 |---|---|
-| `mda/` | Django 프로젝트(설정 `mda/settings.py`). 문서와 처리, 기준 데이터 테이블 `models.py`, 올리기와 쪽 그림 `pages.py`, 읽기 작업과 일꾼 `jobs.py`(관리 명령 `manage.py worker`, 비용 상한 검사와 장부 쓰기), 구성 파일 `config.py`, 비용 장부 `cost.py`, 일괄 읽기 `batch.py`와 원래 응답 파일 `rawfiles.py`, 재생 기록 짓기 `replay_build.py`, 추출기 `extract/`(외부, 재생, 가짜, 공통 뒤처리, 지시문 `prompts/`), 값 다듬기 `normalize.py`, 검산 `checks.py`, 대조 규칙 `reconcile.py`(입력 값 형 `reconcile_inputs.py`, 직렬화 `canonical.py`), 기준 데이터 `master.py`, 값 쓰기 `review_writes.py`, DB에서 대조 입력 짓기 `review_inputs.py`, 승인과 보류 `ledger.py`, 사례 실행 `run_case.py`와 `case_files.py`, `mda` 명령의 SIGTERM 처리 `sigterm.py`, 화면이 읽는 것 `screens.py`, 입고와 수주의 CSV `exports.py`와 수주 줄의 계산 `exports_draft.py`(화면도 쓴다), 코드의 한국어 이름 `labels.py`, 화면 `web/`(뷰, 템플릿, 스타일과 스크립트 파일 하나씩)과 `urls.py` |
+| `mda/` | Django 프로젝트(설정 `mda/settings.py`). 문서와 처리, 기준 데이터 테이블 `models.py`, 올리기와 쪽 그림 `pages.py`, 읽기 작업과 일꾼 `jobs.py`(관리 명령 `manage.py worker`, 비용 상한 검사와 장부 쓰기), 구성 파일 `config.py`, 비용 장부 `cost.py`, 일괄 읽기 `batch.py`와 원래 응답 파일 `rawfiles.py`, 재생 기록 짓기 `replay_build.py`, 추출기 `extract/`(외부, 로컬, 재생, 가짜, 공통 뒤처리, 지시문 `prompts/`), 값 다듬기 `normalize.py`, 검산 `checks.py`, 대조 규칙 `reconcile.py`(입력 값 형 `reconcile_inputs.py`, 직렬화 `canonical.py`), 기준 데이터 `master.py`, 값 쓰기 `review_writes.py`, DB에서 대조 입력 짓기 `review_inputs.py`, 승인과 보류 `ledger.py`, 사례 실행 `run_case.py`와 `case_files.py`, `mda` 명령의 SIGTERM 처리 `sigterm.py`, 화면이 읽는 것 `screens.py`, 입고와 수주의 CSV `exports.py`와 수주 줄의 계산 `exports_draft.py`(화면도 쓴다), 코드의 한국어 이름 `labels.py`, 화면 `web/`(뷰, 템플릿, 스타일과 스크립트 파일 하나씩)과 `urls.py` |
 | `mda/cli.py` | `mda` 명령. `--version`, `extract-batch`(`docs/JOBS.md`), `load-master`, `run-case`(`docs/RUN_CASE.md`) |
 | `tools/sync_contract.py` | 묶음 저장소의 계약 폴더를 `vendor/contract/`로 복사하고 해시를 `vendor/contract.lock.json`에 적는 명령. `--check`는 비교만 한다 |
 | `tools/repo_rules/` | 구조 검사 함수들. 기준은 `docs/CHECKS.md` |
 | `mda/apps.py` | 앱 설정과 시스템 검사(`mda.E001`: 개발용 비밀 키는 디버그 모드에서만) |
 | `scripts/ci.sh` | CI의 단 하나의 정본. `docs/CI.md` |
 | `scripts/ci_docker.sh` | 같은 CI를 리눅스 컨테이너에서 돌린다 |
+| `scripts/check_local_offline.sh` | 네트워크를 끊고 로컬 추출기로 문서 한 건을 읽어 본다(macOS 전용, CI에서 돌지 않는다) |
 | `scripts/check_licenses.py` | 설치된 의존성에 AGPL, GPL, SSPL이 없는지 본다 |
 | `tests/` | 단위 시험, SQLite 설정 시험, 구조 검사 |
 | `data/world/`, `data/dev/`, `data/demo/`, `tests/replay/` | 합성 데이터. 묶음 저장소에서 복사한 기준 데이터와 개발용 쪽 그림, 묶음의 사례로 만든 시연 장면 여섯의 입력(`data/README.md`), 시연 장면의 쪽 그림을 외부 추출기로 읽어 저장한 재생용 응답(`docs/REPLAY.md`) |
@@ -63,6 +64,7 @@ uv run python manage.py runserver --noreload      # 다른 셸에서
 - `docs/REPLAY.md`: 재생 추출기의 저장 꼴과 열쇠, 추출의 공통 뒤처리, 외부 실행에서 재생 기록 짓기
 - `docs/RECONCILE.md`: 대조 함수 `reconcile`의 입력 값 형과 채우는 곳, 입력 해시와 digest, 갈래별 결과, RULES.md를 더 좁게 읽은 곳
 - `docs/EXTERNAL.md`: 외부 추출기의 구성 키, 환경 변수, 요청과 응답, 그림 크기, 제한 시간, 원래 응답
+- `docs/local.md`: 로컬 추출기의 설치와 가중치 받기, 구성 키, 다시 묻기, 꼴 강제, 그림 토큰 확인, 시간 한도, 통계, 오프라인 확인
 - `docs/cost.md`: 단가, 비용 장부의 꼴과 상한 검사, 비용 추정과 쓴 돈
 - `docs/extract_tuning.md`: 손잡이 셋(그림 크기, 생각 깊이, 지시문)을 조정용 표본으로 고르는 절차와 결과
 - `docs/RUN_CASE.md`: 기준 데이터 테이블과 `mda load-master`, 고친 값·고른 것·확정 수량을 쓰는 함수, DB에서 짓는 `ledger`와 `prior`, `mda run-case`(종료 코드, 걸음, `--oracle`을 넣는 길)
