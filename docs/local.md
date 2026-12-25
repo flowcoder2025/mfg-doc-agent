@@ -143,13 +143,13 @@ the model. After an exception it holds `error`, the exception's type. No prompt 
 or path is in it.
 
 `extract_stats` (contract `ExtractStats`) is filled for this extractor only:
-`first_response_ok` (the first answer passed the checks), `calls` (the number of attempts;
-one refused before it generated anything, because the image tokens do not match, counts too;
-0 when loading used up the limit) and `elapsed_ms` (the job's wall time, from its start to its recorded
-end). It is in `doc-<id>.json` of `extract-batch`, and in `run-case` in the process step of
-a document the model read; everywhere else it is null. It is null as well when the number
-of calls is not known: a fault of this machine cut the read off (`interrupted`: a page file
-that cannot be read, a response or a result that cannot be stored), or the raw response of
+`first_response_ok` (the first answer passed the checks), `calls` (the number of attempts; one
+refused before it generated anything, because the image tokens do not match, counts too; 0 when
+loading used up the limit) and `elapsed_ms` (the job's wall time, from its start to its
+recorded end). It is in `doc-<id>.json` of `extract-batch`, and in `run-case` in the process
+step of a document the model read; everywhere else it is null. It is null as well when the
+number of calls is not known: a fault of this machine cut the read off (`interrupted`: a page
+file that cannot be read, a response or a result that cannot be stored), or the raw response of
 a failed read could not be stored.
 
 ## Offline
@@ -182,8 +182,109 @@ does not redistribute them. The reasons are in `scripts/license_allowlist.toml`.
 
 ## Measurement
 
-The coordinating session fills this in.
+2026-12-25, `docs/local_start.json` (configuration ID `b3f7fb056499...`), this repository at
+`1523a38`, on an Apple M4 with 24 GB of memory (macOS 27.0.1) that also runs other services.
+The bench's measurement command read the tuning sample of the development pack (12
+documents: 8 inbound, 4 purchase orders), one process per level. Every document was read
+once. The rules of the decision below were written down before the first scored read.
+
+| | clean | scan |
+|---|---|---|
+| Run | `20261225T114541Z-uf8l2i` | `20261225T122925Z-ywfllf` |
+| Documents read into an extraction | 12 of 12 | 12 of 12 |
+| First answer passed the checks | 12 of 12 | 12 of 12 |
+| Loading the model | 12.0 s | 12.0 s |
+| Time of a document with 2 lines (8 documents) | 110 to 123 s | 109 to 125 s |
+| 11, 13, 15 and 18 lines (one document each) | 337, 387, 431, 515 s | 337, 407, 436, 518 s |
+| Longest document, loading added | 527 s | 530 s |
+| Most output tokens of an answer (limit 12,000) | 5,700 | 5,701 |
+| Largest MLX peak memory | 9.98 GB | 9.98 GB |
+
+The time is `elapsed_ms`; in each run it holds the loading for the first document only (the one
+with 15 lines). Every page was 1,624 x 2,296 and went into the model as 1,344 x 1,872, 1,092
+image tokens: **the runner scales the pages down**, also at the largest `image_tokens`. The
+runs started with 713 and 734 MB of swap in use, memory pressure normal and a load average of
+2.2 and 2.6. Swap grew by at most 22 MB, pressure reached "warn" and never "critical", and the
+load rose to 8.
+
+No answer reached the output limit or the time limit, and re-asking was never needed. So
+whether attempts 2 and 3 repair an answer of this model, and what they cost in time and memory,
+was not measured here; in the trial of docs/spike.md, without a forced shape and with another
+way of re-asking, a re-ask took MLX to 13.0 GB. **A re-ask of the longest document does not fit
+into the 900 s**: one answer of 18 lines takes 515 s, two take more than 1,030 s. For it the
+first answer is in effect the only one. With 15 lines two answers would come close to the
+limit.
+
+**The machine needs free memory.** A first trial on the same day was stopped by its memory
+guard before the first token: a system process held 27 GB, 14.0 GB of swap were in use at the
+start, and swap grew by 7.2 GB. This is recorded as short of resources, not as a failure of the
+model. The process was restarted, and everything reported here ran after that.
+
+**Accuracy** (not a condition of the decision; the counts of the bench's scorecard, both levels
+together, synthetic documents):
+
+| | Fields | Count |
+|---|---|---|
+| Printed values read right | 1,232 | 1,144 |
+| Wrong value | 1,232 | 80 |
+| Missed | 1,232 | 8 |
+| Invented in an empty place | 224 | 16 |
+
+No line was missed or invented. Dates, document numbers, item codes, units, quantities, unit
+prices, line amounts, remarks, tax and grand totals were right wherever they are printed. Wrong
+values: buyer name 24 of 24, supplier name 15 of 24, item name 22 of 146, purchase order number
+8 of 16, the two registration numbers 6 of 40 (below), supply amount 2 of 10, delivery place 2
+of 16, spec 1 of 146. Missed: spec 8 of 146. Invented: item code 10 of 12 empty places, unit
+price 4 of 8, supply amount 2 of 14. The frozen external configuration had a sum of 2 on the
+same 24 reads (docs/extract_tuning.md, prompt v2); this one has 104.
+
+Two mistakes are not misread characters but values in the wrong place:
+
+* **Supplier and buyer swapped**, name and registration number, in 3 of the 8 reads of purchase
+  orders (`h8wk3` at both levels, `vtq92` at the scan level). All 6 wrong registration numbers come
+  from this: the numbers themselves were read right.
+* The spec put into the empty item code, on all lines of `h8wk3` and `vtq92` at both levels. These
+  are the 8 missed specs and 8 of the 10 invented item codes.
+
+A trial before this one, not scored and made with a throwaway script, read three clean
+documents while the image tokens were silently at 280 ("Image tokens" above); two of them were
+read again with 1,120. The differences to the printed values went from 8 to 3 of 28 fields and
+from 43 to 9 of 156. `image_tokens` had been set to the largest value before that, because the
+default scales a page to 672 pixels in width; it was not chosen by these numbers.
+
+**Offline (T-LOCAL 2).** `sh scripts/check_local_offline.sh docs/local_start.json <folder> 2sm8g`
+at `1523a38`: the four controls came out as written, and the document (15 lines) was read into
+an extraction in 433 s with one call. The answer was the same text as in the clean run above and
+in an earlier offline run.
+
+A machine with 48 GB of memory was not measured: it could not be reached on 2026-12-25. One
+more try is planned for the next day (plan 5.11).
 
 ## Decision
 
-The coordinating session fills this in.
+**The first candidate works** (plan 5.11), so the second one was not downloaded. The local
+configuration of the comparison (WI-017) is `docs/local_start.json`, on the machine above.
+
+| Condition of the plan | Measured as | Result |
+|---|---|---|
+| Code and weights may be used commercially | the packages: `scripts/check_licenses.py`; the weights: see below | met |
+| Runs to the end on one of the machines at hand | the M4 with 24 GB, with memory free (above) | met |
+| Runs without a network once downloaded | T-LOCAL 2 with its controls | met |
+| At least 6 of the 8 documents of the tuning sample give an answer of the right shape, two re-asks allowed | the 8 inbound documents, at the clean and at the scan level separately; the 4 purchase orders are reported and not counted | 8 of 8 and 8 of 8 (purchase orders 4 of 4 and 4 of 4) |
+| A document ends within 15 minutes, loading and re-asks included | `elapsed_ms`, with the loading time added where it is not in it | longest 530 s; no re-ask occurred |
+
+The shape condition is weak evidence for the model, because a grammar forces the shape. What
+the numbers show is that every answer was complete, passed the semantic checks and came in time.
+
+**License of the weights.** The original model `google/gemma-4-12B-it` is published under
+Apache-2.0. The card of the converted weights (`mlx-community/gemma-4-12B-it-4bit`, revision
+`73bcf090...`) names neither a license nor the original. They were traced by content: of the
+344 tensors the conversion left unquantized (about 19 MB of 6.77 GB), 80 small ones (about 0.4
+MB) were compared, 24 by the coordinating session and 60 drawn at random by a reviewer, 4 of
+them in both, and all are byte for byte those of the original (revision `43c9d014...`). What
+does not match or cannot be compared: the quantized tensors cannot be compared by bytes;
+`tokenizer.json`, `tokenizer_config.json`, `chat_template.jinja` and `processor_config.json`
+differ from that revision, which is of 2026-10-30, while the conversion is of 2026-06-08; and
+which revision was converted is not stated anywhere. The weights are taken as a conversion of
+the Apache-2.0 model. This is a reading of the coordinating session and not legal advice. The
+weights are not in this repository and are not passed on with it.
