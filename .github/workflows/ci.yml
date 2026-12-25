@@ -1,9 +1,12 @@
 name: CI
 
+# No push to main: a pull request is tested on its merge commit with main, and running the same
+# tests again after the merge used the organization's free Actions minutes (used up 2026-12-25).
+# If main moved after the pull request's run, update the branch before merging, or start this
+# workflow by hand on main (workflow_dispatch).
 on:
-  push:
-    branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read

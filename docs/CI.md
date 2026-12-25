@@ -50,7 +50,9 @@ machine with the browser before a merge.
 ## Runners
 
 * GitHub Actions: `.github/workflows/ci.yml` (ubuntu-24.04, uv 0.10.8) runs
-  `sh scripts/ci.sh` with `CI_SKIP_BROWSER=1`.
+  `sh scripts/ci.sh` with `CI_SKIP_BROWSER=1` on every pull request (its merge
+  commit with `main`). It does not run again after the merge; start it by hand
+  (`gh workflow run ci.yml`) to test `main`.
 * Local Linux container: `scripts/ci_docker.sh` runs the same script, also with
   `CI_SKIP_BROWSER=1`, in a fresh `ubuntu:24.04` container. It installs
   `python3.12`, `git` and uv 0.10.8 with
