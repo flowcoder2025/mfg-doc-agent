@@ -257,8 +257,53 @@ at `1523a38`: the four controls came out as written, and the document (15 lines)
 an extraction in 433 s with one call. The answer was the same text as in the clean run above and
 in an earlier offline run.
 
-A machine with 48 GB of memory was not measured: it could not be reached on 2026-12-25. One
-more try is planned for the next day (plan 5.11).
+A machine with 48 GB of memory was not measured: it could not be reached on 2026-12-25 nor on
+2026-12-26 (tried between 01:53 and 10:20), and plan 5.11 asks for no more tries.
+
+## The comparison on the development pack
+
+2026-12-26, WI-017: the 48 cases of the development pack at both levels, once, with
+`docs/local_start.json` as decided above and this repository at `7209495`, on the same machine.
+One process per case, so every read loads the model. The counts, the wrong fields and the
+commands that score them again are in the bench repository, `docs/dev_local_2026-12-26/`, side by
+side with the three runs of the frozen external configuration (`docs/external_v2.json`).
+Synthetic documents; one run and three runs are records of what was observed, not statistics.
+
+| | External, three runs | Local, one run |
+|---|---|---|
+| Printed values read wrong, of 2,854 | 3, 2, 2 | 275 |
+| Missed, of 2,854 | 0, 0, 0 | 12 |
+| Invented in an empty place, of 570 | 0, 0, 0 | 34 |
+| Rule results right, of 1,662 | 1,662 each | 1,263 |
+| Document summaries right, of 96 | 96 each | 74 |
+| Failed reads | 0, 0, 0 | 0 |
+
+* **Every one of the 27 reads (14 documents) that came out `clean` has a wrong field.** In 19 of
+  them it is a field of the exported file (a company name, an item name, the delivery place):
+  approved without a correction, the wrong text goes out. All 10 reads of purchase orders (5
+  documents) among them have a wrong customer name and a right registration number; the rules do
+  not compare names. No read that should not be `clean` came out `clean`.
+* The purchase order number lost its `PO-` in all 30 reads of one of the two delivery note layouts
+  that print one, and in none of the 30 of the other. The order is then not found: all 30 came out
+  `blocked`, 12 of them should have been `clean`, and 366 of the 399 wrong rule results are theirs.
+* Supplier and buyer were swapped in 9 of the 32 reads of purchase orders.
+* Both configurations read a scaled-down page: 1,344 x 1,872 here, a long edge of 1,624 in the
+  external one. The columns do not compare the models alone.
+* The answers to the 24 reads of the tuning sample were the same texts as on the day before.
+
+**Re-asking happened for the first time with this extractor**: 98 calls for 96 reads. Both were
+`4b8mh`, a document that is not a target. The first answer named the kind `other` and still filled
+fields, which the checks refuse; the second passed, after 194 and 221 s, and took MLX to 10.05 GB,
+the most of the run. A re-ask of a long document did not occur, so what is said above about 18
+lines still holds.
+
+| | Measured |
+|---|---|
+| Time of a read, loading included | 104 to 575 s; the 76 reads of documents with 2 lines 125 to 214 s, median 135 s |
+| Longest | 575 s (18 lines, scan) |
+| Loading the model | usually about 12 s; 28 to 85 s in 6 of the 96 reads |
+| All 96 reads | 4 h 25 min; with starting the app 4 h 36 min of calls, one at a time (the external configuration: 22 to 24 min of calls, three at a time) |
+| Swap | from 0.7 to at most 3.6 GB; pressure reached "warn", never "critical" |
 
 ## Decision
 
