@@ -1,0 +1,4 @@
+{
+  "extractor": "replay",
+  "replay_dir": "tests/replay"
+}

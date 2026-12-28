@@ -24,16 +24,11 @@ Tests: `tests/test_web_access.py` (login, CSRF, headers, images), `tests/test_we
 
 ## Running it locally
 
-Synthetic documents only. Use a data folder outside the repository and a secret key of your
-own; the system checks refuse the development key without `MDA_DEBUG=1`.
-
-```sh
-export MDA_DATA_DIR=<absolute path of a folder> MDA_SECRET_KEY=<random text>
-uv run mda load-master data/world/world.yaml      # creates the database; before any upload
-uv run python manage.py createsuperuser           # an account (there is no account screen)
-uv run python manage.py worker --config <file>    # reads what is uploaded (docs/JOBS.md)
-uv run python manage.py runserver --noreload      # in another shell; http://127.0.0.1:8000/
-```
+The commands are in `README.md` ("빨리 해 보기"): the data folder and the secret key, the
+master data, an account, the worker and the server. Synthetic documents only. Use a data folder
+outside the repository and a secret key of your own; the system checks refuse the development
+key without `MDA_DEBUG=1`. There is no account screen, so accounts are made on the command line.
+Another port is `runserver --noreload <port>`.
 
 It runs with `MDA_DEBUG` off. Master data loads into an empty database only, so load it
 before the first upload; the inbox says so while there is none.

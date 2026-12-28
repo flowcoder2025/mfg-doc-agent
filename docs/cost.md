@@ -127,7 +127,8 @@ command's timeout included, leaves no line for the call it was making.
 | WI-015 | Tuning, prompt v2 on the 12 tuning documents, both levels (24 calls) | (ledger) | (ledger) | 1.76 USD |
 | WI-016 | Demo reads with the frozen configuration: the seven distinct page sets of the six scenes, both levels (14 calls; `docs/REPLAY.md`) | (ledger) | (ledger) | 0.64 USD |
 | WI-016 | Development measurement with the frozen configuration: 48 cases, both levels, three times (288 calls; 5.12 USD each time) | (ledger) | (ledger) | 15.36 USD |
-| Total | ledger total on 2026-12-25 (KST), after the WI-016 measurement | | | 25.60 USD |
+| WI-018 | Measurement of the reserve pack with the frozen configuration: 20 cases, both levels, once (40 calls) | (ledger) | (ledger) | 2.08 USD |
+| Total | ledger total on 2026-12-27 (KST), after the WI-018 measurement (486 lines) | | | 27.68 USD |
 
 ## Estimate for one read of the inbound development pack (WI-005)
 
