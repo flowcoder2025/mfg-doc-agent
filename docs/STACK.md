@@ -11,7 +11,7 @@ commit the lock file in the same change.
 | mypy | via `django-stubs[compatible-mypy]` | 1.19.1 | the type checker, strict mode |
 | django-stubs | `>=5.2,<5.3` | 5.2.9 | stubs that match Django 5.2 |
 | django-stubs-ext | `>=5.2,<5.3` | 5.2.9 | kept on the same series as the stubs |
-| mdcontract | path `vendor/contract`, editable | 0.1.0 | the vendored contract (`docs/CONTRACT_SYNC.md`) |
+| mdcontract | path `vendor/contract`, editable | 0.3.0 | the vendored contract (`docs/CONTRACT_SYNC.md`) |
 | pydantic | via mdcontract | 2.14.3 | the contract's models |
 | pypdfium2 | `>=5.15,<6` | 5.15.2 | PDF pages to images (bundles PDFium; license texts in `THIRD_PARTY_LICENSES/pdfium/`). No type information: one `type: ignore[import-untyped]` in `mda/pages.py` |
 | Pillow | `>=13,<14` | 13.0.0 | reading, checking and scaling page images (bundles image libraries; license text in `THIRD_PARTY_LICENSES/pillow/`) |

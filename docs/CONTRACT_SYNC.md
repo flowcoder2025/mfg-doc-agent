@@ -8,7 +8,7 @@ is the code the app imports.
 
 ## Who and from where
 
-Only the coordinating session syncs, and only from a commit that is merged in the
+Only the maintainer syncs, and only from a commit that is merged in the
 bench repository. Nobody edits files under `vendor/contract/` by hand; a fix to
 the contract is made in the bench repository and synced again.
 

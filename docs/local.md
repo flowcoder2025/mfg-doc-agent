@@ -26,7 +26,8 @@ else the library's default (`~/.cache/huggingface/hub`), there in
 never by name. A snapshot folder that holds a Python file, at any depth, is refused:
 mlx-vlm loads with `trust_remote_code` on and could run it. So is one that lacks a weight
 file named in its `model.safetensors.index.json` (or, without that file, any
-`*.safetensors`); a broken link counts as missing.
+`*.safetensors` but one whose name ends in `consolidated.safetensors`, which mlx-vlm does
+not load, or starts with a dot); a broken link counts as missing.
 
 ## Configuration
 
@@ -121,9 +122,9 @@ file lists them alphabetically (`evidence_text` first, `status` third), so the e
 gives the grammar and the prompt the same schema with `properties` in the order of
 `required`, which is the contract's own order (`ordered_schema`): `status` comes first.
 
-An answer that is put back into attempt 2 can quote anything printed on the page. Special
-tokens spelled out in it (`<turn|>`) are written with the JSON escape `\u003c`, so a
-document cannot end the model's turn.
+Special tokens spelled out in the text of any turn (`<turn|>`) are written with the JSON
+escape `\u003c`. An answer that is put back into attempt 2 can quote anything printed on the
+page; so written, a document cannot end the model's turn.
 
 ## The time limit
 
@@ -150,7 +151,8 @@ recorded end). It is in `doc-<id>.json` of `extract-batch`, and in `run-case` in
 step of a document the model read; everywhere else it is null. It is null as well when the
 number of calls is not known: a fault of this machine cut the read off (`interrupted`: a page
 file that cannot be read, a response or a result that cannot be stored), or the raw response of
-a failed read could not be stored.
+a failed read could not be stored, or the extractor could not make one from the attempts (the
+read is then a `provider_error`, "could not be kept").
 
 ## Offline
 
@@ -325,11 +327,11 @@ the numbers show is that every answer was complete, passed the semantic checks a
 Apache-2.0. The card of the converted weights (`mlx-community/gemma-4-12B-it-4bit`, revision
 `73bcf090...`) names neither a license nor the original. They were traced by content: of the
 344 tensors the conversion left unquantized (about 19 MB of 6.77 GB), 80 small ones (about 0.4
-MB) were compared, 24 by the coordinating session and 60 drawn at random by a reviewer, 4 of
+MB) were compared, 24 by the maintainer and 60 drawn at random by a reviewer, 4 of
 them in both, and all are byte for byte those of the original (revision `43c9d014...`). What
 does not match or cannot be compared: the quantized tensors cannot be compared by bytes;
 `tokenizer.json`, `tokenizer_config.json`, `chat_template.jinja` and `processor_config.json`
 differ from that revision, which is of 2026-10-30, while the conversion is of 2026-06-08; and
 which revision was converted is not stated anywhere. The weights are taken as a conversion of
-the Apache-2.0 model. This is a reading of the coordinating session and not legal advice. The
+the Apache-2.0 model. This is a reading of the maintainer and not legal advice. The
 weights are not in this repository and are not passed on with it.

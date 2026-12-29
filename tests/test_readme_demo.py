@@ -10,8 +10,9 @@ with that of the world and the six initial states merged here.
 The scene table is compared with the scenes' files (the documents, the values to type or
 choose), and every page set it names must have a stored answer in the folder
 ``docs/replay.json`` names. What the screens then show is ``tests/test_browser.py``'s. The shell
-blocks have no comment, which an interactive zsh would run as arguments, and no secret key to
-copy. The last tests plant defects in a copy of the README's text.
+blocks have no secret key to copy; that they have no comment is
+``tests/structure/test_shell_blocks.py``'s. The last tests plant defects in a copy of the
+README's text.
 """
 
 import re
@@ -144,15 +145,9 @@ def check_worker_command(readme: str) -> None:
     assert f"uv run python manage.py worker --config {CONFIG}" in lines, "no worker command"
 
 
-def check_shell_blocks(readme: str) -> None:
-    """No comment and no fixed secret key in any shell block, Python snippets left out."""
-    blocks = [
-        re.sub(r"(<<'PY'\n).*?^PY$", r"\1PY", block, flags=re.MULTILINE | re.DOTALL)
-        for block in _shell_blocks(readme)
-    ]
-    for line in "\n".join(blocks).splitlines():
-        assert re.search(r"(^|\s)#", line) is None, f"a comment in a shell block: {line}"
-    keys = [value for block in blocks for value in re.findall(r"MDA_SECRET_KEY=(.*)", block)]
+def check_secret_keys(readme: str) -> None:
+    """No fixed secret key in any shell block."""
+    keys = re.findall(r"MDA_SECRET_KEY=(.*)", "\n".join(_shell_blocks(readme)))
     assert keys, "no shell block sets the secret key"
     for value in keys:
         assert value.startswith('"$('), f"a fixed secret key: {value}"
@@ -174,8 +169,8 @@ def test_the_configuration_is_the_replay_extractor() -> None:
     assert config.replay_dir == REPO_ROOT / "tests" / "replay"
 
 
-def test_the_shell_blocks_can_be_pasted() -> None:
-    check_shell_blocks(_readme())
+def test_the_shell_blocks_have_no_fixed_secret_key() -> None:
+    check_secret_keys(_readme())
 
 
 # --- planted defects ---------------------------------------------------------------------
@@ -223,14 +218,7 @@ def test_a_worker_command_in_a_comment_is_caught() -> None:
         check_worker_command(_changed(command, f"# {command}"))
 
 
-@pytest.mark.parametrize(
-    ("old", "new", "message"),
-    [
-        ("\nsh scripts/ci.sh\n", "\nsh scripts/ci.sh  # all of it\n", "a comment"),
-        ("\nexport MDA_SECRET_KEY=", "\nexport MDA_SECRET_KEY=abc\nexport X=", "a fixed secret"),
-    ],
-    ids=["comment", "fixed-key"],
-)
-def test_a_block_not_to_paste_is_caught(old: str, new: str, message: str) -> None:
-    with pytest.raises(AssertionError, match=message):
-        check_shell_blocks(_changed(old, new))
+def test_a_fixed_secret_key_is_caught() -> None:
+    readme = _changed("\nexport MDA_SECRET_KEY=", "\nexport MDA_SECRET_KEY=abc\nexport X=")
+    with pytest.raises(AssertionError, match="a fixed secret"):
+        check_secret_keys(readme)

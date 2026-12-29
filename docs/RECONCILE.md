@@ -135,7 +135,7 @@ In a not_target result `invalid_choices` judges the `doc_type` choice only; the 
 belong to rules that do not run there. A not_target document has no lines, so no line choice
 can target it, and a `po` choice's partner condition (R2) cannot be decided there.
 
-In an outbound result every kind is judged (K55, decided by the main session, 2026-12-24; not
+In an outbound result every kind is judged (K55, decided by the maintainer, 2026-12-24; not
 yet in `vendor/contract/RULES.md`). `item`, `unit` and `doc_type` are judged as on an inbound
 document. A `po` choice, left from a time the document was inbound, is valid when its order
 exists: there is no R2, so the partner is not looked at, and no rule uses the choice. A
@@ -171,7 +171,7 @@ These are the narrower reading each time; they are also in the module docstring 
 
 ## `prior` and a late result (K54)
 
-K54, decided by the main session (not by the client), word for word:
+K54, decided by the maintainer (not by the client), word for word:
 
 > `prior`는 seq가 이 문서보다 작고 상태가 review, approved, held인 문서와, seq가 이 문서보다 크고 상태가 approved이며 sha256이 이 문서와 같거나 R10이 견주는 다듬은 거래처 번호가 이 문서와 같은(둘 다 정해졌을 때) 문서다. 그 밖은 K17 그대로다.
 

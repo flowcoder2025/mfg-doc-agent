@@ -72,7 +72,6 @@ argument, made by the provider layer).
 external extractor (the demonstration scenes' documents, plan 5.2):
 
 ```sh
-source <work folder>/env.sh   # outside a Claude Code session
 uv run python -m mda.replay_build <batch folder> <run folder> [--store tests/replay] [--replace]
 ```
 

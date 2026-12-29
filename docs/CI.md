@@ -73,11 +73,14 @@ machine with the browser before a merge.
 
 ## Running pieces locally
 
+The three `pytest` lines run, in this order, the structure checks only, everything
+that needs no Chromium, and the browser tests only.
+
 ```sh
 uv sync
-uv run pytest tests/structure        # structure checks only
-uv run pytest -m "not browser"       # everything that needs no Chromium
-uv run pytest -m browser             # the browser tests only
+uv run pytest tests/structure
+uv run pytest -m "not browser"
+uv run pytest -m browser
 uv run mypy
 uv run ruff check . && uv run ruff format --check .
 uv run python scripts/check_licenses.py
@@ -90,7 +93,7 @@ uv run python tools/sync_contract.py --check
 hashes; `mdcontract` is installed from there as an editable path dependency.
 `tests/structure/test_contract_vendor.py` checks the copy against the lock in
 every CI run, without skipping. The copy changes only through
-`tools/sync_contract.py`, run by the coordinating session from a merged bench
+`tools/sync_contract.py`, run by the maintainer from a merged bench
 commit, and the PR carries the output of
 `tools/sync_contract.py --check --src <bench repository>/contract`. The full
 procedure is in `docs/CONTRACT_SYNC.md`.

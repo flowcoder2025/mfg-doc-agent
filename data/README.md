@@ -24,7 +24,7 @@ scorecard marks them as demo cases). Every other case, step, layer 2 and
 answer stays in the bench repository; the measurement command hands
 the application a case input and these pages at run time.
 
-The main session copies the world file and the page images byte for byte from a
+The maintainer copies the world file and the page images byte for byte from a
 merged bench commit. The demo case inputs are made, not copied: each is
 `case_input_from_case(case, "<scene>")` of the bench case, written with
 `yaml.safe_dump(..., allow_unicode=True, sort_keys=False)` as the bench

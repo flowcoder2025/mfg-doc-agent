@@ -350,6 +350,25 @@ def test_weights_in_one_file_need_no_index(installed: dict[str, str], hub: Path)
     assert isinstance(build_extractor(parse_config(local_content())), LocalExtractor)
 
 
+@pytest.mark.parametrize(
+    "name", ["consolidated.safetensors", "x-consolidated.safetensors", "._model.safetensors"]
+)
+def test_a_file_the_library_leaves_out_is_no_weight_file(
+    installed: dict[str, str], hub: Path, name: str
+) -> None:
+    """mlx-vlm leaves out a name that ends in the first one and, as ``glob`` does, one that
+    starts with a dot (macOS writes such files next to the real ones)."""
+    folder = make_snapshot(hub, local_content())
+    for gone in (INDEX, FIRST_SHARD, SECOND_SHARD):
+        (folder / gone).unlink()
+    (folder / name).write_bytes(b"")
+    config = parse_config(local_content())
+    with pytest.raises(ConfigError, match=r"missing: \*\.safetensors; .*hf download"):
+        build_extractor(config)
+    (folder / "model.safetensors").write_bytes(b"")
+    assert isinstance(build_extractor(config), LocalExtractor)
+
+
 # --- the built extractor uses the configured values --------------------------------------
 
 

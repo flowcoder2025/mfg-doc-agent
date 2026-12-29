@@ -93,11 +93,18 @@ def hub_cache(environ: Mapping[str, str]) -> Path:
 
 def missing_weight_files(folder: Path) -> list[str]:
     """The weight files a snapshot lacks: every file its index names, or, without an index,
-    any ``*.safetensors``. A broken link counts as missing (mlx-vlm leaves out a missing
-    file without saying so and fails later)."""
+    any ``*.safetensors`` but one whose name ends in ``consolidated.safetensors``, which
+    mlx-vlm 0.8.0 does not load, or starts with a dot, which it does not see. A broken link
+    counts as missing (mlx-vlm leaves out a missing file without saying so and fails
+    later)."""
     index = folder / WEIGHT_INDEX
     if not index.is_symlink() and not index.exists():
-        found = any(path.is_file() for path in folder.glob("*.safetensors"))
+        found = any(
+            path.is_file()
+            and not path.name.startswith(".")
+            and not path.name.endswith("consolidated.safetensors")
+            for path in folder.glob("*.safetensors")
+        )
         return [] if found else ["*.safetensors"]
     try:
         content = json.loads(index.read_text(encoding="utf-8"))

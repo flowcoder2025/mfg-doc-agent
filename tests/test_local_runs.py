@@ -20,7 +20,7 @@ from mdcontract.run import ExtractStats, RunOutput
 from pydantic import JsonValue
 
 from mda import jobs
-from mda.batch import read_stats, run_extract_batch
+from mda.batch import RESPONSE_NOT_STORED, read_stats, run_extract_batch
 from mda.config import build_extractor, parse_config
 from mda.extract.external import ExternalExtractor
 from mda.extract.images import SentImage
@@ -190,6 +190,21 @@ def test_a_response_that_cannot_be_stored_leaves_no_stats(
     assert run.docs[0].failure is not None
     assert run.docs[0].failure.kind is kind
     assert run.docs[0].extract_stats is None
+
+
+def test_an_answer_that_cannot_be_kept_leaves_no_stats(app_db: Path) -> None:
+    """The extractor itself returns no raw response (a number JSON cannot hold), so nothing
+    but the read's token counts shows that the model was called."""
+    document = new_document()
+    runner = FakeRunner([Answer(good(), seconds=float("nan"))])
+    (result,) = run_jobs(make_local(runner), LOCAL)
+    assert result.failure_kind is FailureKind.PROVIDER_ERROR
+    assert len(runner.calls) == 1
+    job = Job.objects.get(document=document)
+    assert job.raw_response_path is None
+    assert job.usage is not None
+    assert RESPONSE_NOT_STORED not in (job.failure_detail or "")
+    assert read_stats("d1", document, LOCAL) is None
 
 
 def test_a_page_file_that_is_gone_leaves_no_stats(app_db: Path) -> None:

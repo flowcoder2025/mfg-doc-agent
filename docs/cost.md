@@ -2,7 +2,7 @@
 
 Plan section 5.10 keeps a cost record: an estimate per read of the development
 pack, and the spend of each work item that calls the external provider. The
-ceiling is 150 USD; at 80 % the main session says so, and the code stops calls
+ceiling is 150 USD; at 80 % the maintainer says so, and the code stops calls
 at the ceiling.
 
 ## Prices
@@ -40,7 +40,7 @@ line's `usd`; blank lines are skipped. A line the job layer writes:
 {"cache_creation_input_tokens": 0, "cache_read_input_tokens": 0, "config_id": "<64 hex>", "input_tokens": 7797, "model_id": "claude-opus-5-5", "output_tokens": 2360, "provider_host": "api.anthropic.com", "request_id": "req_...", "source": "mda", "ts": "2026-12-01T05:00:00Z", "usd": "0.078388"}
 ```
 
-A line a person adds for spend outside the app (the main session puts WI-002's
+A line a person adds for spend outside the app (the maintainer puts WI-002's
 in as the first line after the merge):
 
 ```json

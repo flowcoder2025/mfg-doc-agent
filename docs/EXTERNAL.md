@@ -172,7 +172,7 @@ limit (180 s), so a server that drips bytes in those steps can make a call, and
 the document's 400 s, run over by their length.
 
 These values are code, not configuration keys. WI-008 checks them against the
-main session's real calls on the development document with the most lines.
+measurement side's real calls on the development document with the most lines.
 
 ## Raw response, usage and provider fields
 

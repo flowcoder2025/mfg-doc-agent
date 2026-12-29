@@ -8,7 +8,7 @@ section): `docs/external_v2.json`. Only the development pack is used; the holdou
 
 ## Procedure
 
-1. The main session runs the bench's measurement command (`extract-batch
+1. The measurement side runs the bench's measurement command (`extract-batch
    --tuning`) with this repository's `mda` and a configuration file, once at the
    clean level and once at the scan level, and scores the runs.
 2. The scoring gives two things. The measurement report is what comes back to
@@ -18,7 +18,7 @@ section): `docs/external_v2.json`. Only the development pack is used; the holdou
    bench's scorecard, which the application side does not get (K46).
 3. The number compared, from the scorecard, is wrong + missed + invented in an empty place + wrong
    status + failed job (W + O + F + E + failed), summed over both levels.
-4. The main session copies the scorecard's counts into the rows below. The configuration ID is that of
+4. The measurement side copies the scorecard's counts into the rows below. The configuration ID is that of
    the file used; the starting file is `docs/external_start.json`.
 
 Order (plan 5.10, the brief's chapter 4):
@@ -36,12 +36,12 @@ A version is changed from the report's wrong fields and the development page
 images in `data/dev/`, never by writing a document's value into the prompt.
 
 The output token limit (16,000) and the call limit (180 s) are checked against
-the main session's real calls on the development document with the most lines
+the measurement side's real calls on the development document with the most lines
 (tokens used and time taken), and raised if they fall short.
 
 ## Results
 
-The main session ran the tuning sample with this repository's `mda` at commit
+The measurement side ran the tuning sample with this repository's `mda` at commit
 `b97fba1` (2026-12-01) and scored both runs. Each run read the 8 documents at
 the clean and the scan level (16 reads). W, O, F and E are copied from the
 bench's scorecards, not from the measurement reports; the sum is wrong + missed + invented in an empty place + wrong status +
@@ -70,7 +70,7 @@ is part of the content, so the sync of contract 0.3.0 (2026-12-23) gave both
 files new IDs: start `f7b188a409d0...`, tuned `db92851941fb...`. Nothing else in
 them changed; `tests/test_config_external.py` pins the measured and the present IDs.
 
-Output limit and time limit, from the main session's real calls (33 calls in
+Output limit and time limit, from the measurement side's real calls (33 calls in
 all): at most 6,086 output tokens (the limit is 16,000), and the longest
 development document (18 lines, two pages) took about 44 s (the call limit is
 180 s). Both starting values stay.
@@ -101,7 +101,7 @@ prompt holds no value of a document, no example of one and no pair of syllables.
 ### Measured (2026-12-24)
 
 The pack's tuning sample has 12 documents since WI-014: the 8 inbound ones above and 4
-purchase orders. The main session ran the bench's measurement command once per row, both
+purchase orders. The measurement side ran the bench's measurement command once per row, both
 levels. "Sum" is the number of the procedure above.
 
 | Prompt | Measurement | Config ID (first 12) | Documents (both levels) | W | O | F | E | Failed | Sum | Ledger cost |
@@ -138,7 +138,7 @@ with it (plan 6).
   it squashed as `b0a9871`) and at `47ad7ec`, the commit the development measurement ran on.
 * A contract sync between the development and the holdout measurement would part the two: with
   a new contract version the file gets a new ID, and with the same version the contract changes
-  while the ID stays and does not show it (docs/CONTRACT_SYNC.md). The main session therefore
+  while the ID stays and does not show it (docs/CONTRACT_SYNC.md). The maintainer therefore
   holds every contract change, also one of the rule text alone, until the holdout measurement
   (WI-018) is done; `tests/test_config_external.py` pins the contract copy's hash until then.
   The rulings K54 to K56 stay in the bench's `RULINGS.md`.

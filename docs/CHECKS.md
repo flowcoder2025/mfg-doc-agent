@@ -116,7 +116,7 @@ configuration.
 
 `tools/repo_rules/extract_surface.py`. "An extractor receives page images and
 options, nothing else" is a property of how information flows; names and types
-cannot decide it. Following the coordinating session's adjudication, this check
+cannot decide it. Following the maintainer's adjudication, this check
 guarantees only these five things for `mda/extract/`, with the placement rule R
 that lets the import walk reach every file. E1 and E2 are judged on the imported
 objects; the source is read as well, for what the import cannot show: the
@@ -546,11 +546,65 @@ every path name:
 * no private network addresses (10/8, 172.16/12, 192.168/16, 100.64/10);
 * no key-like values (Anthropic, OpenAI, GitHub, AWS, Slack, Hugging Face,
   Google API, PEM private keys);
-* no em dash.
+* no em dash;
+* no account addresses: `<name>` after the host on GitHub (gists and raw files too),
+  GitLab, Hugging Face (`datasets/` and `spaces/` too), `blog.naver.com`, and after an
+  `@` on Medium, Velog and Brunch; `<name>` as the subdomain of `github.io`, WordPress,
+  Tistory, Blogspot and Medium. Passing: a name in the host's list of organisations
+  (`ORGANISATIONS`: Hugging Face `google` and `mlx-community`; the other hosts have
+  none). The first part of the path is taken for a name whatever it is, so a page of
+  the host itself is a violation too. `api.` hosts are not read, and a port alone
+  (`:443`) is no name;
+* no mail addresses. Passing: the reserved domains (`example`, `invalid`, `test`,
+  `localhost` and what is under them, `example.com`, `.net` and `.org`) and the user
+  part of a URL, between `://` and `@` (also as JSON may write it, `:\/\/`), and the
+  name of an image for a dense screen (`@2x.png`). A known false alarm: a matrix product
+  written without blanks whose right side is an attribute or a call (`x@weights`, then
+  `.transpose()`); `ruff format` puts the blanks in.
 
-The module's patterns are written so they do not match themselves and the tests
-build their planted values at run time, so no file is excluded. Status: runs on
-real code.
+The last two do not read `THIRD_PARTY_LICENSES/` at the top of the repository, but for
+its `README.md`: license texts are kept to the letter and name their authors. The
+first four read every file. The module's patterns are written so they do not match
+themselves and the tests build their planted values at run time, so nothing else is
+excluded. Status: runs on real code.
+
+## Shell blocks in the documents
+
+`tools/repo_rules/shell_blocks.py`. In every `.md` file, `vendor/` included, no word
+starts with `#` inside a fenced block whose language is `sh`, `bash`, `zsh`, `shell`,
+`console`, `shell-session` or `shellsession`: an interactive zsh does not take `#`
+for a comment, so a pasted block would run it as arguments. What a comment would say goes
+into the text before the block.
+
+* Counted: a comment after a command and a whole line of comment; fences of backticks
+  and tildes, indented or in a list item. A word starts at the start of the line, after a
+  blank or after an operator (`;`, `&`, `|`, `(`, `)`, `>`).
+* Also a violation, though harmless: such a word inside a quoted string or in a
+  here-document. A `#` right after the quotation mark is not counted, and is no comment
+  in the shell either.
+* Refused, whatever the language, since Markdown's rules of nesting are not followed:
+  a fence in a quotation (after `>`); inside a block, a fence of the same kind and at
+  least as long that has something before or after it or does not stand in the column of
+  the opening one (tabs count to the next multiple of 4, and only spaces and tabs are
+  blanks); the first line of a block, blank lines aside, that stands left of the opening
+  fence, since it ends a list item and the block with it; a block that is not closed.
+* Refused though Markdown may take it: a block opened on the line of its list marker and
+  closed in another column than its fence. The same column makes it pass.
+* The way out: indent a block's lines at least to the column of its opening fence, close
+  it in that column, and show an example of a
+  fence inside a longer fence or one of the other kind (backticks, tildes).
+* Read like any other block, so possibly a false alarm: a fence indented by 4 or more
+  outside a list, and a fence in an HTML comment.
+* Not seen: a block without a language, and code made by indentation alone.
+* Status: runs on real code.
+
+## Versions in the stack document
+
+`tests/structure/test_stack_versions.py`. Every row of the table in `docs/STACK.md`
+gives in "Locked" the version `uv.lock` has. A row that names several packages with
+"the same" is read from its bounds (`==`), in order. The rows of what `uv.lock` does
+not hold are named in the test (`NOT_IN_THE_LOCK`); any other row that cannot be
+compared fails. Versions in the notes are not read. Status: runs on real code.
 
 ## Type checker escapes and tool configuration
 
