@@ -3,6 +3,8 @@ name = "mda"
 version = "0.1.0"
 description = "Manufacturing document processing agent (synthetic documents only)"
 readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "anthropic>=2.12,<3",

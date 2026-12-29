@@ -30,7 +30,7 @@ makes a new database), at the absolute path in `MDA_COST_LEDGER` (plan 12 K51).
 It stands in for the `CostLedger` table of plan 4. There is no database table
 and no migration for it. The file must exist: the app never creates it (a
 mistyped path would otherwise start a new total from 0). Its first line is put
-there by a person (below).
+there by hand (below).
 
 One line per JSON object, UTF-8. The only required key is `usd`, the cost as
 decimal text (`"0.39"`, never a JSON number). The total is the sum of every
@@ -40,7 +40,7 @@ line's `usd`; blank lines are skipped. A line the job layer writes:
 {"cache_creation_input_tokens": 0, "cache_read_input_tokens": 0, "config_id": "<64 hex>", "input_tokens": 7797, "model_id": "claude-opus-5-5", "output_tokens": 2360, "provider_host": "api.anthropic.com", "request_id": "req_...", "source": "mda", "ts": "2026-12-01T05:00:00Z", "usd": "0.078388"}
 ```
 
-A line a person adds for spend outside the app (the maintainer puts WI-002's
+A line added by hand for spend outside the app (the maintainer puts WI-002's
 in as the first line after the merge):
 
 ```json

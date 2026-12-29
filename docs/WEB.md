@@ -85,14 +85,15 @@ Edit, choice and confirmed-qty are refused like an approval when the document's 
 is no longer the one on the screen; it is compared in the transaction that writes. What a value
 means depends on the rest of the document: "9" typed beside "EA 단위로" would be 9 BOX after
 another screen chose BOX, and a unit chosen, or a unit or item corrected, on a screen that does
-not show a quantity entered meanwhile would give that quantity another meaning. So any write in
-between refuses the next one from the old screen, one that would not have mattered included.
+not show a quantity entered meanwhile would give that quantity another meaning. So after any
+write in between, the next one from the old screen is refused, even when the one in between
+would not have mattered.
 
 A browser sends every line break of a form as CRLF, and drops line breaks in an `<input>` and
 the first one in a `<textarea>`. So a value that holds a line break is corrected in a
 `<textarea>`, every `<textarea>` starts with one line break of its own, and the views read CRLF
 and CR as LF. A correction equal to the text in use now (the last correction, else the model's
-value) but for its line breaks is that text sent back unchanged: the text in use is stored, to
+value) but for its line breaks is treated as that text sent back unchanged: the text in use is stored, to
 the letter, so that no rule result moves (`write_field_edit(..., from_browser=True)`, compared
 and written in one transaction; `run-case` does not ask for it). Any other value, and a reason,
 is stored with its line breaks as LF. Changing only the kind of a line break is therefore not
@@ -120,7 +121,7 @@ possible on the screen.
 | a URL that is not in the table, whatever the form (it is not read) | 404, or 301 to the URL with its final slash | |
 | a reconciliation or an export is needed and the master data is missing or was changed after loading | 503 | |
 
-Everything but the 302 rows writes nothing.
+Only the 302 rows write anything.
 
 ## What the review screen shows
 
@@ -209,7 +210,7 @@ written.
   not `doc_unit`, which stays the document's. `po_unit_price` is per the order line's unit and
   `doc_unit_price` per the document's. 5.13 has no column for either unit; compare quantities
   in the `_base` columns.
-* A value the document has not, that is covered, or whose evidence is another value (5.4: not
+* A value that the document does not have, that is covered, or whose evidence is another value (5.4: not
   read) is empty; the line's `needs_check` reason stays. One that did not normalize is given as
   written, as text; a unit nobody knows likewise.
 * The values are the approval's. Before a document gives a row, `values_as_decided` compares its
@@ -349,7 +350,7 @@ has no limit; the wait for its start has 30 s), and warnings on the console.
   can: they come from the `DecisionSnapshot` and the `Allocation` rows). The hash is over
   `doc_canonical`, so a change of that form alone has the same effect. How a value is written on
   the screen or in a cell is not in it. The document's row in another document's `prior` still
-  uses the values as they are read now, without a word.
+  uses the values as they are read now, and nothing says so.
 * A document under review that is read again and fails, also when the cost cap or the key is
   what stops the call, becomes read_failed: its earlier values are no longer shown or usable,
   and only a re-read that succeeds or a hold is left (K26).

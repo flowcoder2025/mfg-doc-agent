@@ -666,9 +666,9 @@ compared fails. Versions in the notes are not read. Status: runs on real code.
 * First-party code is skipped and listed on the first output line: the project
   and every package `uv.lock` installs from a local path (editable, directory or
   virtual source), today `mda` and `mdcontract`. The contract's own license is
-  decided with the bench repository; its dependency (pydantic and what it pulls
+  the bench repository's (Apache-2.0); its dependency (pydantic and what it pulls
   in) is judged like any other.
-* The `license` of a `[[not_installed]]` entry is transcribed by a person and
+* The `license` of a `[[not_installed]]` entry is transcribed by hand and
   is not compared with real metadata on the platform where it is missing. The
   `local` extra was checked on macOS with it installed (`docs/local.md`); do that
   again when its versions change.

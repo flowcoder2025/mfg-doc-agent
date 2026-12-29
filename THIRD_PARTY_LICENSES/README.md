@@ -2,18 +2,20 @@
 
 License texts for components that this repository ships or that a dependency
 bundles as native code. Python dependencies installed from the lock file are
-checked separately by `scripts/check_licenses.py` (no AGPL, GPL or SSPL).
+checked separately by `scripts/check_licenses.py`: it judges their license metadata (how
+is written at the top of the script) and fails on a verdict of AGPL, GPL or SSPL. A package it
+cannot judge passes only with its version and a reason in `scripts/license_allowlist.toml`.
 
-| Component | Arrives with | Folder |
+| Component | Added for | Folder |
 |---|---|---|
-| PDFium and the libraries built into it (inside `pypdfium2` 5.15.2) | WI-007 (PDF rendering) | `pdfium/` |
-| Pillow 13.0.0 and the image libraries its wheels bundle | WI-007 (page images) | `pillow/` |
-| PyYAML 6.0.3 and libyaml 0.2.5, which its wheels compile into `yaml/_yaml` | WI-010 (reading `world.yaml` and `case_input.yaml`) | `pyyaml/` |
+| PDFium and the libraries built into it (inside `pypdfium2` 5.15.2) | PDF rendering (WI-007) | `pdfium/` |
+| Pillow 13.0.0 and the image libraries its wheels bundle | page images (WI-007) | `pillow/` |
+| PyYAML 6.0.3 and libyaml 0.2.5, which its wheels compile into `yaml/_yaml` | reading `world.yaml` and `case_input.yaml` (WI-010) | `pyyaml/` |
 
 `tools/repo_rules/bundled_licenses.py` fails while a listed package is in
 `uv.lock` and its license file is missing or empty (rules for `pypdfium2`,
-`pillow` and `pyyaml`). Add a row here and a rule
-there when a new bundled component arrives.
+`pillow` and `pyyaml`). When a new bundled component is added, add a row here
+and a rule there.
 
 ## Where the texts come from
 

@@ -1,0 +1,9 @@
+mfg-doc-agent
+Copyright 2026 FlowCoder
+
+Third-party components keep their own licenses. Their texts are in
+THIRD_PARTY_LICENSES/.
+
+The three files in tests/fixtures/licenses/ that hold the texts of the GNU GPL and LGPL are
+copyright of the Free Software Foundation and may be copied only under the terms
+stated in them. They are test data for scripts/check_licenses.py.

@@ -129,7 +129,7 @@ def test_lgpl_is_never_forbidden(d: cl.DistLicense) -> None:
 
 
 def test_lgpl_full_text_alone_is_unknown() -> None:
-    """The LGPL text cites the GPL, so its signals disagree: a person reads it."""
+    """The LGPL text cites the GPL, so its signals disagree: the verdict is unknown."""
     assert cl.judge(dist(license_field=LGPL3_FULL)).verdict is V.UNKNOWN
 
 

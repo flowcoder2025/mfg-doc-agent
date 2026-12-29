@@ -80,7 +80,7 @@ model (`answer_problems`) names every problem, where `finish` shows five: one en
 kind, with places in the model's own JSON (`lines[3].qty`). It holds at most 6,000
 characters and then says how many are left out.
 
-Only an answer that fails those checks is asked for again. The other ends:
+Only an answer that fails those checks is asked for again. How a read fails:
 
 | What happened | Outcome |
 |---|---|
@@ -170,7 +170,7 @@ configuration's ID, an extraction and at least one call in its statistics.
 ## Licenses
 
 `scripts/check_licenses.py` passes without the extra and with it (run on macOS with
-`uv sync --locked --extra local`, WI-017A). With it, one package needs a person's reading:
+`uv sync --locked --extra local`, WI-017A). With it, the script cannot classify one package, whose license text was read instead:
 
 ```
 Unknown but allowlisted:
@@ -219,7 +219,7 @@ limit.
 
 **The machine needs free memory.** A first trial on the same day was stopped by its memory
 guard before the first token: a system process held 27 GB, 14.0 GB of swap were in use at the
-start, and swap grew by 7.2 GB. This is recorded as short of resources, not as a failure of the
+start, and swap grew by 7.2 GB. This is recorded as a lack of resources, not as a failure of the
 model. The process was restarted, and everything reported here ran after that.
 
 **Accuracy** (not a condition of the decision; the counts of the bench's scorecard, both levels

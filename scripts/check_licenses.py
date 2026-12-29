@@ -16,7 +16,7 @@ How the verdict is reached:
 1. ``License-Expression`` (PEP 639) when present: parsed as an SPDX expression.
    ``A OR B`` is forbidden only when every choice is; ``A AND B`` is forbidden
    when any part is; ``A WITH exception`` is judged by ``A``, except that a
-   forbidden ``A`` with an exception becomes unknown (a person reads it).
+   forbidden ``A`` with an exception becomes unknown (its text has to be read).
 2. Otherwise the ``License`` field and the ``License ::`` classifiers give
    signals, and all of them count. A ``License`` field that is a short SPDX
    expression is parsed as in 1. Free text gives every signal it contains: a
@@ -39,8 +39,8 @@ platform the check runs on.
 First-party code is skipped, since it is not a dependency: the project itself
 and every package that ``uv.lock`` installs from a path in this repository
 (an editable, directory or virtual source, today the vendored contract
-``mdcontract``). Their own licenses are decided with the repositories they
-belong to. The report lists them.
+``mdcontract``). Their own licenses are those of the repositories they belong
+to (Apache-2.0). The report lists them.
 
 This file uses only the standard library so it runs in any environment.
 """

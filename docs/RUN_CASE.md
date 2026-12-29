@@ -43,7 +43,7 @@ as `master_version`.
   price list periods, partners and items that exist, the partners' roles), and when
   `MasterSnapshot` cannot compute with the result (a conversion factor that is not above
   0, a base unit whose factor is not 1, an alias or order line of no item) or the price
-  lists of the merged tables break the 4장 invariants ("세계가 지키는 불변식": a row's
+  lists of the merged tables break the invariants of RULES.md chapter 4 ("세계가 지키는 불변식": a row's
   unit is its item's base unit or has a conversion; the periods of one partner and item do
   not overlap, both ends included), the world's own rows among themselves included, which
   `initial_state_errors` does not compare. `MasterSnapshot` checks both, so S9 finds at most
@@ -67,7 +67,7 @@ or `MDA_DEBUG=1` for the system checks). It creates the data folder if needed, r
 |---|---|
 | 0 | loaded; prints `mda load-master: master_version <sha256>` |
 | 1 | the database has master data or documents; `migrate` or its system checks failed |
-| 2 | the file is missing, not YAML (a repeated key included), not a `WorldFile`, or master data the rules cannot compute with or whose price lists break the 4장 invariants (nothing touched) |
+| 2 | the file is missing, not YAML (a repeated key included), not a `WorldFile`, or master data the rules cannot compute with or whose price lists break the invariants of RULES.md chapter 4 (nothing touched) |
 
 ## Writing what a person does (`mda/review_writes.py`)
 
@@ -267,8 +267,8 @@ folder, ignoring `MDA_DATA_DIR`, `MDA_DEBUG` and `DJANGO_SETTINGS_MODULE`, exact
    as `extract-batch` (`docs/JOBS.md`): the provider's responses, every call in order, no
    request, header or key; one attempt for the replay and fake extractors; no attempt when
    no call was made. A document processed with a given result (`--oracle`) gets no such
-   file: its "response" is the bench's layer 2, which is not copied back into the run
-   folder.
+   file: its "response" is the bench's layer 2 (the values visible on the page image),
+   which is not copied back into the run folder.
 6. Every file is built through the contract's shapes in memory, written to a hidden folder
    next to `--out`, read back with `load_run_dir`, and only then renamed to `--out`
    (`mda.batch.publish` with `verify`). A run that stops on the way publishes nothing.

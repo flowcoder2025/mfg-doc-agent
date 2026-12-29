@@ -1,6 +1,7 @@
 # data
 
-Copied, or for the demo scenes made, from the bench repository (below). Synthetic data only.
+Synthetic data from the bench repository. The master data and the page images are copies;
+the case inputs of the demo scenes are made from its cases (below).
 
 | Folder | Content |
 |---|---|
@@ -18,10 +19,10 @@ Copied, or for the demo scenes made, from the bench repository (below). Syntheti
 | `demo/scene-<n>/case_input.yaml` (five inbound demo scenes, T-E2E 1 to 5) | `f17b54d` (`packs/dev`): five cases turned into case inputs with `mdcontract.case.case_input_from_case`, the scene name as `case_id` | `scene-1` `e95096ccc281c2c98808cb1a7f5b4b019605d21be59c732a3cdff2d8c0b80600`; `scene-2` `236dca5cf70136452fa88395117842843f1756d87c643c6125f8e894018bc4ec`; `scene-3` `9b5571130137128c3ca2a32a267539f7d6030d0c08d0c395420f07a39af22628`; `scene-4` `c8196aed691c8d79b3bf4802c242d40c428168ef05e1d016e0776432456aa3b1`; `scene-5` `3ea4ed4962bfc539a41c83165e75c3d383fa03f2deca2338ae09ca6e4631194b` |
 | `demo/scene-6/case_input.yaml` (the outbound demo scene, T-E2E 6) | `df3fdba` (`packs/dev`): made the same way | `310bd4c281a8d50d6de7e58b972ba7f983a52b64ee073b700f1e544a37e0d79c` |
 
-Only the page images of the development pack are copied, and the case inputs
-of the demo scenes (plan 5.2: the implementation side sees these steps; the
-scorecard marks them as demo cases). Every other case, step, layer 2 and
-answer stays in the bench repository; the measurement command hands
+From the development pack come only the page images and the case inputs of
+the demo scenes (plan 5.2: the implementation side sees these steps; the
+scorecard marks them as demo cases). Every other case, step, layer 2 (the values
+visible on a page image) and answer stays in the bench repository; the measurement command hands
 the application a case input and these pages at run time.
 
 The maintainer copies the world file and the page images byte for byte from a
