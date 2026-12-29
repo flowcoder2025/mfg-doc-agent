@@ -159,15 +159,15 @@ def test_the_v2_configuration_in_docs_differs_only_in_the_prompt() -> None:
 
 
 def test_the_frozen_configuration_and_the_contract_copy_stay_together() -> None:
-    """Until the final measurement (WI-018) is done, neither the frozen configuration nor
-    the contract copy changes. That the copy matches its lock is tested elsewhere."""
+    """The frozen configuration and the contract copy are those of the measurements, which
+    ended on 2026-12-27 (WI-018). That the copy matches its lock is tested elsewhere."""
     lock = json.loads(CONTRACT_LOCK.read_text(encoding="utf-8"))
     present = (load_config(V2).config_id, lock["contract_version"], lock["tree_sha256"])
     assert present == (V2_ID, FROZEN_CONTRACT, FROZEN_CONTRACT_TREE), (
-        "the external configuration and the contract copy are frozen together until the "
-        "final measurement (WI-018) is done: a contract sync with the same version changes "
-        "the contract but not the configuration ID, so the ID alone would not show it. Do not "
-        'update the pinned values before then (docs/extract_tuning.md, "Frozen")'
+        "the external configuration and the contract copy are no longer those of the "
+        "measurements (WI-018): a contract sync with the same version changes the contract "
+        "but not the configuration ID, so the ID alone would not show it. A sync that means "
+        "to change the contract's files removes this test (docs/CONTRACT_SYNC.md)"
     )
 
 

@@ -524,6 +524,297 @@ def test_a_quantity_typed_on_an_old_screen(app_db: Path) -> None:
     assert ConfirmedQty.objects.get().qty == "9"  # one row: the refused one is not there
 
 
+# --- values typed or chosen, and not sent, when "승인" is pressed --------------------------------
+
+
+def _approve_is_stopped(visitor: Visitor, *names: str) -> None:
+    """Press "승인": nothing is sent, the message names the fields, the first has the focus."""
+    before = visitor.requests
+    visitor.page.locator("#approve").get_by_role("button", name="승인").click()
+    told = visitor.page.locator("[data-unsent]")
+    expect(told).to_be_visible()
+    expect(told).to_be_in_viewport()
+    assert words(told.locator("[data-unsent-names]")) == ", ".join(names)
+    focused = visitor.page.locator(":focus")
+    expect(focused).to_be_in_viewport()
+    assert names[0].endswith(str(focused.get_attribute("aria-label")))
+    assert visitor.cell("status") == "검토 대기"
+    assert visitor.requests == before
+    visitor.look()
+
+
+def _approve(visitor: Visitor) -> None:
+    expect(visitor.page.locator("[data-unsent]")).to_be_hidden()
+    visitor.press(visitor.page.locator("#approve").get_by_role("button", name="승인"))
+    assert visitor.cell("status") == "승인"
+
+
+def test_a_value_typed_but_not_sent_stops_the_approval(app_db: Path) -> None:
+    load_master(world(), initial())
+    document = read_note(note(10, "TS-U1"))
+    with visit(app_db) as visitor:
+        visitor.open(f"/documents/{document.pk}/")
+        name = visitor.page.locator('[data-path="line:p1-1.item_name"] form')
+        typed = name.locator('[name="value"]')
+        old = typed.input_value()
+        typed.fill("")  # an emptied field is a correction too
+        _approve_is_stopped(visitor, "줄 p1-1 품명 고친 값")
+        typed.fill("고친 품명")
+        _approve_is_stopped(visitor, "줄 p1-1 품명 고친 값")
+        # Put back by hand, it holds nothing up; typed again, it does.
+        typed.fill(old)
+        expect(visitor.page.locator("[data-unsent]")).to_be_hidden()
+        typed.fill("고친 품명")
+        _approve_is_stopped(visitor, "줄 p1-1 품명 고친 값")
+        visitor.press(name.get_by_role("button", name="고치기"))
+        _approve(visitor)
+        (row,) = _downloaded(visitor, "inbound.csv")
+        assert row["item_name"] == "고친 품명"
+
+
+def test_a_quantity_and_choices_not_sent_stop_the_approval(app_db: Path) -> None:
+    load_master(world(), initial())
+    document = read_note(note(10, "TS-U2"))
+    with visit(app_db) as visitor:
+        visitor.open(f"/documents/{document.pk}/")
+        view = visitor.page
+        qty = view.locator('form[action$="/confirmed-qty/"]')
+        unit = view.locator('form:has(input[name="kind"][value="unit"]) select')
+        kind = view.locator('#reread [name="doc_type"]')
+        qty.locator('[name="qty"]').fill("9")
+        unit.select_option("BOX")
+        kind.select_option("purchase_order")
+        _approve_is_stopped(
+            visitor, "줄 p1-1 확정 수량 (EA 단위로)", "줄 p1-1 단위 고르기", "문서 종류"
+        )
+        unit.select_option("")
+        kind.select_option("")
+        told = view.locator("[data-unsent-names]")
+        expect(told).to_have_text("줄 p1-1 확정 수량 (EA 단위로)")
+        visitor.press(qty.get_by_role("button", name="확정 수량 넣기"))
+        assert visitor.cell("summary") == "사유를 적어야 승인됨 (needs_review)"
+        view.locator('#approve [name="reason"]').fill("한 개가 모자란다")
+        _approve(visitor)
+        (row,) = _downloaded(visitor, "inbound.csv")
+        assert row["confirmed_qty"] == "9"
+
+
+def test_an_order_with_a_value_not_sent_is_not_approved(app_db: Path) -> None:
+    """A field of the header, one of several lines, and a choice that was made before."""
+    load_master(outbound_world(), initial())
+    line = priced_line("24", "12000", code="KM-100", unit="통", note=read("첫 줄\r\n둘째 줄"))
+    amounts = {"supply_amount": "288000", "tax_amount": "28800", "total_amount": "316800"}
+    order = customer_order([line], **{name: read(text) for name, text in amounts.items()})
+    document = read_note(order)
+    with visit(app_db) as visitor:
+        visitor.open(f"/documents/{document.pk}/")
+        unit = visitor.page.locator('form:has(input[name="kind"][value="unit"])')
+        unit.locator("select").select_option("BOX")
+        visitor.press(unit.get_by_role("button", name="고르기"))
+        place = visitor.page.locator('[data-path="header.delivery_place"] form')
+        place.locator('[name="value"]').fill("제2공장")
+        remark = visitor.page.locator('[data-path="line:p1-1.note"] textarea')
+        old = remark.input_value()
+        remark.fill("한 줄")
+        unit.locator("select").select_option("")
+        _approve_is_stopped(
+            visitor, "납품 장소 고친 값", "줄 p1-1 비고 고친 값", "줄 p1-1 단위 고르기"
+        )
+        remark.fill(old)
+        unit.locator("select").select_option("BOX")
+        expect(visitor.page.locator("[data-unsent-names]")).to_have_text("납품 장소 고친 값")
+        visitor.press(place.get_by_role("button", name="고치기"))
+        _approve(visitor)
+        (row,) = _downloaded(visitor, "outbound.csv")
+        assert (row["delivery_place"], row["unit"]) == ("제2공장", "BOX")
+
+
+def test_unchanged_texts_of_several_lines_do_not_stop_the_approval(app_db: Path) -> None:
+    load_master(world(), initial())
+    documents = [
+        read_note(
+            extraction(
+                header(doc_number=read(f"TS-V{n}"), po_number=read("PO-1001")),
+                [line(note=read(text))],
+            )
+        )
+        for n, text in enumerate(NOTES)
+    ]
+    with visit(app_db) as visitor:
+        for document in documents:
+            visitor.open(f"/documents/{document.pk}/")
+            reason = visitor.page.locator('#approve [name="reason"]')
+            reason.fill("확인했다")
+            _approve(visitor)
+
+
+def test_a_value_not_sent_stops_no_other_button(app_db: Path) -> None:
+    load_master(world(), initial())
+    document = read_note(note(10, "TS-U3"))
+    with visit(app_db) as visitor:
+        visitor.open(f"/documents/{document.pk}/")
+        view = visitor.page
+        view.locator('[data-path="line:p1-1.item_name"] [name="value"]').fill("고친 품명")
+        number = view.locator('[data-path="header.doc_number"] form')
+        number.locator('[name="value"]').fill("TS-U4")
+        visitor.press(number.get_by_role("button", name="고치기"))
+        assert visitor.value("header.doc_number") == "TS-U4"
+        view.locator('[data-path="line:p1-1.item_name"] [name="value"]').fill("고친 품명")
+        view.locator('#hold [name="reason"]').fill("보류한다")
+        visitor.press(view.locator("#hold").get_by_role("button", name="보류"))
+        assert visitor.cell("status") == "보류"
+
+
+def test_a_reason_to_hold_that_was_not_sent_stops_the_approval(app_db: Path) -> None:
+    load_master(world(), initial())
+    document = read_note(note(10, "TS-U5"))
+    with visit(app_db) as visitor:
+        visitor.open(f"/documents/{document.pk}/")
+        reason = visitor.page.locator('#hold [name="reason"]')
+        reason.fill("수량을 다시 물어본다")
+        _approve_is_stopped(visitor, "보류 사유")
+        reason.fill("")
+        _approve(visitor)
+
+
+SEND: Final = "그 칸의 버튼을 눌러 반영하거나 원래 값으로 되돌린 뒤 다시 승인해 주세요."
+UNDO: Final = (
+    "보류 사유는 지우거나 원래대로 되돌려야 승인할 수 있습니다. "
+    "보류 버튼을 누르면 승인되지 않고 문서가 보류됩니다."
+)
+
+
+def test_the_notice_never_says_to_press_the_hold_button(app_db: Path) -> None:
+    """A hold cannot be undone: its reason is taken back, not sent, to approve."""
+    load_master(world(), initial())
+    document = read_note(note(10, "TS-U10"))
+    with visit(app_db) as visitor:
+        visitor.open(f"/documents/{document.pk}/")
+        view = visitor.page
+        name = view.locator('[data-path="line:p1-1.item_name"] [name="value"]')
+        old = name.input_value()
+        reason = view.locator('#hold [name="reason"]')
+        said = view.locator("[data-unsent] p:visible")
+
+        def says(*sentences: str) -> None:
+            expect(said).to_have_count(1 + len(sentences))
+            assert [words(said.nth(n + 1)) for n in range(len(sentences))] == list(sentences)
+
+        reason.fill("수량을 다시 물어본다")
+        _approve_is_stopped(visitor, "보류 사유")
+        says(UNDO)
+        name.fill("고친 품명")
+        says(SEND, UNDO)
+        _approve_is_stopped(visitor, "줄 p1-1 품명 고친 값", "보류 사유")
+        says(SEND, UNDO)
+        reason.fill("")
+        says(SEND)
+        _approve_is_stopped(visitor, "줄 p1-1 품명 고친 값")
+        says(SEND)
+        name.fill(old)
+        _approve(visitor)
+
+
+@pytest.mark.parametrize("left", [None, "", " \n "], ids=["as given", "emptied", "blank"])
+def test_a_reason_the_server_gave_back_does_not_stop_the_approval(
+    app_db: Path, left: str | None
+) -> None:
+    """A hold from an old screen (409): the reason is in its form again, as the first value.
+    More text stops the approval; without any there is nothing to lose."""
+    load_master(world(), initial())
+    document = read_note(note(10, "TS-U6"))
+    with visit(app_db) as visitor:
+        visitor.open(f"/documents/{document.pk}/")
+        old = visitor.page
+        visitor.page = old.context.new_page()
+        visitor.open(f"/documents/{document.pk}/")
+        name = visitor.page.locator('[data-path="line:p1-1.item_name"] form')
+        name.locator('[name="value"]').fill("고친 품명")
+        visitor.press(name.get_by_role("button", name="고치기"))
+        visitor.page.close()
+        visitor.page = old
+        reason = old.locator('#hold [name="reason"]')
+        reason.fill("첫 줄\n둘째 줄")
+        with old.expect_navigation() as following:
+            old.locator("#hold").get_by_role("button", name="보류").click()
+        assert following.value.status == 409
+        visitor.errors.clear()  # the console names the refused answer
+        assert reason.input_value() == "첫 줄\n둘째 줄"
+        if left is not None:
+            reason.fill("첫 줄\n둘째 줄 더")
+            _approve_is_stopped(visitor, "보류 사유")
+            said = old.locator("[data-unsent] p:visible")
+            expect(said).to_have_count(2)
+            assert words(said.last) == UNDO
+            reason.fill(left)
+        _approve(visitor)
+
+
+def test_the_notice_of_values_not_sent_comes_with_the_button_only(app_db: Path) -> None:
+    """Not while typing; then one space more is enough, and typing on in the same field does
+    not write the same text again (it would be read out at every letter)."""
+    load_master(world(), initial())
+    document = read_note(note(10, "TS-U7"))
+    with visit(app_db) as visitor:
+        visitor.open(f"/documents/{document.pk}/")
+        view = visitor.page
+        typed = view.locator('[data-path="line:p1-1.item_name"] [name="value"]')
+        old = typed.input_value()
+        typed.focus()
+        typed.evaluate("field => field.setSelectionRange(field.value.length, field.value.length)")
+        typed.press_sequentially(" ")
+        assert typed.input_value() == old + " "
+        expect(view.locator("[data-unsent]")).to_be_hidden()
+        _approve_is_stopped(visitor, "줄 p1-1 품명 고친 값")
+        view.evaluate(
+            """() => {
+                window.writes = 0;
+                const seen = new MutationObserver((records) => {
+                    window.writes += records.length;
+                });
+                seen.observe(document.querySelector("[data-unsent]"), {
+                    attributes: true, characterData: true, childList: true, subtree: true,
+                });
+            }"""
+        )
+        changes = "() => window.writes"
+        typed.press_sequentially("abc")
+        assert typed.input_value() == old + " abc"
+        assert view.evaluate(changes) == 0
+        view.locator('#hold [name="reason"]').fill("보류한다")  # one field more does
+        expect(view.locator("[data-unsent-names]")).to_have_text("줄 p1-1 품명 고친 값, 보류 사유")
+        assert view.evaluate(changes) > 0
+
+
+def test_the_notice_of_values_not_sent_covers_no_focused_field(app_db: Path) -> None:
+    load_master(world(), initial())
+    document = read_note(note(10, "TS-U8"))
+    with visit(app_db) as visitor:
+        visitor.open(f"/documents/{document.pk}/")
+        view = visitor.page
+        view.locator('[data-path="header.doc_number"] [name="value"]').fill("TS-U9")
+        _approve_is_stopped(visitor, "문서 번호 고친 값")
+        covered, places = [], set()
+        for _ in range(70):
+            view.keyboard.press("Tab")
+            place, hidden = view.evaluate(
+                """() => {
+                    const all = Array.from(document.querySelectorAll("*"));
+                    const notice = document.querySelector("[data-unsent]").getBoundingClientRect();
+                    const at = document.activeElement;
+                    const box = at.getBoundingClientRect();
+                    return [all.indexOf(at), at !== document.body
+                        && box.top >= notice.top && box.bottom <= notice.bottom
+                        && box.left >= notice.left && box.right <= notice.right];
+                }"""
+            )
+            places.add(place)
+            if hidden:
+                covered.append(place)
+        assert len(places) > 40
+        assert covered == []
+
+
 def test_the_export_is_downloaded(app_db: Path) -> None:
     load_master(world(), initial())
     documents = [read_note(note(10, f"TS-X{n}")) for n in range(3)]

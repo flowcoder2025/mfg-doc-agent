@@ -284,9 +284,17 @@ processes on a temporary data folder and does the scenes `data/demo/scene-1` to 
 and scan, by the screens alone, with the stored answers of `tests/replay/`. Every visit ends with
 no console error (a policy violation is one), no request to anywhere but the server, and no
 screen wider than 1,280 pixels. It also turns and zooms the pages, downloads the CSV through
-its links, and sends a note of several lines back unchanged. Scene 6 compares every column of the
-outbound CSV that comes from the document or the master data with what the screen showed, and
-both with the lines printed on the page image and the prices in the scene's own file. The last screen of each scene is
+its links, and sends a note of several lines back unchanged. It types and chooses values
+without sending them and presses "승인", for a delivery and for a customer's order.
+
+Scene 6 compares every column of the outbound CSV that comes from the document or the master
+data with what the screen showed. Only these are also compared with something that is not the
+application's: `customer_item_code`, `qty`, `unit`, `doc_unit_price` and `amount` of each line
+with values read by eye from the page image; `list_unit_price` with the price list in the
+scene's own file, whose row is looked up by `customer_biz_no`, `item_code` and `unit`; and
+`line_no` with 1 and 2. The others (`doc_number`, `issue_date`, `due_date`, `delivery_place`,
+`customer_name`, `item_name`, `spec`, `qty_base`, `base_unit`) are compared inside the
+application only. The last screen of each scene is
 kept as `scene-<n>-<level>.png` in the test's temporary folder.
 
 The watch covers every window and each step of a redirect, and the browser reaches no address
@@ -304,8 +312,12 @@ has no limit; the wait for its start has 30 s), and warnings on the console.
 * Page images: `Page.image_path` is resolved inside the data folder's `pages/` (links
   followed) and refused outside it; the content type is PNG or JPEG by the stored bytes;
   `Cache-Control: private, no-store`. An uploaded PDF is not stored and not served.
-* The script does the page turning and the zoom. Without it every page is shown and every
-  form works.
+* The script does the page turning and the zoom, and it holds back "승인" while a field of
+  another form differs from what the screen was drawn with: a correction, a choice, a confirmed
+  quantity, the document kind of a re-read or the reason of a hold, typed or chosen but not
+  sent. It then sends nothing, names the fields in a notice after the approval form and moves the focus to the
+  first. Once they are sent or put back the notice goes and the approval works; the reason of a
+  hold has to be emptied or put back, because sending it holds the document. It stops no other button. Without the script every page is shown and every form works.
 * A 500 leaves its traceback on standard error (`LOGGING`, `mda/web/logs.py`): the path, the
   frames and the exceptions' types, without their messages, which can quote a document. No
   body, cookie or reason. `runserver` itself logs a line per request with its URL.
@@ -341,6 +353,10 @@ has no limit; the wait for its start has 30 s), and warnings on the console.
 * A document under review that is read again and fails, also when the cost cap or the key is
   what stops the call, becomes read_failed: its earlier values are no longer shown or usable,
   and only a re-read that succeeds or a hold is left (K26).
+* Without the script nothing holds back an approval over a value that was typed or chosen and
+  not sent: the document is approved with the earlier value.
+* Each form sends its own field only. "고치기" on one field drops what was typed in the others
+  and not sent; the screen that follows shows their earlier values.
 * A re-read has no `row_version`: from an old screen it queues the document again as it is
   now, and corrections made meanwhile stay with the old extraction version.
 * Speed with many documents: the inbox reconciles every undecided document on its page, and

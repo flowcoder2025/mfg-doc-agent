@@ -5,7 +5,7 @@
   <input type="hidden" name="kind" value="{{ kind }}">
   <input type="hidden" name="target" value="{{ target }}">
   <label>{{ label }}
-    <select name="value" required>
+    <select name="value" aria-label="{{ label }} 고르기" required>
       <option value="">고르세요</option>
       {% for group in groups %}
       <optgroup label="{{ group.label }}">

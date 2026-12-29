@@ -474,6 +474,13 @@ def test_the_fixed_files_come_without_debug(app_db: Path) -> None:
     assert Client().get("/assets/views.py").status_code == 404
 
 
+def test_the_script_writes_no_html() -> None:
+    script = (views.ASSETS / "app.js").read_text(encoding="utf-8")
+    assert "textContent" in script
+    for way in ("innerHTML", "outerHTML", "insertAdjacentHTML"):
+        assert way not in script
+
+
 def test_the_escaping_checks_have_something_to_look_at() -> None:
     """The template checks (``tests/structure``) pass on an empty repository too."""
     (engine,) = engines.all()

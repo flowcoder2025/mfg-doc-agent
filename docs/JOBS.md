@@ -156,10 +156,15 @@ extractor without its key or cost ledger, or the local one without its packages 
    the retries. If the failure still cannot be recorded, the error ends the
    worker and the job stays running until the next worker records it as
    `interrupted`.
-8. If the raw response file cannot be written, or the success transaction still
-   fails after its retries (or fails for another reason), the job fails with
-   kind `interrupted` and the document becomes read_failed; the raw response
-   path is kept when the file exists.
+8. What cannot be stored, by the outcome of the read; in each case the job fails
+   and the document becomes read_failed:
+   * A success whose raw response file cannot be written: kind `interrupted`,
+     without a raw response path. The result is not saved.
+   * A success whose transaction still fails after its retries (or fails for
+     another reason): kind `interrupted`; the raw response path is kept.
+   * A failure whose raw response file cannot be written: the failure keeps its
+     own kind, has no raw response path, and its detail ends with
+     `(raw response not stored: ...)`.
 
 `--once` stops when no job is queued; otherwise it polls every `--poll` seconds.
 Time limits belong to the extractors, which report a `timeout` failure; the
@@ -191,6 +196,10 @@ For the external extractor every item of plan 5.1 ("구성 ID에 드는 것") is
 required key, and the runner and contract versions must equal the installed ones
 (docs/EXTERNAL.md), so the ID describes what runs. The same holds for the local
 extractor's packages, weights and quantization (docs/local.md).
+
+For a document read by the worker (`manage.py worker`) only the ID is stored, on
+the job and the extraction, not the configuration's content; the `run.json` of
+`extract-batch` and `run-case` holds the content too.
 
 ## `mda extract-batch`
 

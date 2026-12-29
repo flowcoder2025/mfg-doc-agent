@@ -1,5 +1,6 @@
-// Page images: one page at a time, and zoom. Without this script every page is shown below
-// the other and all forms work.
+// Without this script every page is shown below the other and all forms work.
+
+// Page images: one page at a time, and zoom.
 (function () {
   "use strict";
   const viewer = document.querySelector("[data-viewer]");
@@ -36,4 +37,67 @@
   });
   viewer.querySelector("[data-tools]").hidden = false;
   show(0);
+})();
+
+// The approval waits while another form holds a value that was not sent: approving would drop
+// it without a word. The first value is the one in the HTML, not the one at load: a browser
+// may fill a form in again by itself. The other buttons are never stopped.
+(function () {
+  "use strict";
+  const approve = document.querySelector("#approve form");
+  const notice = document.querySelector("[data-unsent]");
+  if (!approve || !notice) { return; }
+  const names = notice.querySelector("[data-unsent-names]");
+  const send = notice.querySelector("[data-unsent-send]");
+  const undo = notice.querySelector("[data-unsent-undo]");
+  const fields = Array.from(document.querySelectorAll(
+    '.items [name="value"], .items [name="qty"], .items [name="doc_type"], #hold [name="reason"]'
+  ));
+
+  function firstValue(field) {
+    if (field.tagName !== "SELECT") { return field.defaultValue; }
+    const options = Array.from(field.options);
+    const chosen = options.filter(function (option) { return option.defaultSelected; });
+    return (chosen.pop() || options[0]).value;
+  }
+
+  // An empty reason of a hold holds no text to lose; an emptied correction is one.
+  function unsent() {
+    return fields.filter(function (field) {
+      if (field.closest("#hold") && field.value.trim() === "") { return false; }
+      return field.value !== firstValue(field);
+    });
+  }
+
+  function nameOf(field) {
+    const line = field.closest("[data-line]");
+    return (line ? "줄 " + line.dataset.line + " " : "") + field.getAttribute("aria-label");
+  }
+
+  function show(element, shown) {
+    if (element.hidden === shown) { element.hidden = !shown; }
+  }
+
+  // The reason of a hold is to be taken back, not sent: a hold cannot be undone.
+  function tell(left) {
+    const holding = left.filter(function (field) { return field.closest("#hold"); });
+    // Written only when it differs: a screen reader reads every write out.
+    const text = left.map(nameOf).join(", ");
+    if (names.textContent !== text) { names.textContent = text; }
+    show(send, left.length > holding.length);
+    show(undo, holding.length > 0);
+    show(notice, left.length > 0);
+  }
+
+  approve.addEventListener("submit", function (event) {
+    const left = unsent();
+    tell(left);
+    if (left.length === 0) { return; }
+    event.preventDefault();
+    left[0].focus({ preventScroll: true });
+    left[0].scrollIntoView({ block: "center" });
+  });
+  ["input", "change"].forEach(function (kind) {
+    document.addEventListener(kind, function () { if (!notice.hidden) { tell(unsent()); } });
+  });
 })();

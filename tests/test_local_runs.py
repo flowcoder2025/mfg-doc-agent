@@ -28,7 +28,7 @@ from mda.extract.local import Generated, LocalExtractor, StopReason, Turn
 from mda.extract.provider_anthropic import AnthropicLayer
 from mda.extract.replay import RecordedOutcome, make_record, write_record
 from mda.jobs import run_worker
-from mda.models import Document, Job
+from mda.models import Document, Extraction, Job
 from tests.external_support import FAKE_KEY, external_content, good_text, make_extractor
 from tests.fake_anthropic import Script, mock_transport, success_reply
 from tests.local_support import (
@@ -348,6 +348,7 @@ def test_t_ext_3_a_failed_local_read_sends_nothing(
     (result,) = run_worker(make_local(runner), LOCAL, once=True)
     assert result.failure_kind is kind
     assert Document.objects.get(pk=document.pk).status == DocStatus.READ_FAILED.value
+    assert Extraction.objects.filter(document=document).count() == 0
     assert len(runner.calls) == len(script)
     assert outgoing.tried == []
     assert made.names == []

@@ -139,6 +139,7 @@ with it (plan 6).
 * A contract sync between the development and the holdout measurement would part the two: with
   a new contract version the file gets a new ID, and with the same version the contract changes
   while the ID stays and does not show it (docs/CONTRACT_SYNC.md). The maintainer therefore
-  holds every contract change, also one of the rule text alone, until the holdout measurement
-  (WI-018) is done; `tests/test_config_external.py` pins the contract copy's hash until then.
+  held every contract change, also one of the rule text alone, until the holdout measurement
+  (WI-018) ended on 2026-12-27. `tests/test_config_external.py` pins the contract copy's hash
+  until the next sync.
   The rulings K54 to K56 stay in the bench's `RULINGS.md`.

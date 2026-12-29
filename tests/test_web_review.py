@@ -1424,3 +1424,28 @@ def test_a_read_snapshot_is_closed_when_a_document_is_missing(app_db: Path) -> N
     assert not sqlite_in_transaction()
     with read_snapshot():
         assert sqlite_in_transaction()
+
+
+# --- the notice of values not sent --------------------------------------------------------------
+
+
+def _unsent_notice(page: Page) -> list[dict[str, str]]:
+    return [e.attrs for e in page.elements if "data-unsent" in e.attrs]
+
+
+def test_the_notice_of_values_not_sent_is_hidden_and_only_beside_an_approval(
+    app_db: Path,
+) -> None:
+    load_master(world(), initial())
+    open_ = read_note(note(10, "TS-N1"))
+    blocked = read_note(note(10, "TS-N2", po_number="PO-NONE"))
+    approved = read_note(note(10, "TS-N3"))
+    approve_now(approved)
+    client = reviewer()
+    (found,) = _unsent_notice(open_review(client, open_.pk))
+    assert "hidden" in found
+    assert found["aria-live"] == "assertive"
+    for document in (blocked, approved, failed_read(9301)):
+        page = open_review(client, document.pk)
+        assert not [f for f in page.forms() if f.action.endswith("/approve/")]
+        assert _unsent_notice(page) == []

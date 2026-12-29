@@ -52,15 +52,16 @@ the contract is made in the bench repository and synced again.
 
 ## What a sync changes
 
-No sync until the holdout measurement (WI-018) is done: the configuration is frozen
-(docs/extract_tuning.md), and `tests/test_config_external.py` pins the copy's hash
-(`FROZEN_CONTRACT`, `FROZEN_CONTRACT_TREE`). The first sync after it removes that test.
+The holdout measurement (WI-018) ended on 2026-12-27, so a sync is allowed again.
+`tests/test_config_external.py` still pins the copy it was made with (`FROZEN_CONTRACT`,
+`FROZEN_CONTRACT_TREE`) and fails at the first sync that changes the contract's files; that
+sync removes the test.
 
 | Case | Files that change |
 |---|---|
 | Same contract content, a different bench commit | `vendor/contract.lock.json` (`source_commit` only) |
 | Contract files changed, same version | the changed files under `vendor/contract/`, and in the lock `files` and `tree_sha256` (plus `source_commit`) |
-| Version bumped | additionally `contract_version` in the lock, `uv.lock` (after `uv lock`), `contract_version` in `docs/external_start.json`, `docs/external_tuned.json` and `docs/external_v2.json`, and with it their configuration IDs `START_ID`, `TUNED_ID` and `V2_ID` in `tests/test_config_external.py` (the measured IDs stay) and in the text of `docs/extract_tuning.md` (the IDs in its measurement tables stay: they are what the runs recorded) |
+| Version bumped | additionally `contract_version` in the lock, `uv.lock` (after `uv lock`), `contract_version` in `docs/external_start.json`, `docs/external_tuned.json`, `docs/external_v2.json` and `docs/local_start.json`, and with it their configuration IDs: `START_ID`, `TUNED_ID` and `V2_ID` in `tests/test_config_external.py` (the measured IDs stay), `START_ID` in `tests/test_config_local.py`, and in the text of `docs/extract_tuning.md` (the IDs in its measurement tables and in `docs/local.md` stay: they are what the runs recorded) |
 | Dependencies of the contract changed | additionally `uv.lock`, and possibly `scripts/license_allowlist.toml` if a new dependency is not installed on every platform |
 
 Importing the package writes `__pycache__/` folders under `vendor/contract/`.

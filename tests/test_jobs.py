@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 from django.db import connection, transaction
-from mdcontract.enums import ChoiceKind, DocStatus, DocType, FailureKind
+from mdcontract.enums import ChoiceKind, DocStatus, DocType, FailureKind, Route
 from mdcontract.extraction import ExtractionResult
 from pydantic import JsonValue
 
@@ -40,6 +40,7 @@ from mda.jobs import (
     upload,
     worker_lock,
 )
+from mda.master import load_master
 from mda.models import (
     Choice,
     ConfirmedQty,
@@ -51,6 +52,9 @@ from mda.models import (
     Page,
 )
 from mda.pages import UploadFile
+from mda.review_inputs import review_view
+from tests.ledger_builders import initial
+from tests.reconcile_builders import world
 from tests.samples import A4, A4_LANDSCAPE, jpeg, make_pdf, png
 from tests.test_extract_finish import example_text
 
@@ -240,6 +244,24 @@ def test_t_job_6_hint_is_the_chosen_document_kind(app_db: Path) -> None:
         "purchase_order"
     )
     assert fresh(document).status == DocStatus.REVIEW.value
+
+
+def test_the_chosen_kind_counts_when_the_extractor_says_other(app_db: Path) -> None:
+    """K20: after the choice the status and the route are the chosen kind's, though the read
+    calls the document ``other`` again."""
+    load_master(world(), initial())
+    document = new_document()
+    extractor = FakeExtractor(FakeOutcome.OTHER)
+    run_jobs(extractor)
+    reread(document.pk, actor="tester", doc_type=DocType.PURCHASE_ORDER)
+    run_jobs(extractor)
+    newest = Extraction.objects.filter(document=document).latest("version")
+    assert newest.version == 2
+    assert ExtractionResult.model_validate_json(newest.result_json).doc_type is DocType.OTHER
+    assert fresh(document).status == DocStatus.REVIEW.value
+    reconciled = review_view(document.pk).reconcile
+    assert reconciled is not None
+    assert reconciled.route is Route.OUTBOUND
 
 
 class LockProbeExtractor:

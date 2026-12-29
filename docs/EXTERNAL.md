@@ -33,7 +33,7 @@ reduction items of plan 5.1 are the local extractor's (docs/local.md).
 The starting configuration of the tuning (prompt v1, the pack box, medium,
 16,000 output tokens) is `docs/external_start.json`; the frozen one, used for the
 measurement, is `docs/external_v2.json` (docs/extract_tuning.md: no contract sync and no new
-SDK until the holdout measurement is done). Their `sdk_version` and
+SDK until the holdout measurement ended on 2026-12-27). Their `sdk_version` and
 `contract_version` must follow the lock and the contract copy; a test fails and
 names the value when they move apart.
 
