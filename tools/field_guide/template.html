@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>mfg-doc-agent 현장 가이드</title>
+<meta name="description" content="제조 현장에서 거래명세서와 발주서를 읽는 에이전트를 참고하거나 확장할 때 보는 한국어 안내서. 거래명세서의 수량과 단위를 직접 고치면 판정이 바로 바뀌고, 우리 현장의 조건을 고르면 바꿀 코드와 할 일이 정리된다.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+/*CSS*/
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+<h1>mfg-doc-agent 현장 가이드</h1>
+<p>거래명세서와 발주서를 읽어 발주 내역과 비교하는 공개 프로젝트를, 제조 현장에서 참고하거나 고쳐 쓰는 방법입니다. 지어낸 문서로 만든 개발 사례이고, 실제 문서로는 확인하지 않았습니다.</p>
+</div></header>
+<nav aria-label="차례"><div class="wrap"><a href="#try">해 보기</a><a href="#path">처리 순서</a><a href="#ideas">가져갈 생각</a><a href="#fit">우리 현장에 맞추기</a><a href="#model">모델 고르기</a><a href="#test">우리 문서로 시험</a><a href="#before">운영 전 점검</a></div></nav>
+
+<section class="sheet" id="try"><div class="wrap"><div class="tab" aria-hidden="true">해보기</div><div class="body">
+<h2>명세서를 고치면 판정이 어떻게 바뀌나</h2>
+<p class="lead">아래 거래명세서의 수량이나 단위를 바꿔 보세요. 판정이 바로 바뀝니다.</p>
+<div class="presets" id="presets" role="group" aria-label="상황 고르기"></div>
+<div class="try">
+<div class="side given"><form class="slip" id="slip" aria-label="거래명세서" autocomplete="off">
+<h3>거래명세서</h3>
+<div class="g two">
+<div class="h">공급자</div><div id="d-supplier"></div><div class="h">받는 쪽</div><div>토끼별정밀</div>
+<label class="h" for="f-po">발주번호</label><div id="c-po"><input id="f-po"></div><div class="h">작성일</div><div id="d-date"></div>
+</div>
+<div class="lines">
+<div class="h">품명 / 규격</div><div class="h">단위</div><div class="h">수량</div><div class="h">단가</div><div class="h">공급가액</div>
+<div class="t" id="d-item"></div>
+<div class="f" data-l="단위" id="c-unit"><input class="c" id="f-unit" aria-label="단위"></div>
+<div class="f" data-l="수량" id="c-qty"><input id="f-qty" inputmode="decimal" aria-label="수량"></div>
+<div class="f" data-l="단가" id="c-price"><input id="f-price" inputmode="decimal" aria-label="단가"></div>
+<div class="f" data-l="공급가액" id="c-amount"><input id="f-amount" inputmode="decimal" aria-label="공급가액"></div>
+<div class="e"></div><div class="e"></div><div class="e"></div><div class="e"></div><div class="e"></div>
+<div class="e"></div><div class="e"></div><div class="e"></div><div class="e"></div><div class="e"></div>
+<div class="e"></div><div class="e"></div><div class="e"></div><div class="e"></div><div class="e"></div>
+<div class="e"></div><div class="e"></div><div class="e"></div><div class="e"></div><div class="e"></div>
+</div>
+<div class="stamp" id="stamp" aria-hidden="true"></div>
+</form>
+<h3>우리가 낸 발주와 기준</h3>
+<div class="order" id="order">
+<label for="o-qty">발주 수량(낱개)<input id="o-qty" inputmode="numeric"></label>
+<label for="o-done">이미 승인한 수량<input id="o-done" inputmode="numeric"></label>
+<label for="o-price">발주 단가(원/낱개)<input id="o-price" inputmode="decimal"></label>
+<label for="o-box">한 상자에 든 개수<input id="o-box" inputmode="numeric"></label>
+<label for="o-over">초과 납품 허용(%)<input id="o-over" inputmode="decimal"></label>
+<label for="o-ptol">단가 차이 허용(%)<input id="o-ptol" inputmode="decimal"></label>
+</div>
+<label class="sw" for="o-dup"><input type="checkbox" id="o-dup">같은 파일을 전에 올린 적이 있다</label>
+</div>
+<div class="side result">
+<p class="say" id="say" aria-live="polite"></p>
+<div class="verdict" id="verdict"></div>
+<div class="act" id="act"></div>
+<ul class="log" id="log" tabindex="-1"></ul>
+
+</div>
+</div>
+<p class="note">앱의 규칙 가운데 품목 한 줄에 필요한 것만 옮겼습니다. 공급자 사업자번호와 품번은 이미 맞은 것으로, 문서번호는 앞선 문서와 다른 것으로 둡니다. 실제로는 사업자번호와 품번이 문서에 없으면 승인이 막힙니다. 칸을 비우면 문서에 그 값이 없는 것으로 봅니다. 앱의 실제 함수와 무작위 사례 6,000건을 비교해 판정이 모두 같은 것을 확인했습니다. 한 상자에 든 개수와 허용 폭은 설명용 숫자라 저장소의 시연 데이터와 다를 수 있고, 업계 관행도 아닙니다. 입력한 값은 이 화면 밖으로 나가지 않습니다.</p>
+</div></div></section>
+<!--REST-->
+<script>
+/*RULES*/
+/*DATA*/
+/*APP*/
+/*LINKS*/
+</script>
+</body></html>

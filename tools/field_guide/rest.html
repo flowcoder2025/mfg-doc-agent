@@ -1,0 +1,50 @@
+<section class="sheet" id="path"><div class="wrap"><div class="tab" aria-hidden="true">처리순서</div><div class="body">
+<h2>금액이 틀린 명세서 한 장이 지나가는 길</h2>
+<p class="lead">단계를 누르면 이 문서에서 나온 값과, 우리 현장에서 확인할 것이 나옵니다.</p>
+<div class="belt" id="belt" role="tablist" aria-label="처리 단계"></div>
+<div class="stage" id="stage" role="tabpanel" tabindex="0"></div>
+</div></div></section>
+
+<section class="sheet" id="ideas"><div class="wrap"><div class="tab" aria-hidden="true">생각</div><div class="body">
+<h2>코드를 쓰지 않아도 가져갈 수 있는 것</h2>
+<p class="lead">다른 문서, 다른 모델로 만들더라도 그대로 쓸 만한 설계입니다. 아래 줄은 이 프로젝트에서 실제로 본 일입니다.</p>
+<div class="take" id="take"></div>
+</div></div></section>
+
+<section class="sheet" id="fit"><div class="wrap"><div class="tab" aria-hidden="true">맞추기</div><div class="body">
+<h2>우리 현장에 맞추려면 무엇을 바꾸나</h2>
+<p class="lead">해당하는 것을 고르세요. 바꿀 곳과 주의할 점이 아래에 모입니다. 항목마다 코드를 확인해 적었습니다. <b>데이터만</b>은 코드를 고치지 않고 기준 데이터 파일만 바꾸면 된다는 뜻입니다. 기준 데이터는 빈 데이터 폴더에 한 번만 들어가므로, 표기 하나를 더해도 새 폴더로 시작하고 앞선 승인 기록은 이어지지 않습니다.</p>
+<div class="fit"><form id="pick" class="pick"></form><div class="plan" id="plan"></div></div>
+</div></div></section>
+
+<section class="sheet" id="model"><div class="wrap"><div class="tab" aria-hidden="true">모델</div><div class="body">
+<h2>외부 모델과 로컬 모델, 무엇이 달랐나</h2>
+<div id="bars" class="body"></div>
+<p class="note" id="about"></p>
+<div class="calc"><div><label for="docs"><b>한 달에 읽을 문서(건)</b></label><input type="range" id="docs" min="0" max="100" value="50"><output id="docs-n" for="docs"></output><p class="note" id="calc-note"></p></div><div class="body" id="calc-out" aria-live="polite"></div></div>
+</div></div></section>
+
+<section class="sheet" id="test"><div class="wrap"><div class="tab" aria-hidden="true">시험</div><div class="body">
+<h2>우리 문서로 시험하는 순서</h2>
+<p class="lead">이 프로젝트의 점수는 지어낸 문서의 점수입니다. 우리 현장에서 쓸 수 있는지는 우리 문서로만 알 수 있습니다. 채점 도구는 mfg-doc-bench에 있고, 직접 적은 정답으로도 돌아갑니다.</p>
+<ol class="steps" id="test-list"></ol>
+<h3>파일을 놓는 모양</h3>
+<pre><code id="pack"></code></pre>
+<h3>측정과 채점 명령</h3>
+<pre><code id="cmd"></code></pre>
+<div class="act"><button type="button" id="copy-cmd">명령 복사</button><span class="note" id="cmd-said" role="status"></span></div>
+</div></div></section>
+
+<section class="sheet" id="before"><div class="wrap"><div class="tab" aria-hidden="true">점검</div><div class="body">
+<h2>실제 업무에 쓰기 전에 채워야 할 것</h2>
+<p class="lead">지금 앱은 한 컴퓨터에서 혼자 써 보는 용도입니다. 아래가 채워지기 전에는 실제 업무에 쓰지 마세요. 시험할 때도 허락받은 문서만, 저장소 밖 폴더에서 씁니다. 표시한 것은 이 브라우저에만 남습니다.</p>
+<div><p class="note" id="done-n"></p><div class="meter"><i id="done-bar"></i></div></div>
+<ul class="steps" id="before-list"></ul>
+</div></div></section>
+
+<footer><div class="wrap">
+<p>앱: <span id="repo-app">mfg-doc-agent</span></p>
+<p>시험 문서와 채점 도구: <span id="repo-bench">mfg-doc-bench</span></p>
+<p>시연 영상: <span id="repo-video">릴리스 v0.1.0</span> (5분 13초)</p>
+<p>코드와 이 안내서는 AI 코딩 에이전트(Claude Code)가 썼습니다. 라이선스는 Apache-2.0입니다.</p>
+</div></footer>

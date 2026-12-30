@@ -12,6 +12,8 @@ AI 모델은 문서에 적힌 값을 읽는 데만 씁니다. 맞는지 틀리�
 
 개발 사례로 만든 프로젝트입니다. 저장소에 있는 문서, 회사, 숫자는 모두 지어낸 것이고 실제 문서로는 확인하지 않았습니다.
 
+제조 현장에서 참고하거나 고쳐 쓰려는 분을 위해 [현장 가이드](docs/guide/GUIDE.md)를 따로 적었습니다. 거래처마다 양식이 다를 때, 단위가 여러 가지일 때, ERP에 올려야 할 때 무엇을 바꿔야 하는지 정리했습니다. 명세서의 숫자를 고치면 판정이 바로 바뀌는 화면도 있습니다. 저장소 소개(About)에 있는 주소로 열거나, `docs/guide/index.html`을 받아서 브라우저로 여세요.
+
 > **In English:** reads Korean delivery notes and purchase orders, checks them against open orders and price lists, and exports what a person approved as CSV. Synthetic data only. The demo runs without an API key. Written by AI coding agents (Claude Code). Most files under `docs/` are in English.
 
 ## 쓰기 전에

@@ -6,6 +6,7 @@
 - [`WEB.md`](WEB.md): 화면과 CSV, 지키지 않는 것
 - [`JOBS.md`](JOBS.md): 올리기, 워커, 설정 파일, `extract-batch`
 - [`RUN_CASE.md`](RUN_CASE.md): 기준 데이터 넣기와 `run-case`
+- [`guide/GUIDE.md`](guide/GUIDE.md): 현장에서 참고하거나 고쳐 쓰는 방법
 
 ## 모델
 
@@ -29,6 +30,7 @@
 - [`CI.md`](CI.md): CI
 - [`STACK.md`](STACK.md): 고정한 버전
 - [`CONTRACT_SYNC.md`](CONTRACT_SYNC.md): mfg-doc-bench의 계약을 받아 오는 방법
+- 현장 가이드(`guide/`)의 글을 고칠 때: `tools/field_guide/content.yaml`을 고치고 `uv run python -m tools.field_guide`를 실행합니다
 
 ## 주석과 기록에 나오는 말
 

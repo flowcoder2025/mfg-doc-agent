@@ -35,10 +35,11 @@ uv run --locked pytest tests/test_runner_mlx.py
 
 ### The browser tests
 
-The tests marked `browser` (`tests/test_browser.py`, `docs/WEB.md`) drive the Chromium of the
-locked `playwright` version, looked for in `PLAYWRIGHT_BROWSERS_PATH` (or Playwright's own
-cache folder). They run by default, and without that Chromium they fail; they are never
-skipped. Install it once with `uv run playwright install chromium`.
+The tests marked `browser` (`tests/test_browser.py`, `docs/WEB.md`; the page of the field guide,
+`tests/test_field_guide.py`) drive the Chromium of the locked `playwright` version, looked for
+in `PLAYWRIGHT_BROWSERS_PATH` (or Playwright's own cache folder). They run by default, and
+without that Chromium they fail; they are never skipped. Install it once with
+`uv run playwright install chromium`.
 
 `CI_SKIP_BROWSER=1` leaves them out (`-m "not browser"`), and the end of the log then says
 `CI_SKIP_BROWSER=1: <n> BROWSER TESTS WERE NOT RUN`. If the count itself fails or finds none
